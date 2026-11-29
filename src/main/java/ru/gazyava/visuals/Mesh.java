@@ -48,8 +48,38 @@ final class Mesh {
 
     /** Четыре вершины со своими нормалями — даёт плавное освещение. */
     private void patch(float[][] p, float[][] n, int[] c, boolean glow) {
-        for (int i = 0; i < 4; i++)
-            emit(p[i], 0.5f, 0.5f, c[i], n[i][0], n[i][1], n[i][2], glow ? FULL_BRIGHT : light);
+        float ax = 0, ay = 0, az = 0;
+        for (float[] normal : n) {
+            ax += Math.abs(normal[0]);
+            ay += Math.abs(normal[1]);
+            az += Math.abs(normal[2]);
+        }
+        int u = ax > ay && ax > az ? 2 : 0, w = ay >= ax && ay >= az ? 2 : 1;
+        for (int i = 0; i < 4; i++) {
+            // грани, смотрящие вниз (+y), чуть темнее — даёт ощущение объёма
+            int color = glow ? c[i] : shade(c[i], 1f - 0.24f * Math.max(0f, n[i][1]));
+            emit(p[i], uv(p[i][u]), uv(p[i][w]), color, n[i][0], n[i][1], n[i][2], glow ? FULL_BRIGHT : light);
+        }
+    }
+
+    private static float uv(float coordinate) {
+        return Math.max(0f, Math.min(1f, coordinate * 0.5f + 0.5f));
+    }
+
+    /** Брусок с чёткими гранями. */
+    void box(float x0, float y0, float z0, float x1, float y1, float z1, int color) {
+        float[] a = v(x0, y0, z0), b = v(x1, y0, z0), c = v(x1, y1, z0), d = v(x0, y1, z0);
+        float[] e = v(x0, y0, z1), f = v(x1, y0, z1), g = v(x1, y1, z1), h = v(x0, y1, z1);
+        side(a, b, c, d, v(0, 0, -1), color);
+        side(f, e, h, g, v(0, 0, 1), color);
+        side(e, a, d, h, v(-1, 0, 0), color);
+        side(b, f, g, c, v(1, 0, 0), color);
+        side(e, f, b, a, v(0, -1, 0), color);
+        side(d, c, g, h, v(0, 1, 0), color);
+    }
+
+    private void side(float[] a, float[] b, float[] c, float[] d, float[] n, int color) {
+        patch(new float[][] {a, b, c, d}, new float[][] {n, n, n, n}, new int[] {color, color, color, color}, false);
     }
 
     /** Плоская грань. */

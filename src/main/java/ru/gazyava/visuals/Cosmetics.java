@@ -15,6 +15,12 @@ final class Cosmetics {
         return path;
     }
 
+    private static final String[] HAT_MATERIALS = {"felt", "felt", "leather", "straw", "metal", "leather", "fur"};
+    private static final String[] PET_MATERIALS = {"fur", "scale", "felt", "fur", "metal"};
+
+    static String hatMaterial(int mode) { return HAT_MATERIALS[mode]; }
+    static String petMaterial(int mode) { return PET_MATERIALS[mode]; }
+
     static void hat(Mesh m, int mode, int color, double time) {
         int deep = Mesh.shade(color, 0.5f), lightColor = Mesh.shade(color, 1.3f);
         switch (mode) {
@@ -116,18 +122,28 @@ final class Cosmetics {
                     m.glow(s * 0.41f, 0.28f, 0, 0.025f, color);
                 }
             }
-            default -> { // кошачьи ушки на ободке
-                m.tube(arc(24, k -> v(Math.cos(Math.PI * k) * 0.29, 0.16 - Math.sin(Math.PI * k) * 0.19, 0)),
-                    0.018f, 0.018f, DARK, false);
-                float twitch = Math.sin(time * 0.9) > 0.96 ? (float) Math.sin(time * 40) * 0.015f : 0;
+            default -> { // квадратные ушки на квадратном ободке по форме головы
+                int band = 0xFF17171D;
+                m.box(-0.322f, -0.042f, -0.034f, 0.322f, 0.002f, 0.034f, band);
                 for (int side = -1; side <= 1; side += 2) {
-                    float t = side > 0 ? twitch : 0;
-                    m.horn(v(side * 0.165, 0.02, 0.005), v(side * 0.25 + t, -0.22, 0.005), 0.105f, DARK);
-                    m.horn(v(side * 0.168, -0.005, -0.055), v(side * 0.238 + t, -0.17, -0.04), 0.062f, color);
-                    m.ball(side * 0.12f, -0.005f, -0.075f, 0.022f, 0.022f, 0.022f, WHITE);
+                    box(m, side, 0.286f, 0.002f, -0.034f, 0.322f, 0.27f, 0.034f, band);
+                    float t = side > 0 && Math.sin(time * 0.9) > 0.96 ? (float) Math.sin(time * 40) * 0.012f : 0;
+                    // три ступеньки: внешний край ровный, внутренний поднимается лесенкой
+                    box(m, side, 0.09f + t, -0.105f, -0.045f, 0.30f + t, -0.04f, 0.045f, DARK);
+                    box(m, side, 0.14f + t, -0.165f, -0.045f, 0.30f + t, -0.105f, 0.045f, DARK);
+                    box(m, side, 0.205f + t, -0.225f, -0.045f, 0.30f + t, -0.165f, 0.045f, DARK);
+                    // внутренняя часть уха чуть выступает вперёд
+                    box(m, side, 0.135f + t, -0.105f, -0.056f, 0.265f + t, -0.052f, -0.045f, color);
+                    box(m, side, 0.18f + t, -0.155f, -0.056f, 0.265f + t, -0.105f, -0.045f, color);
+                    box(m, side, 0.232f + t, -0.19f, -0.056f, 0.265f + t, -0.155f, -0.045f, color);
                 }
             }
         }
+    }
+
+    /** Брусок, отражённый на нужную сторону головы. */
+    private static void box(Mesh m, int side, float x0, float y0, float z0, float x1, float y1, float z1, int color) {
+        m.box(Math.min(side * x0, side * x1), y0, z0, Math.max(side * x0, side * x1), y1, z1, color);
     }
 
     private static void eye(Mesh m, float x, float y, float z, float r, int iris, float open) {

@@ -14,7 +14,6 @@ import java.util.function.Consumer;
 
 /** Косметика на своём персонаже: шляпы, плащи, питомцы. Видна только у себя. */
 public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
-    private static final Identifier WHITE = GazyavaVisual.id("textures/cosmetic/white.png");
     private static final String[] CAPES = {"gazyava", "sunset", "night", "fire"};
 
     public CosmeticLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
@@ -40,7 +39,7 @@ public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
             float k = 0.5f + Module.HAT3D.size;
             pose.scale(k, k, k);
             int color = colorOf(Module.HAT3D);
-            draw(pose, collector, WHITE, light, mesh -> Cosmetics.hat(mesh, Module.HAT3D.mode, color, time));
+            draw(pose, collector, material(Cosmetics.hatMaterial(Module.HAT3D.mode)), light, mesh -> Cosmetics.hat(mesh, Module.HAT3D.mode, color, time));
             pose.popPose();
         }
         if (Module.CAPE.enabled) {
@@ -48,7 +47,7 @@ public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
             getParentModel().body.translateAndRotate(pose);
             int mode = Module.CAPE.mode;
             boolean tinted = mode >= CAPES.length;
-            Identifier texture = tinted ? WHITE : GazyavaVisual.id("textures/cosmetic/cape_" + CAPES[mode] + ".png");
+            Identifier texture = GazyavaVisual.id("textures/cosmetic/cape_" + (tinted ? "plain" : CAPES[mode]) + ".png");
             int color = tinted ? colorOf(Module.CAPE) : 0xFFFFFFFF;
             float lean = 7f + state.capeLean / 2f + state.capeFlap;
             draw(pose, collector, texture, light, mesh -> cape(mesh, lean, time, color));
@@ -68,9 +67,13 @@ public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
             float k = (0.5f + Module.PET.size) * 1.1f;
             pose.scale(k, k, k);
             int color = colorOf(Module.PET);
-            draw(pose, collector, WHITE, light, mesh -> Cosmetics.pet(mesh, Module.PET.mode, color, time));
+            draw(pose, collector, material(Cosmetics.petMaterial(Module.PET.mode)), light, mesh -> Cosmetics.pet(mesh, Module.PET.mode, color, time));
             pose.popPose();
         }
+    }
+
+    private static Identifier material(String name) {
+        return GazyavaVisual.id("textures/cosmetic/mat_" + name + ".png");
     }
 
     private static int colorOf(Module m) {
@@ -83,25 +86,45 @@ public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
             (entry, buffer) -> shape.accept(new Mesh(entry, buffer, light)));
     }
 
-    /** Плащ из сегментов: наклоняется при беге и волнуется. */
+    /** Плащ из сетки: наклоняется при беге, волнуется и собирается в складки к низу. */
     private static void cape(Mesh m, float lean, double time, int color) {
-        int rows = 14;
+        int rows = 18, cols = 14;
         float length = 1.0f * (0.6f + Module.CAPE.size * 0.8f);
-        float half = 0.31f;
+        float[][][] p = new float[rows + 1][cols + 1][];
         float y = 0.02f - (Module.CAPE.height - 0.5f) * 0.2f, z = 0.165f;
-        for (int i = 0; i < rows; i++) {
-            double wave = Math.sin(time * 3.2 - i * 0.45) * (0.6 + i * 0.22);
-            double angle = Math.toRadians(Math.max(4, Math.min(110, lean + wave + i * 0.25)));
-            float ny = y + (float) Math.cos(angle) * length / rows;
-            float nz = z + (float) Math.sin(angle) * length / rows;
-            float v0 = (float) i / rows, v1 = (float) (i + 1) / rows;
-            float normalY = (float) -Math.sin(angle), normalZ = (float) Math.cos(angle);
-            m.vertex(new float[] {-half, y, z}, 1, v0, color, 0, normalY, normalZ);
-            m.vertex(new float[] {half, y, z}, 0, v0, color, 0, normalY, normalZ);
-            m.vertex(new float[] {half, ny, nz}, 0, v1, color, 0, normalY, normalZ);
-            m.vertex(new float[] {-half, ny, nz}, 1, v1, color, 0, normalY, normalZ);
-            y = ny;
-            z = nz;
+        for (int i = 0; i <= rows; i++) {
+            float down = (float) i / rows;
+            float half = 0.29f + 0.055f * down;
+            for (int j = 0; j <= cols; j++) {
+                float across = (float) j / cols;
+                float fold = (float) Math.sin(across * Math.PI * 5 + Math.sin(time * 1.7) * 0.6) * 0.028f * down;
+                float curve = (float) Math.pow(across * 2 - 1, 2) * 0.025f * down;
+                p[i][j] = new float[] {-half + 2 * half * across, y, z + fold + curve};
+            }
+            double wave = Math.sin(time * 3.2 - i * 0.35) * (0.5 + i * 0.17);
+            double angle = Math.toRadians(Math.max(4, Math.min(110, lean + wave + i * 0.2)));
+            y += (float) Math.cos(angle) * length / rows;
+            z += (float) Math.sin(angle) * length / rows;
         }
+        for (int i = 0; i < rows; i++) {
+            for (int j = 0; j < cols; j++) {
+                int[][] corner = {{i, j}, {i, j + 1}, {i + 1, j + 1}, {i + 1, j}};
+                for (int[] c : corner) {
+                    float[] n = capeNormal(p, c[0], c[1]);
+                    // u развёрнут: сзади сторона -x видна справа
+                    m.vertex(p[c[0]][c[1]], 1f - (float) c[1] / cols, (float) c[0] / rows, color, n[0], n[1], n[2]);
+                }
+            }
+        }
+    }
+
+    private static float[] capeNormal(float[][][] p, int i, int j) {
+        float[] l = p[i][Math.max(0, j - 1)], r = p[i][Math.min(p[0].length - 1, j + 1)];
+        float[] t = p[Math.max(0, i - 1)][j], b = p[Math.min(p.length - 1, i + 1)][j];
+        float ux = r[0] - l[0], uy = r[1] - l[1], uz = r[2] - l[2];
+        float vx = b[0] - t[0], vy = b[1] - t[1], vz = b[2] - t[2];
+        float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+        return len < 1e-8f ? new float[] {0, 0, 1} : new float[] {nx / len, ny / len, nz / len};
     }
 }
