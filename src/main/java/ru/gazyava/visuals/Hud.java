@@ -54,7 +54,18 @@ public final class Hud {
             g.text(mc.font, t(name), x + 8, y + 7, TEXT, false);
             g.text(mc.font, hp, x + 116 - mc.font.width(hp), y + 7, MUTED, false);
             g.fill(x + 8, y + 21, x + 116, y + 23, 0x30FFFFFF);
-            g.fill(x + 8, y + 21, x + 8 + (int) (108 * part), y + 23, Config.accent(255));
+            // белый «шлейф» показывает только что снятое здоровье
+            long now = System.currentTimeMillis();
+            float dt = Math.min(1f, (now - barTime) / 120f);
+            barTime = now;
+            if (target.getId() != barTarget) {
+                barTarget = target.getId();
+                shownHp = lagHp = part;
+            }
+            shownHp += (part - shownHp) * dt;
+            lagHp = Math.max(shownHp, lagHp + (part - lagHp) * dt * 0.25f);
+            g.fill(x + 8, y + 21, x + 8 + Math.round(108 * lagHp), y + 23, 0xB0FFFFFF);
+            g.fill(x + 8, y + 21, x + 8 + Math.round(108 * shownHp), y + 23, Config.accent(255));
         }
 
         if (Module.POTIONS.enabled) {
@@ -195,6 +206,9 @@ public final class Hud {
     }
 
     private static String toast;
+    private static int barTarget;
+    private static float shownHp, lagHp;
+    private static long barTime;
     private static long toastAt;
 
     static void notify(String text) {
@@ -205,7 +219,7 @@ public final class Hud {
     /** Всплывающее уведомление снизу справа: выезжает и уезжает. */
     static void toasts(GuiGraphicsExtractor g, Minecraft mc) {
         long age = System.currentTimeMillis() - toastAt;
-        if (toast == null || age > 2200) return;
+        if (!Opt.TOASTS.on() || toast == null || age > 2200) return;
         float in = Math.min(1f, Math.min(age, 2200 - age) / 250f);
         float ease = 1f - (1f - in) * (1f - in) * (1f - in);
         int tw = mc.font.width(t(toast)) + 30;
@@ -324,7 +338,7 @@ public final class Hud {
     }
 
     static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        round(g, x, y, w, h, 0xC0111117);
+        round(g, x, y, w, h, (int) (Opt.OPACITY.range(0.25f, 1f) * 255) << 24 | 0x111117);
     }
 
     static int mix(int a, int b, float k) {

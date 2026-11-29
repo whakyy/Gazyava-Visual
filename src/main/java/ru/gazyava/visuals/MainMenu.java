@@ -31,6 +31,7 @@ public class MainMenu extends Screen {
     }
 
     static void click(float pitch) {
+        if (!Opt.SOUNDS.on()) return;
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch));
     }
 

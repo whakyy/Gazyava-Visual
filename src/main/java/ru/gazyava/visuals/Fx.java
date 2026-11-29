@@ -24,6 +24,10 @@ public final class Fx {
     private static Vec3 cam;
     private static int sw, sh, scale;
     static long lastHit;
+    private static double phase;
+    private static long lastFrame;
+    private static float centerDepth;
+    private static boolean mcFirstPerson;
 
     static void jump(Vec3 pos) { jumps.add(new Timed(pos, System.currentTimeMillis())); }
 
@@ -42,6 +46,7 @@ public final class Fx {
         g = graphics;
         Camera camera = mc.gameRenderer.mainCamera();
         cam = camera.position();
+        mcFirstPerson = mc.options.getCameraType().isFirstPerson();
         camera.getViewRotationProjectionMatrix(matrix);
         scale = Math.max(1, (int) mc.getWindow().getGuiScale());
         sw = g.guiWidth() * scale;
@@ -53,9 +58,16 @@ public final class Fx {
 
         g.pose().pushMatrix();
         g.pose().scale(1f / scale, 1f / scale);
-        double spin = now / 700.0;
+        // накапливаем фазу, чтобы смена скорости не дёргала эффекты
+        phase += Math.min(100, now - lastFrame) / 700.0 * Opt.SPEED.range(0.3f, 2f);
+        lastFrame = now;
+        double spin = phase;
         Vec3 p = mc.player.getPosition(partial);
         double top = mc.player.getBbHeight();
+
+        Vector4f center = new Vector4f((float) (p.x - cam.x), (float) (p.y + top / 2 - cam.y),
+            (float) (p.z - cam.z), 1f).mul(matrix);
+        centerDepth = center.w;
 
         for (Timed t : jumps) drawJump(t, (now - t.time) / 800f);
         for (Timed t : hits) drawHit(t, (now - t.time) / 600f);
@@ -300,13 +312,25 @@ public final class Fx {
     private static float[] project(Vec3 v) {
         Vector4f q = new Vector4f((float) (v.x - cam.x), (float) (v.y - cam.y), (float) (v.z - cam.z), 1f).mul(matrix);
         if (q.w < 0.1f) return null;
-        return new float[] {(q.x / q.w + 1) / 2 * sw, (1 - q.y / q.w) / 2 * sh};
+        return new float[] {(q.x / q.w + 1) / 2 * sw, (1 - q.y / q.w) / 2 * sh, q.w};
     }
 
     private static void line(Vec3 a, Vec3 b, int color, float width) {
         float[] p = project(a), q = project(b);
         if (p == null || q == null) return;
-        segment(g, p[0], p[1], q[0], q[1], color, width * scale / 3f);
+        float w = width * scale / 3f * Opt.THICKNESS.range(0.5f, 2f);
+        int alpha = color >>> 24, rgb = color & 0xFFFFFF;
+        if (Opt.DEPTH.on() && !mcFirstPerson) {
+            // дальняя половина эффекта тусклее и тоньше
+            float far = Math.max(0f, Math.min(1f, ((p[2] + q[2]) / 2 - centerDepth) * 1.6f + 0.35f));
+            alpha = (int) (alpha * (1f - 0.65f * far));
+            w *= 1.15f - 0.4f * far;
+        }
+        if (Opt.SHIMMER.on()) {
+            float wave = (float) Math.max(0, Math.sin((a.x + a.y * 2 + a.z) * 3.5 - phase * 4));
+            rgb = Hud.mix(rgb, 0xFFFFFF, wave * wave * 0.65f);
+        }
+        segment(g, p[0], p[1], q[0], q[1], alpha << 24 | rgb, w);
     }
 
     /** Линия в пикселях с мягкими краями. */

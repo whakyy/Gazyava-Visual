@@ -30,6 +30,9 @@ public final class Config {
                 l.fx = Float.parseFloat(p.getProperty(l.name() + ".x", String.valueOf(l.fx)));
                 l.fy = Float.parseFloat(p.getProperty(l.name() + ".y", String.valueOf(l.fy)));
             }
+            for (Opt o : Opt.values())
+                o.value = Math.max(0f, Math.min(1f,
+                    Float.parseFloat(p.getProperty("opt." + o.name(), String.valueOf(o.def)))));
             theme = Math.floorMod(Integer.parseInt(p.getProperty("theme", "0")), THEMES.length);
         } catch (IOException | NumberFormatException e) {
             System.err.println("[GazyavaVisual] config load: " + e);
@@ -44,6 +47,7 @@ public final class Config {
             p.setProperty(l.name() + ".x", String.valueOf(l.fx));
             p.setProperty(l.name() + ".y", String.valueOf(l.fy));
         }
+        for (Opt o : Opt.values()) p.setProperty("opt." + o.name(), String.valueOf(o.value));
         p.setProperty("theme", String.valueOf(theme));
         try (OutputStream out = Files.newOutputStream(FILE)) {
             p.store(out, "Gazyava Visual");

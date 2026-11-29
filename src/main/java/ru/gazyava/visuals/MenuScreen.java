@@ -10,8 +10,11 @@ import java.util.List;
 
 public class MenuScreen extends Screen {
     private static final int W = 350, H = 230, ROW = 28, LIST_H = 170, OPT = 16;
-    private static final List<String> CATEGORIES =
-        Arrays.stream(Module.values()).map(m -> m.category).distinct().toList();
+    private static final String OPTIONS = "Опции";
+    private static final List<String> CATEGORIES = java.util.stream.Stream.concat(
+        Arrays.stream(Module.values()).map(m -> m.category).distinct(), java.util.stream.Stream.of(OPTIONS)).toList();
+    private static final String[] ACTIONS = {"Выключить всё", "Сбросить позиции"};
+    private Opt sliding;
     private static String selected = CATEGORIES.get(0);
     private static int offsetX, offsetY;
 
@@ -41,7 +44,60 @@ public class MenuScreen extends Screen {
         return Arrays.stream(Module.values()).filter(m -> m.category.equals(selected)).toList();
     }
 
-    private float maxScroll() { return Math.max(0, shown().size() * ROW - LIST_H); }
+    private int rowCount() {
+        return selected.equals(OPTIONS) ? Opt.values().length + ACTIONS.length : shown().size();
+    }
+
+    private float maxScroll() { return Math.max(0, rowCount() * ROW - LIST_H); }
+
+    private void drawOptions(GuiGraphicsExtractor g, int x, int y, int mouseX, int mouseY) {
+        Opt[] opts = Opt.values();
+        for (int i = 0; i < rowCount(); i++) {
+            int rx = x + 96, ry = y + 30 + i * ROW - Math.round(scroll);
+            boolean hover = inside(mouseX, mouseY, rx, ry, W - 104, ROW - 4)
+                && inside(mouseX, mouseY, rx, y + 30, W - 104, LIST_H);
+            Hud.round(g, rx, ry, W - 104, ROW - 4, hover ? 0xFF23232C : 0xFF191920);
+            if (i >= opts.length) {
+                text(g, ACTIONS[i - opts.length], rx + 9, ry + 6, Hud.TEXT);
+                continue;
+            }
+            Opt o = opts[i];
+            text(g, o.title, rx + 9, ry + 6, Hud.TEXT);
+            if (o.slider) {
+                int sx = x + W - 116;
+                Hud.round(g, sx, ry + 10, 100, 4, 0xFF3A3A44);
+                Hud.round(g, sx, ry + 10, Math.max(4, Math.round(100 * o.value)), 4, Config.accent(255));
+                Hud.round(g, sx + Math.round(92 * o.value), ry + 8, 8, 8, 0xFFEDEDF0);
+            } else {
+                int sx = x + W - 40;
+                Hud.round(g, sx, ry + 6, 24, 12, o.on() ? Config.accent(255) : 0xFF3A3A44);
+                Hud.round(g, sx + (o.on() ? 14 : 2), ry + 8, 8, 8, o.on() ? 0xFF111117 : 0xFFEDEDF0);
+            }
+        }
+    }
+
+    private void slide(double mx) {
+        sliding.value = (float) Math.max(0, Math.min(1, (mx - (left() + W - 116 + 4)) / 92.0));
+    }
+
+    private void clickOptions(double mx, double my) {
+        Opt[] opts = Opt.values();
+        for (int i = 0; i < rowCount(); i++) {
+            int ry = top() + 30 + i * ROW - Math.round(scroll);
+            if (!inside(mx, my, left() + 96, ry, W - 104, ROW - 4)) continue;
+            if (i >= opts.length) {
+                if (i == opts.length) for (Module m : Module.values()) m.enabled = false;
+                else for (Layout l : Layout.values()) l.reset();
+            } else if (opts[i].slider) {
+                sliding = opts[i];
+                slide(mx);
+            } else {
+                opts[i].value = opts[i].on() ? 0f : 1f;
+            }
+            MainMenu.click(1.1f);
+            Config.save();
+        }
+    }
 
     private static boolean inside(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
@@ -88,8 +144,8 @@ public class MenuScreen extends Screen {
             if (active) g.fill(x + 9, cy + 6, x + 11, cy + 14, Config.accent(255));
             text(g, c, x + 16, cy + 5, active ? Hud.TEXT : Hud.MUTED);
         }
-        long on = shown().stream().filter(m -> m.enabled).count();
-        text(g, "Вкл: " + on + "/" + shown().size(), x + 12, y + H - 18, Hud.MUTED);
+        long on = Arrays.stream(Module.values()).filter(m -> m.enabled).count();
+        text(g, "Активно: " + on, x + 12, y + H - 18, Hud.MUTED);
 
         String hint = null;
         List<Module> list = shown();
@@ -111,6 +167,7 @@ public class MenuScreen extends Screen {
             Hud.round(g, sx + 2 + Math.round(m.anim * 12), sy + 2, 8, 8, Hud.mix(0xFFEDEDF0, 0xFF111117, m.anim));
             if (hover) hint = m.description;
         }
+        if (selected.equals(OPTIONS)) drawOptions(g, x, y, mouseX, mouseY);
         g.disableScissor();
         if (maxScroll() > 0) {
             int bar = Math.max(20, (int) (LIST_H * LIST_H / (LIST_H + maxScroll())));
@@ -191,6 +248,10 @@ public class MenuScreen extends Screen {
             }
         }
         if (right) return true;
+        if (selected.equals(OPTIONS) && inside(mx, my, x + 96, y + 30, W - 104, LIST_H)) {
+            clickOptions(mx, my);
+            return true;
+        }
         if (inside(mx, my, x + W - 22, y, 22, 23)) { onClose(); return true; }
         if (inside(mx, my, x, y, W, 24)) {
             dragging = true;
@@ -224,6 +285,10 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (sliding != null) {
+            slide(event.x());
+            return true;
+        }
         if (!dragging) return super.mouseDragged(event, dx, dy);
         offsetX = (int) (event.x() - grabX);
         offsetY = (int) (event.y() - grabY);
@@ -233,6 +298,10 @@ public class MenuScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         dragging = false;
+        if (sliding != null) {
+            sliding = null;
+            Config.save();
+        }
         return super.mouseReleased(event);
     }
 

@@ -1,0 +1,27 @@
+package ru.gazyava.visuals;
+
+/** Общие настройки: ползунки и переключатели. Значения всегда 0..1. */
+public enum Opt {
+    THICKNESS("Толщина линий", true, 0.33f),
+    SPEED("Скорость анимации", true, 0.4f),
+    OPACITY("Плотность плашек", true, 0.65f),
+    DEPTH("Объём эффектов", false, 1f),
+    SHIMMER("Перелив цвета", false, 1f),
+    SOUNDS("Звуки меню", false, 1f),
+    TOASTS("Уведомления", false, 1f);
+
+    public final String title;
+    public final boolean slider;
+    public final float def;
+    public float value;
+
+    Opt(String title, boolean slider, float def) {
+        this.title = title;
+        this.slider = slider;
+        this.def = def;
+        this.value = def;
+    }
+
+    boolean on() { return value > 0.5f; }
+    float range(float min, float max) { return min + (max - min) * value; }
+}

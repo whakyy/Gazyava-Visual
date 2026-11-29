@@ -10,14 +10,20 @@ public enum Layout {
     COMPASS(0.5f, 0.14f), TOTEMS(0.01f, 0.6f), COMBO(0.5f, 0.72f);
 
     public float fx, fy;
+    private final float defX, defY;
     private int x, y, w, h;
     private boolean visible;
     private static Layout dragged;
     private static double grabX, grabY;
 
     Layout(float fx, float fy) {
-        this.fx = fx;
-        this.fy = fy;
+        this.fx = this.defX = fx;
+        this.fy = this.defY = fy;
+    }
+
+    void reset() {
+        fx = defX;
+        fy = defY;
     }
 
     static void newFrame() {
