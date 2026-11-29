@@ -1,5 +1,5 @@
 plugins { id 'net.fabricmc.fabric-loom' version '1.17-SNAPSHOT' }
-version = '1.4.0'
+version = '1.5.0'
 group = 'ru.gazyava'
 dependencies {
     minecraft 'com.mojang:minecraft:26.3'

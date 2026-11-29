@@ -1,0 +1,345 @@
+package ru.gazyava.visuals;
+
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Свои 3D-эффекты без частиц: точки мира переводятся в экран и соединяются сглаженными линиями. */
+public final class Fx {
+    private record Timed(Vec3 pos, long time) {}
+
+    private static final ArrayDeque<Timed> jumps = new ArrayDeque<>();
+    private static final ArrayDeque<Timed> hits = new ArrayDeque<>();
+    private static final ArrayDeque<Timed> trail = new ArrayDeque<>();
+    private static final Matrix4f matrix = new Matrix4f();
+    private static GuiGraphicsExtractor g;
+    private static Vec3 cam;
+    private static int sw, sh, scale;
+    static long lastHit;
+
+    static void jump(Vec3 pos) { jumps.add(new Timed(pos, System.currentTimeMillis())); }
+
+    static void hit(Vec3 pos) {
+        lastHit = System.currentTimeMillis();
+        hits.add(new Timed(pos, lastHit));
+    }
+
+    static void clear() {
+        jumps.clear();
+        hits.clear();
+        trail.clear();
+    }
+
+    static void render(GuiGraphicsExtractor graphics, Minecraft mc, float partial) {
+        g = graphics;
+        Camera camera = mc.gameRenderer.mainCamera();
+        cam = camera.position();
+        camera.getViewRotationProjectionMatrix(matrix);
+        scale = Math.max(1, (int) mc.getWindow().getGuiScale());
+        sw = g.guiWidth() * scale;
+        sh = g.guiHeight() * scale;
+        long now = System.currentTimeMillis();
+        jumps.removeIf(t -> now - t.time > 800);
+        hits.removeIf(t -> now - t.time > 600);
+        trail.removeIf(t -> now - t.time > 900);
+
+        g.pose().pushMatrix();
+        g.pose().scale(1f / scale, 1f / scale);
+        double spin = now / 700.0;
+        Vec3 p = mc.player.getPosition(partial);
+        double top = mc.player.getBbHeight();
+
+        for (Timed t : jumps) drawJump(t, (now - t.time) / 800f);
+        for (Timed t : hits) drawHit(t, (now - t.time) / 600f);
+        if (Module.TARGET_RING.enabled && mc.crosshairPickEntity instanceof LivingEntity target)
+            drawTarget(target, target.getPosition(partial), now);
+
+        if (Module.TRAIL.enabled) {
+            Timed last = trail.peekLast();
+            if (last == null || last.pos.distanceToSqr(p) > 0.01) trail.add(new Timed(p, now));
+        } else trail.clear();
+
+        if (!mc.options.getCameraType().isFirstPerson() && !mc.player.isInvisible()) {
+            if (Module.TRAIL.enabled) drawTrail(now);
+            if (Module.CHINA_HAT.enabled) drawHat(p.add(0, top + 0.02, 0), spin);
+            if (Module.HALO.enabled) drawHalo(p.add(0, top + (Module.CHINA_HAT.enabled ? 0.75 : 0.32)
+                + Math.sin(now / 400.0) * 0.03, 0), spin);
+            if (Module.AURA.enabled) drawAura(p, spin);
+            if (Module.WINGS.enabled) drawWings(p, mc.player.getPreciseBodyRotation(partial), now);
+        }
+        g.pose().popMatrix();
+    }
+
+    private static void drawHat(Vec3 base, double spin) {
+        int c = Config.accent(220), soft = Config.accent(90);
+        switch (Module.CHINA_HAT.mode) {
+            case 0 -> cone(base.add(0, -0.08, 0), 0.7, 0.34, spin * 0.3);
+            case 1 -> {
+                cone(base.add(0, -0.05, 0), 0.38, 0.8, spin * 0.3);
+                ring(base.add(0, -0.05, 0), 0.62, 48, 0, c, 2);
+                star(base.add(0, 0.8, 0), 6, c);
+            }
+            case 2 -> {
+                ring(base, 0.55, 48, 0, c, 2.5f);
+                for (int i = 0; i <= 6; i++) ring(base.add(0, i * 0.08, 0), 0.32, 40, 0, i == 6 || i == 1 ? c : soft, 1.5f);
+                for (int i = 0; i < 24; i++) {
+                    double a = i * Math.PI / 12;
+                    line(at(base, 0.32, a, 0), at(base, 0.32, a, 0.48), soft, 1.5f);
+                }
+            }
+            default -> {
+                for (double r : new double[] {0.7, 0.66}) {
+                    Vec3 prev = null;
+                    for (int i = 0; i <= 64; i++) {
+                        double a = i * Math.PI / 32;
+                        Vec3 next = at(base, r, a, Math.pow(Math.cos(a), 2) * 0.16);
+                        if (prev != null) line(prev, next, c, 2);
+                        prev = next;
+                    }
+                }
+                cone(base, 0.34, 0.36, 0);
+            }
+        }
+    }
+
+    private static void cone(Vec3 base, double radius, double height, double rot) {
+        Vec3 apex = base.add(0, height, 0);
+        for (int i = 0; i < 72; i++)
+            line(apex, at(base, radius, rot + i * Math.PI / 36, 0), Config.accent(70), 2);
+        ring(base, radius, 72, rot, Config.accent(240), 2);
+    }
+
+    private static void drawHalo(Vec3 c, double spin) {
+        int main = Config.accent(255), glow = Config.accent(60);
+        switch (Module.HALO.mode) {
+            case 0 -> {
+                ring(c, 0.34, 56, 0, glow, 7);
+                ring(c, 0.34, 56, 0, main, 2.5f);
+            }
+            case 1 -> {
+                ring(c, 0.38, 56, 0, main, 2);
+                ring(c.add(0, 0.07, 0), 0.25, 48, 0, main, 2);
+            }
+            case 2 -> {
+                ring(c, 0.3, 48, spin, main, 2);
+                Vec3 prev = at(c, 0.3, spin, 0.05);
+                for (int i = 1; i <= 16; i++) {
+                    Vec3 next = at(c, 0.3, spin + i * Math.PI / 8, i % 2 == 0 ? 0.05 : 0.24);
+                    line(prev, next, main, 2);
+                    prev = next;
+                }
+            }
+            default -> {
+                ring(c, 0.4, 48, 0, glow, 2);
+                for (int i = 0; i < 6; i++) star(at(c, 0.4, spin + i * Math.PI / 3, 0), 5, main);
+            }
+        }
+    }
+
+    private static void drawJump(Timed t, float k) {
+        double r = 0.2 + 1.3 * (1 - Math.pow(1 - k, 3));
+        int c = Config.accent((int) (255 * (1 - k))), glow = Config.accent((int) (70 * (1 - k)));
+        Vec3 pos = t.pos.add(0, 0.05, 0);
+        switch (Module.JUMP_CIRCLE.mode) {
+            case 0 -> {
+                ring(pos, r, 72, 0, glow, 9);
+                ring(pos, r, 72, 0, c, 2.5f);
+            }
+            case 1 -> {
+                for (int i = 0; i < 3; i++) ring(pos, r * (1 - i * 0.22), 64, 0, c, 2);
+            }
+            case 2 -> {
+                Vec3 prev = at(pos, r, k * 2, 0);
+                for (int i = 1; i <= 10; i++) {
+                    Vec3 next = at(pos, i % 2 == 0 ? r : r * 0.45, k * 2 + i * Math.PI / 5, 0);
+                    line(prev, next, c, 2.5f);
+                    prev = next;
+                }
+            }
+            default -> {
+                ring(pos, r, 6, k * 2, c, 3);
+                ring(pos, r * 0.65, 6, -k * 2, c, 2);
+            }
+        }
+    }
+
+    private static void drawAura(Vec3 p, double spin) {
+        switch (Module.AURA.mode) {
+            case 0 -> {
+                for (int s = 0; s < 2; s++) {
+                    Vec3 prev = null;
+                    for (int i = 0; i <= 50; i++) {
+                        Vec3 next = at(p, 0.7, spin * 2 + s * Math.PI + i * 0.2, i * 0.036);
+                        if (prev != null) line(prev, next, Config.accent(255 - i * 4), 2);
+                        prev = next;
+                    }
+                }
+            }
+            case 1 -> {
+                for (int i = 0; i < 3; i++)
+                    ring(p.add(0, 0.9 + Math.sin(spin * 1.5 + i * 2.1) * 0.8, 0), 0.65, 48, 0, Config.accent(200), 2);
+            }
+            default -> {
+                for (int i = 0; i < 14; i++)
+                    star(at(p, 0.6 + (i % 3) * 0.15, spin + i * 2.4, (i * 0.29 + spin * 0.15) % 2.0), 4, Config.accent(230));
+            }
+        }
+    }
+
+    private static void drawWings(Vec3 p, float bodyYaw, long now) {
+        double yaw = Math.toRadians(bodyYaw);
+        Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
+        Vec3 back = new Vec3(Math.sin(yaw), 0, -Math.cos(yaw));
+        double flap = 0.25 + Math.sin(now / 350.0) * 0.18;
+        int mode = Module.WINGS.mode;
+        // контур крыла: {в сторону, вверх}
+        double[][] shape = mode == 1
+            ? new double[][] {{0, 0}, {0.45, 0.55}, {1.1, 0.7}, {0.9, 0.2}, {0.98, -0.35}, {0.66, -0.08}, {0.55, -0.55}, {0.34, -0.18}, {0.12, -0.35}}
+            : new double[][] {{0, 0}, {0.35, 0.42}, {0.75, 0.62}, {1.15, 0.55}, {1.0, 0.22}, {0.86, -0.06}, {0.66, -0.3}, {0.42, -0.48}, {0.16, -0.4}};
+        for (int side = -1; side <= 1; side += 2) {
+            Vec3 root = p.add(0, 1.25, 0).add(back.scale(0.22)).add(right.scale(side * 0.08));
+            List<Vec3> pts = new ArrayList<>();
+            for (double[] s : shape)
+                pts.add(root.add(right.scale(side * s[0] * Math.cos(flap))).add(back.scale(s[0] * Math.sin(flap))).add(0, s[1], 0));
+            for (int i = 0; i < pts.size(); i++) {
+                Vec3 a = pts.get(i), b = pts.get((i + 1) % pts.size());
+                if (mode == 2) line(a, b, Config.accent(60), 9);
+                line(a, b, Config.accent(240), 2.5f);
+                if (i > 1) line(root, a, Config.accent(110), 1.5f);
+            }
+        }
+    }
+
+    private static void drawTrail(long now) {
+        Timed prev = null;
+        for (Timed t : trail) {
+            if (prev != null) {
+                int a = (int) Math.max(0, 255 * (1 - (now - t.time) / 900f));
+                int c = Config.accent(a);
+                switch (Module.TRAIL.mode) {
+                    case 0 -> {
+                        line(prev.pos.add(0, 0.5, 0), t.pos.add(0, 0.5, 0), Config.accent(a / 4), 12);
+                        line(prev.pos.add(0, 0.5, 0), t.pos.add(0, 0.5, 0), c, 3);
+                    }
+                    case 1 -> {
+                        line(prev.pos.add(0, 0.15, 0), t.pos.add(0, 0.15, 0), c, 2.5f);
+                        line(prev.pos.add(0, 1.3, 0), t.pos.add(0, 1.3, 0), c, 2.5f);
+                    }
+                    default -> star(t.pos.add(0, 0.2 + (t.time % 7) * 0.1, 0), 4, c);
+                }
+            }
+            prev = t;
+        }
+    }
+
+    private static void drawHit(Timed t, float k) {
+        if (!Module.HIT_PARTICLES.enabled) return;
+        int c = Config.accent((int) (255 * (1 - k)));
+        int mode = Module.HIT_PARTICLES.mode;
+        if (mode == 2) {
+            ring(t.pos, 0.2 + k, 48, 0, c, 3);
+            return;
+        }
+        for (int i = 0; i < 14; i++) {
+            double a = i * 2.4 + t.time % 100, lift = Math.sin(i * 1.7);
+            Vec3 dir = new Vec3(Math.cos(a), lift, Math.sin(a));
+            Vec3 now = t.pos.add(dir.scale(0.2 + k)).add(0, -k * k * 0.6, 0);
+            if (mode == 0) line(now, now.add(dir.scale(0.2 * (1 - k))), c, 2.5f);
+            else if (mode == 1) star(now, 6, c);
+            else heart(now, c);
+        }
+    }
+
+    private static void drawTarget(Entity e, Vec3 p, long now) {
+        double r = e.getBbWidth() * 0.9, h = e.getBbHeight();
+        double wave = (Math.sin(now / 350.0) + 1) / 2;
+        switch (Module.TARGET_RING.mode) {
+            case 0 -> {
+                for (int i = 0; i < 5; i++)
+                    ring(p.add(0, h * wave - i * 0.045 * Math.cos(now / 350.0), 0), r, 56, 0, Config.accent(230 - i * 48), 2.5f);
+            }
+            case 1 -> {
+                ring(p.add(0, h * wave, 0), r, 56, 0, Config.accent(230), 2.5f);
+                ring(p.add(0, h * (1 - wave), 0), r, 56, 0, Config.accent(230), 2.5f);
+            }
+            default -> {
+                for (int i = 0; i < 4; i++) {
+                    double a = now / 500.0 + i * Math.PI / 2;
+                    for (double y : new double[] {0, h}) {
+                        Vec3 corner = at(p, r, a, y);
+                        line(corner, at(p, r, a + 0.4, y), Config.accent(240), 3);
+                        line(corner, corner.add(0, y == 0 ? 0.3 : -0.3, 0), Config.accent(240), 3);
+                    }
+                }
+            }
+        }
+    }
+
+    private static Vec3 at(Vec3 c, double r, double angle, double dy) {
+        return new Vec3(c.x + Math.cos(angle) * r, c.y + dy, c.z + Math.sin(angle) * r);
+    }
+
+    private static void ring(Vec3 c, double r, int parts, double rot, int color, float width) {
+        Vec3 prev = at(c, r, rot, 0);
+        for (int i = 1; i <= parts; i++) {
+            Vec3 next = at(c, r, rot + i * Math.PI * 2 / parts, 0);
+            line(prev, next, color, width);
+            prev = next;
+        }
+    }
+
+    /** Экранные пиксели точки или null, если она за камерой. */
+    private static float[] project(Vec3 v) {
+        Vector4f q = new Vector4f((float) (v.x - cam.x), (float) (v.y - cam.y), (float) (v.z - cam.z), 1f).mul(matrix);
+        if (q.w < 0.1f) return null;
+        return new float[] {(q.x / q.w + 1) / 2 * sw, (1 - q.y / q.w) / 2 * sh};
+    }
+
+    private static void line(Vec3 a, Vec3 b, int color, float width) {
+        float[] p = project(a), q = project(b);
+        if (p == null || q == null) return;
+        segment(g, p[0], p[1], q[0], q[1], color, width * scale / 3f);
+    }
+
+    /** Линия в пикселях с мягкими краями. */
+    static void segment(GuiGraphicsExtractor g, float x1, float y1, float x2, float y2, int color, float width) {
+        float len = (float) Math.hypot(x2 - x1, y2 - y1);
+        if (len < 0.3f || len > 6000 || (color >>> 24) == 0) return;
+        int w = Math.max(1, Math.round(width));
+        int soft = ((color >>> 25) << 24) | (color & 0xFFFFFF);
+        g.pose().pushMatrix();
+        g.pose().translate(x1, y1);
+        g.pose().rotate((float) Math.atan2(y2 - y1, x2 - x1));
+        g.pose().scale(len / (float) Math.ceil(len), 1f);
+        int n = (int) Math.ceil(len), up = -(w / 2);
+        g.fill(0, up, n, up + w, color);
+        g.fill(0, up - 1, n, up, soft);
+        g.fill(0, up + w, n, up + w + 1, soft);
+        g.pose().popMatrix();
+    }
+
+    private static void star(Vec3 v, float size, int color) {
+        float[] p = project(v);
+        if (p == null) return;
+        float s = size * scale / 1.5f;
+        segment(g, p[0] - s, p[1], p[0] + s, p[1], color, scale * 0.7f);
+        segment(g, p[0], p[1] - s, p[0], p[1] + s, color, scale * 0.7f);
+    }
+
+    private static void heart(Vec3 v, int color) {
+        float[] p = project(v);
+        if (p == null) return;
+        float s = 3f * scale;
+        float[][] h = {{0, 1.2f}, {-1.2f, 0}, {-1.1f, -0.8f}, {-0.5f, -1}, {0, -0.4f}, {0.5f, -1}, {1.1f, -0.8f}, {1.2f, 0}, {0, 1.2f}};
+        for (int i = 1; i < h.length; i++)
+            segment(g, p[0] + h[i - 1][0] * s, p[1] + h[i - 1][1] * s, p[0] + h[i][0] * s, p[1] + h[i][1] * s, color, scale * 0.7f);
+    }
+}

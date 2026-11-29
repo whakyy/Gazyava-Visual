@@ -8,6 +8,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -35,6 +36,7 @@ public final class Hud {
             g.fillGradient(0, h - 24, w, h, 0x00FF4455, 0x70FF4455);
         }
         Layout.newFrame();
+        Fx.render(g, mc, delta.getGameTimeDeltaPartialTick(false));
         toasts(g, mc);
         boolean edit = Layout.editing();
         if (Module.WATERMARK.enabled) watermark(g, mc);
@@ -105,6 +107,83 @@ public final class Hud {
             }
         }
 
+        if (Module.COMPASS.enabled) {
+            int[] at = Layout.COMPASS.place(g, 160, 18);
+            panel(g, at[0], at[1], 160, 18);
+            String[] sides = {"Ю", "ЮЗ", "З", "СЗ", "С", "СВ", "В", "ЮВ"};
+            float yaw = mc.player.getYRot();
+            for (int i = 0; i < 24; i++) {
+                float diff = ((i * 15 - yaw) % 360 + 540) % 360 - 180;
+                if (Math.abs(diff) > 70) continue;
+                int px = at[0] + 80 + Math.round(diff);
+                if (i % 3 == 0) {
+                    Component c = t(sides[i / 3]);
+                    g.text(mc.font, c, px - mc.font.width(c) / 2, at[1] + 4, i % 6 == 0 ? TEXT : MUTED, false);
+                } else g.fill(px, at[1] + 7, px + 1, at[1] + 11, 0x60FFFFFF);
+            }
+            g.fill(at[0] + 80, at[1] + 15, at[0] + 81, at[1] + 18, Config.accent(255));
+        }
+        if (Module.TOTEMS.enabled) {
+            int count = 0;
+            for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+                ItemStack stack = mc.player.getInventory().getItem(i);
+                if (stack.is(Items.TOTEM_OF_UNDYING)) count += stack.getCount();
+            }
+            int[] at = Layout.TOTEMS.place(g, 44, 20);
+            panel(g, at[0], at[1], 44, 20);
+            g.item(new ItemStack(Items.TOTEM_OF_UNDYING), at[0] + 3, at[1] + 2);
+            g.text(mc.font, t("x" + count), at[0] + 23, at[1] + 5, TEXT, false);
+        }
+        if (Module.COMBO.enabled && (Effects.combo > 0 || edit)) {
+            Component c = t("Комбо x" + Effects.combo);
+            int cw = mc.font.width(c) + 16;
+            int[] at = Layout.COMBO.place(g, cw, 18);
+            panel(g, at[0], at[1], cw, 18);
+            g.text(mc.font, c, at[0] + 8, at[1] + 4, TEXT, false);
+        }
+        long sinceHit = System.currentTimeMillis() - Fx.lastHit;
+        if (Module.HIT_MARKER.enabled && sinceHit < 260) {
+            int s = scale();
+            float cx = w / 2f * s, cy = h / 2f * s, grow = sinceHit / 260f;
+            int c = Config.accent((int) (255 * (1 - grow)));
+            g.pose().pushMatrix();
+            g.pose().scale(1f / s, 1f / s);
+            if (Module.HIT_MARKER.mode == 1) {
+                float r = (6 + grow * 6) * s;
+                for (int i = 0; i < 40; i++) {
+                    double a = i * Math.PI / 20, b = (i + 1) * Math.PI / 20;
+                    Fx.segment(g, cx + (float) Math.cos(a) * r, cy + (float) Math.sin(a) * r,
+                        cx + (float) Math.cos(b) * r, cy + (float) Math.sin(b) * r, c, s * 0.7f);
+                }
+            } else {
+                for (int i = 0; i < 4; i++) {
+                    float dx = i % 2 == 0 ? 1 : -1, dy = i < 2 ? 1 : -1;
+                    float a = (5 + grow * 3) * s, b = a + 4 * s;
+                    if (Module.HIT_MARKER.mode == 0)
+                        Fx.segment(g, cx + dx * a, cy + dy * a, cx + dx * b, cy + dy * b, c, s);
+                    else {
+                        Fx.segment(g, cx + dx * b, cy + dy * b, cx + dx * a, cy + dy * b, c, s);
+                        Fx.segment(g, cx + dx * b, cy + dy * b, cx + dx * b, cy + dy * a, c, s);
+                    }
+                }
+            }
+            g.pose().popMatrix();
+        }
+        if (Module.DURABILITY.enabled) {
+            ItemStack worst = null;
+            for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND,
+                    EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+                ItemStack stack = mc.player.getItemBySlot(slot);
+                if (stack.isDamageableItem() && (stack.getMaxDamage() - stack.getDamageValue()) * 10 < stack.getMaxDamage())
+                    worst = stack;
+            }
+            if (worst != null) {
+                Component c = t("Почти сломано: " + worst.getHoverName().getString());
+                int cw = mc.font.width(c) + 16;
+                panel(g, (w - cw) / 2, h - 78, cw, 18);
+                g.text(mc.font, c, (w - cw) / 2 + 8, h - 74, 0xFFFF8A8A, false);
+            }
+        }
         if (Module.SCOPE.enabled && mc.player.isScoping() && mc.options.getCameraType().isFirstPerson()) {
             int cx = w / 2, cy = h / 2, line = Config.accent(200);
             g.fill(cx - 60, cy, cx - 4, cy + 1, line);
@@ -189,6 +268,23 @@ public final class Hud {
             g.fill(x, y + 3, x + 1, y + len + 3, c);
         } else if (mode == 2) {
             g.fill(x - 1, y - 1, x + 2, y + 2, c);
+        } else if (mode >= 4) {
+            int s = scale();
+            g.pose().pushMatrix();
+            g.pose().scale(1f / s, 1f / s);
+            float cx = (x + 0.5f) * s, cy = (y + 0.5f) * s;
+            if (mode == 4) {
+                for (int i = 0; i < 40; i++) {
+                    double a = i * Math.PI / 20, b = (i + 1) * Math.PI / 20;
+                    Fx.segment(g, cx + (float) Math.cos(a) * 5 * s, cy + (float) Math.sin(a) * 5 * s,
+                        cx + (float) Math.cos(b) * 5 * s, cy + (float) Math.sin(b) * 5 * s, c, s * 0.7f);
+                }
+                g.fill((int) cx - 1, (int) cy - 1, (int) cx + 1, (int) cy + 1, c);
+            } else {
+                Fx.segment(g, cx - 6 * s, cy + 4 * s, cx, cy, c, s);
+                Fx.segment(g, cx, cy, cx + 6 * s, cy + 4 * s, c, s);
+            }
+            g.pose().popMatrix();
         } else {
             g.fill(x - 4, y - 4, x + 5, y - 3, c);
             g.fill(x - 4, y + 4, x + 5, y + 5, c);

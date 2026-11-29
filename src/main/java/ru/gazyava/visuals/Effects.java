@@ -1,9 +1,6 @@
 package ru.gazyava.visuals;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -14,7 +11,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 public final class Effects {
-    private static int age;
+    static int combo;
     private static boolean wasOnGround = true;
     static boolean brightAdded;
     private static int hitColorKey = -1;
@@ -26,59 +23,22 @@ public final class Effects {
         updateHitColor(mc);
         if (mc.player == null || mc.level == null) {
             brightAdded = false;
+            combo = 0;
+            Fx.clear();
             return;
         }
         if (mc.isPaused()) return;
         updateBright(mc);
-        age++;
-        double x = mc.player.getX(), y = mc.player.getY(), z = mc.player.getZ();
-
+        Vec3 pos = mc.player.position();
         if (mc.player.isDeadOrDying()) {
-            deathPos = new Vec3(x, y, z);
+            deathPos = pos;
             deathDimension = mc.level.dimension();
         }
         boolean onGround = mc.player.onGround();
-        if (Module.JUMP_CIRCLE.enabled && wasOnGround && !onGround && mc.player.getDeltaMovement().y > 0) {
-            for (int i = 0; i < 32; i++) {
-                double a = i * Math.PI / 16;
-                spawn(mc, ParticleTypes.END_ROD,
-                    x + Math.cos(a) * 0.4, y + 0.05, z + Math.sin(a) * 0.4,
-                    Math.cos(a) * 0.08, 0, Math.sin(a) * 0.08);
-            }
-        }
+        if (Module.JUMP_CIRCLE.enabled && wasOnGround && !onGround && mc.player.getDeltaMovement().y > 0)
+            Fx.jump(new Vec3(pos.x, mc.player.yo, pos.z));
         wasOnGround = onGround;
-
-        if (Module.CHINA_HAT.enabled && !mc.options.getCameraType().isFirstPerson() && age % 3 == 0) {
-            DustParticleOptions dust = new DustParticleOptions(Config.accent(255) & 0xFFFFFF, 0.5f);
-            for (int ring = 0; ring < 5; ring++) {
-                double radius = 0.65 - ring * 0.14;
-                int points = 24 - ring * 4;
-                for (int i = 0; i < points; i++) {
-                    double a = i * Math.PI * 2 / points;
-                    spawn(mc, dust, x + Math.cos(a) * radius,
-                        y + mc.player.getBbHeight() + 0.05 + ring * 0.08, z + Math.sin(a) * radius, 0, 0, 0);
-                }
-            }
-        }
-        if (Module.HALO.enabled) {
-            for (int i = 0; i < 3; i++) {
-                double a = age * 0.2 + i * Math.PI * 2 / 3;
-                spawn(mc, ParticleTypes.END_ROD,
-                    x + Math.cos(a) * 0.45, y + 2.25, z + Math.sin(a) * 0.45, 0, 0, 0);
-            }
-        }
-        if (Module.AURA.enabled) {
-            for (int i = 0; i < 2; i++) {
-                double a = age * 0.35 + i * Math.PI;
-                spawn(mc, ParticleTypes.WITCH,
-                    x + Math.cos(a) * 0.8, y + (age % 30) / 15.0, z + Math.sin(a) * 0.8, 0, 0, 0);
-            }
-        }
-        if (Module.TRAIL.enabled) {
-            double dx = x - mc.player.xo, dz = z - mc.player.zo;
-            if (dx * dx + dz * dz > 0.01)
-                spawn(mc, ParticleTypes.SOUL_FIRE_FLAME, x, y + 0.1, z, 0, 0.01, 0);
-        }
+        if (mc.player.hurtTime > 0 || System.currentTimeMillis() - Fx.lastHit > 3000) combo = 0;
     }
 
     /** Ночное зрение только на клиенте; настоящий эффект не трогаем. */
@@ -118,23 +78,10 @@ public final class Effects {
         hitColorKey = color;
     }
 
-    /** Напрямую в движок: не зависит от настройки «Частицы» в игре. */
-    private static void spawn(Minecraft mc, ParticleOptions particle, double x, double y, double z,
-                              double vx, double vy, double vz) {
-        mc.particleEngine.createParticle(particle, x, y, z, vx, vy, vz);
-    }
-
-    static void hit(Level level, Entity target) {
-        if (!Module.HIT_PARTICLES.enabled) return;
-        ParticleOptions particle = switch (Module.HIT_PARTICLES.mode) {
-            case 1 -> ParticleTypes.ENCHANTED_HIT;
-            case 2 -> ParticleTypes.END_ROD;
-            case 3 -> ParticleTypes.HEART;
-            default -> ParticleTypes.CRIT;
-        };
-        for (int i = 0; i < 14; i++) {
-            spawn(Minecraft.getInstance(), particle, target.getRandomX(0.8), target.getRandomY(), target.getRandomZ(0.8),
-                (Math.random() - 0.5) * 0.3, Math.random() * 0.2, (Math.random() - 0.5) * 0.3);
-        }
+    static void hit(Entity target) {
+        long now = System.currentTimeMillis();
+        if (now - Fx.lastHit < 80) return;
+        combo++;
+        Fx.hit(target.position().add(0, target.getBbHeight() * 0.6, 0));
     }
 }

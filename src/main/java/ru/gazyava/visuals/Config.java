@@ -6,8 +6,8 @@ import java.nio.file.*;
 import java.util.Properties;
 
 public final class Config {
-    public static final String[] THEMES = {"Белый", "Голубой", "Мята", "Лаванда", "Персик"};
-    private static final int[] COLORS = {0xE8E8EC, 0x8AB4F8, 0x8FD8B8, 0xB9A7F0, 0xF2B391};
+    public static final String[] THEMES = {"Белый", "Голубой", "Мята", "Лаванда", "Персик", "Красный", "Золото", "Фиолет"};
+    private static final int[] COLORS = {0xE8E8EC, 0x8AB4F8, 0x8FD8B8, 0xB9A7F0, 0xF2B391, 0xFF5A6A, 0xF5C451, 0x9D6BFF};
     public static int theme = 0;
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("gazyavavisual-v2.properties");
 

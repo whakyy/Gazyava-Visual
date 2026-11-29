@@ -37,7 +37,7 @@ public class GazyavaVisual implements ClientModInitializer {
         });
 
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
-            if (level.isClientSide()) Effects.hit(level, entity);
+            if (level.isClientSide()) Effects.hit(entity);
             return InteractionResult.PASS;
         });
 
