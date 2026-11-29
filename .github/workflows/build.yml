@@ -12,3 +12,18 @@ jobs:
       - run: gradle build --stacktrace
       - uses: actions/upload-artifact@v4
         with: { name: mod, path: build/libs/*.jar }
+      - name: signatures
+        run: |
+          CP=$( (find ~/.gradle -name 'minecraft-merged-deobf-26.3.jar'; find .gradle -name 'minecraft-merged*.jar'; find ~/.gradle .gradle -name 'fabric-rendering-v1*.jar') | tr '\n' ':')
+          for j in $(echo $CP | tr ':' ' '); do unzip -Z1 $j; done | grep -E '(RenderLayer[A-Za-z]*(Registration|Callback)[A-Za-z$]*|/RenderTypes)\.class$' | sort -u
+          p() { echo "== $1"; javap -cp "$CP" "$1" | grep -E "$2"; }
+          p net.minecraft.client.renderer.entity.layers.RenderLayer '.'
+          p net.minecraft.client.renderer.rendertype.RenderTypes ' (entityCutout|entitySolid|entityTranslucent)[A-Za-z]*\('
+          p net.minecraft.client.renderer.OrderedSubmitNodeCollector 'submitCustomGeometry'
+          p 'net.minecraft.client.renderer.SubmitNodeCollector$CustomGeometryRenderer' '\('
+          p com.mojang.blaze3d.vertex.VertexConsumer 'abstract'
+          p net.minecraft.client.renderer.entity.state.AvatarRenderState ' (int|boolean|float) '
+          p net.minecraft.client.model.player.PlayerModel 'class|ModelPart'
+          p net.minecraft.client.model.HumanoidModel ' (head|body);'
+          p net.minecraft.client.model.geom.ModelPart 'translateAndRotate'
+          for c in $(for j in $(echo $CP | tr ':' ' '); do unzip -Z1 $j; done | grep -E 'fabric/api/client/rendering/.*(RenderLayer|FeatureRender).*\.class$' | sort -u | sed 's/\.class$//;s#/#.#g'); do echo "== $c"; javap -cp "$CP" "$c"; done
