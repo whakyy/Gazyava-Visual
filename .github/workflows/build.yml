@@ -12,3 +12,11 @@ jobs:
       - run: gradle build --stacktrace
       - uses: actions/upload-artifact@v4
         with: { name: mod, path: build/libs/*.jar }
+      - name: signatures
+        run: |
+          J=$(find ~/.gradle .gradle -name '*.jar' -path '*26.3*' | grep -i minecraft | grep -vi source)
+          echo "$J"
+          CP=$(echo "$J" | tr '\n' ':')
+          for j in $J; do unzip -Z1 $j; done | grep -E '/(GameRenderer|Camera|ItemInHandRenderer|[A-Za-z]*HandRenderer|OverlayTexture|Projection)\.class$' | sort -u | tee names.txt
+          for n in $(sed 's/\.class$//;s#/#.#g' names.txt); do echo "=== $n"; javap -p -s -cp "$CP" $n; done
+          F=$(find ~/.gradle -name 'fabric-rendering-v1*.jar' | head -1); javap -cp "$F" net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements
