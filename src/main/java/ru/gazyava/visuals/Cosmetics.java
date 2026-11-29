@@ -212,9 +212,9 @@ final class Cosmetics {
                     eye(m, side * 0.058f, -0.032f, -0.175f, 0.031f, 0xFF8CF08C, open);
                     m.ball(side * 0.095f, 0.025f, -0.157f, 0.024f, 0.013f, 0.012f, PINK);
                     m.ball(side * 0.022f, 0.028f, -0.184f, 0.03f, 0.022f, 0.018f, WHITE);
+                    m.fur(false);
                     for (int w = -1; w <= 1; w++)
-                        m.fur(false);
-                    m.tube(new float[][] {v(side * 0.05, 0.025 + w * 0.01, -0.19),
+                        m.tube(new float[][] {v(side * 0.05, 0.025 + w * 0.01, -0.19),
                             v(side * 0.2, 0.02 + w * 0.032, -0.175)}, 0.0028f, 0.0018f, WHITE, false);
                     m.fur(true);
                     float step = (float) Math.sin(time * 2.4 + side) * 0.012f;
