@@ -2,14 +2,35 @@ package ru.gazyava.visuals;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 public final class Effects {
     private static int age;
+    private static boolean wasOnGround = true;
+    static Vec3 deathPos;
+    static ResourceKey<Level> deathDimension;
 
     public static void tick(Minecraft mc) {
         if (mc.player == null || mc.level == null || mc.isPaused()) return;
         age++;
         double x = mc.player.getX(), y = mc.player.getY(), z = mc.player.getZ();
+
+        if (mc.player.isDeadOrDying()) {
+            deathPos = new Vec3(x, y, z);
+            deathDimension = mc.level.dimension();
+        }
+        boolean onGround = mc.player.onGround();
+        if (Module.JUMP_CIRCLE.enabled && wasOnGround && !onGround && mc.player.getDeltaMovement().y > 0) {
+            for (int i = 0; i < 32; i++) {
+                double a = i * Math.PI / 16;
+                mc.level.addParticle(ParticleTypes.END_ROD,
+                    x + Math.cos(a) * 0.4, y + 0.05, z + Math.sin(a) * 0.4,
+                    Math.cos(a) * 0.08, 0, Math.sin(a) * 0.08);
+            }
+        }
+        wasOnGround = onGround;
 
         if (Module.HALO.enabled) {
             for (int i = 0; i < 3; i++) {

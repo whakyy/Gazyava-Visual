@@ -9,7 +9,7 @@ import java.util.Arrays;
 import java.util.List;
 
 public class MenuScreen extends Screen {
-    private static final int W = 330, H = 226, ROW = 34;
+    private static final int W = 330, H = 226, ROW = 32;
     private static final List<String> CATEGORIES =
         Arrays.stream(Module.values()).map(m -> m.category).distinct().toList();
     private static String selected = CATEGORIES.get(0);
@@ -37,7 +37,7 @@ public class MenuScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        g.fillGradient(0, 0, width, height, 0xA0050510, Config.color(0, 70));
+        g.fill(0, 0, width, height, 0x80000000);
     }
 
     @Override
@@ -46,15 +46,6 @@ public class MenuScreen extends Screen {
         long now = System.currentTimeMillis();
         float step = Math.min(1f, (now - lastFrame) / 90f);
         lastFrame = now;
-
-        if (Module.MENU_SNOW.enabled) {
-            for (int i = 0; i < 90; i++) {
-                int x = Math.floorMod(i * 97 + (int) (now / (40 + i % 7 * 9)), Math.max(1, width));
-                int y = Math.floorMod(i * 53 + (int) (now / (25 + i % 5 * 11)), Math.max(1, height));
-                int size = 1 + i % 2;
-                g.fill(x, y, x + size, y + size, Config.color(i * 4, 170));
-            }
-        }
 
         // плавное появление: масштаб из центра (клики считаются по конечным координатам)
         float p = Math.min(1f, (now - openedAt) / 250f);
@@ -65,23 +56,19 @@ public class MenuScreen extends Screen {
         g.pose().scale(scale, scale);
         g.pose().translate(-(x + W / 2f), -(y + H / 2f));
 
-        for (int i = 4; i > 0; i--) // свечение
-            g.fill(x - i, y - i, x + W + i, y + H + i, Config.color(i * 20, 22));
-        g.fill(x, y, x + W, y + H, 0xF00B0B14);
-        g.fill(x, y + 24, x + 88, y + H, 0xFF11111D);
-        for (int i = 0; i < W; i += 3)
-            g.fill(x + i, y + 23, x + Math.min(i + 3, W), y + 25, Config.color(i, 255));
-        Hud.wave(g, minecraft, "GAZYAVA VISUAL", x + 10, y + 8);
-        g.text(font, "✕", x + W - 16, y + 8, 0xFFFF6677, true);
+        Hud.round(g, x, y, W, H, 0xF4111117);
+        g.fill(x + 8, y + 24, x + W - 8, y + 25, 0x20FFFFFF);
+        g.text(font, "Gazyava Visual", x + 11, y + 9, Hud.TEXT, false);
+        g.text(font, "✕", x + W - 16, y + 9, Hud.MUTED, false);
 
         for (int i = 0; i < CATEGORIES.size(); i++) {
             String c = CATEGORIES.get(i);
             int cy = y + 32 + i * 24;
             boolean active = c.equals(selected);
             if (active || inside(mouseX, mouseY, x + 5, cy, 78, 20))
-                g.fill(x + 5, cy, x + 83, cy + 20, active ? Config.color(0, 90) : 0x30FFFFFF);
-            if (active) g.fill(x + 5, cy, x + 7, cy + 20, Config.color(0, 255));
-            g.text(font, c, x + 13, cy + 6, 0xFFFFFFFF, true);
+                Hud.round(g, x + 6, cy, 78, 20, active ? 0x22FFFFFF : 0x10FFFFFF);
+            if (active) g.fill(x + 9, cy + 6, x + 11, cy + 14, Config.accent(255));
+            g.text(font, c, x + 16, cy + 6, active ? Hud.TEXT : Hud.MUTED, false);
         }
 
         String hint = null;
@@ -91,21 +78,22 @@ public class MenuScreen extends Screen {
             int rx = x + 96, ry = y + 31 + i * ROW;
             boolean hover = inside(mouseX, mouseY, rx, ry, W - 104, ROW - 4);
             m.anim += ((m.enabled ? 1f : 0f) - m.anim) * step;
-            g.fill(rx, ry, x + W - 8, ry + ROW - 4, hover ? 0xFF25253A : 0xFF181826);
-            g.text(font, m.title, rx + 8, ry + 11, 0xFFFFFFFF, true);
-            int sx = x + W - 46, sy = ry + 9;
-            g.fill(sx, sy, sx + 28, sy + 12, m.enabled ? Config.color(i * 25, 255) : 0xFF44445A);
-            int knob = sx + 2 + Math.round(m.anim * 16);
-            g.fill(knob, sy + 2, knob + 8, sy + 10, 0xFFFFFFFF);
+            Hud.round(g, rx, ry, W - 104, ROW - 4, hover ? 0xFF22222A : 0xFF1A1A21);
+            g.text(font, m.title, rx + 9, ry + 10, Hud.TEXT, false);
+            int sx = x + W - 42, sy = ry + 8;
+            Hud.round(g, sx, sy, 24, 12, Hud.mix(0xFF3A3A44, Config.accent(255), m.anim));
+            int knob = sx + 2 + Math.round(m.anim * 12);
+            Hud.round(g, knob, sy + 2, 8, 8, Hud.mix(0xFFEDEDF0, 0xFF111117, m.anim));
             if (hover) hint = m.description;
         }
 
         int by = y + H - 22;
-        g.fill(x + 96, by, x + W - 8, by + 16, Config.color(0, 70));
-        g.text(font, "Тема: " + Config.THEMES[Config.theme] + "  ▶", x + 104, by + 4, 0xFFFFFFFF, true);
+        Hud.round(g, x + 96, by, W - 104, 16, 0xFF1A1A21);
+        Hud.round(g, x + 103, by + 5, 6, 6, Config.accent(255));
+        g.text(font, "Цвет: " + Config.THEMES[Config.theme], x + 115, by + 4, Hud.MUTED, false);
         g.pose().popMatrix();
 
-        if (hint != null) g.text(font, hint, (width - font.width(hint)) / 2, Math.min(height - 12, y + H + 10), 0xFFFFFFFF, true);
+        if (hint != null) g.text(font, hint, (width - font.width(hint)) / 2, Math.min(height - 12, y + H + 8), Hud.TEXT, true);
     }
 
     @Override
