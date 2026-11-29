@@ -10,9 +10,9 @@ import java.util.List;
 
 public class MenuScreen extends Screen {
     private static final int W = 350, H = 230, ROW = 28, LIST_H = 170, OPT = 16;
-    private static final String OPTIONS = "Опции";
+    private static final String OPTIONS = "Опции", CONFIGS = "Конфиги";
     private static final List<String> CATEGORIES = java.util.stream.Stream.concat(
-        Arrays.stream(Module.values()).map(m -> m.category).distinct(), java.util.stream.Stream.of(OPTIONS)).toList();
+        Arrays.stream(Module.values()).map(m -> m.category).distinct(), java.util.stream.Stream.of(OPTIONS, CONFIGS)).toList();
     private static final String[] ACTIONS = {"Набор: Красота", "Набор: Бой", "Набор: Минимум",
         "Выключить всё", "Сбросить позиции"};
     private Opt sliding;
@@ -172,7 +172,6 @@ public class MenuScreen extends Screen {
             if (active) g.fill(x + 9, cy + 6, x + 11, cy + 14, Config.accent(255));
             text(g, c, x + 16, cy + 5, active ? Hud.TEXT : Hud.MUTED);
         }
-        text(g, "ПКМ — виды", x + 12, y + H - 32, 0xFF6A6A74);
         long on = Arrays.stream(Module.values()).filter(m -> m.enabled).count();
         text(g, "Активно: " + on, x + 12, y + H - 18, Hud.MUTED);
 
@@ -315,6 +314,11 @@ public class MenuScreen extends Screen {
         }
         for (int i = 0; i < CATEGORIES.size(); i++) {
             if (inside(mx, my, x + 6, y + 32 + i * 24, 78, 20)) {
+                if (CATEGORIES.get(i).equals(CONFIGS)) {
+                    MainMenu.click(1.1f);
+                    minecraft.gui.setScreen(new ConfigScreen(this));
+                    return true;
+                }
                 selected = CATEGORIES.get(i);
                 scroll = scrollTarget = 0;
                 MainMenu.click(1.1f);

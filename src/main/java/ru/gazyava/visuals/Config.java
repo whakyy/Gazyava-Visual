@@ -32,6 +32,14 @@ public final class Config {
         Properties p = new Properties();
         try (InputStream in = Files.newInputStream(FILE)) {
             p.load(in);
+            apply(p);
+        } catch (IOException | IllegalArgumentException e) {
+            System.err.println("[GazyavaVisual] config load: " + e);
+        }
+    }
+
+    /** Применяет настройки; бросает NumberFormatException на битых значениях. */
+    static void apply(Properties p) {
             for (Module m : Module.values())
                 m.enabled = Boolean.parseBoolean(p.getProperty(m.name(), String.valueOf(m.enabled)));
             for (Module m : Module.values())
@@ -51,12 +59,18 @@ public final class Config {
                 m.color = c >= -1 && c < THEMES.length ? c : -1;
             }
             theme = Math.floorMod(Integer.parseInt(p.getProperty("theme", "0")), THEMES.length);
-        } catch (IOException | NumberFormatException e) {
-            System.err.println("[GazyavaVisual] config load: " + e);
-        }
     }
 
     public static void save() {
+        Properties p = snapshot();
+        try (OutputStream out = Files.newOutputStream(FILE)) {
+            p.store(out, "Gazyava Visual");
+        } catch (IOException e) {
+            System.err.println("[GazyavaVisual] config save: " + e);
+        }
+    }
+
+    static Properties snapshot() {
         Properties p = new Properties();
         for (Module m : Module.values()) p.setProperty(m.name(), String.valueOf(m.enabled));
         for (Module m : Module.values()) p.setProperty(m.name() + ".mode", String.valueOf(m.mode));
@@ -72,10 +86,6 @@ public final class Config {
             p.setProperty(m.name() + ".color", String.valueOf(m.color));
         }
         p.setProperty("theme", String.valueOf(theme));
-        try (OutputStream out = Files.newOutputStream(FILE)) {
-            p.store(out, "Gazyava Visual");
-        } catch (IOException e) {
-            System.err.println("[GazyavaVisual] config save: " + e);
-        }
+        return p;
     }
 }
