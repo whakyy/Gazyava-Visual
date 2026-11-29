@@ -1,0 +1,25 @@
+package ru.gazyava.visuals;
+
+import java.util.EnumSet;
+import static ru.gazyava.visuals.Module.*;
+
+/** Готовые наборы: включают свои функции, остальные выключают. Виды и цвет не меняются. */
+public enum Preset {
+    BEAUTY("Набор: Красота", EnumSet.of(WATERMARK, CHINA_HAT, HALO, JUMP_CIRCLE, WINGS, TRAIL)),
+    PVP("Набор: Бой", EnumSet.of(WATERMARK, TARGET, ARMOR, POTIONS, TOTEMS, COMBO, CROSSHAIR,
+        HIT_MARKER, HIT_PARTICLES, HIT_SOUND, LOW_HP, DURABILITY)),
+    CALM("Набор: Минимум", EnumSet.of(WATERMARK, ARMOR, POTIONS));
+
+    public final String title;
+    private final EnumSet<Module> modules;
+
+    Preset(String title, EnumSet<Module> modules) {
+        this.title = title;
+        this.modules = modules;
+    }
+
+    void apply() {
+        for (Module m : Module.values()) m.enabled = modules.contains(m);
+        Hud.notify(title + " — применён");
+    }
+}

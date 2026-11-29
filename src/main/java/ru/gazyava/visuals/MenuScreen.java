@@ -13,7 +13,8 @@ public class MenuScreen extends Screen {
     private static final String OPTIONS = "Опции";
     private static final List<String> CATEGORIES = java.util.stream.Stream.concat(
         Arrays.stream(Module.values()).map(m -> m.category).distinct(), java.util.stream.Stream.of(OPTIONS)).toList();
-    private static final String[] ACTIONS = {"Выключить всё", "Сбросить позиции"};
+    private static final String[] ACTIONS = {"Набор: Красота", "Набор: Бой", "Набор: Минимум",
+        "Выключить всё", "Сбросить позиции"};
     private Opt sliding;
     private static String selected = CATEGORIES.get(0);
     private static int offsetX, offsetY;
@@ -86,7 +87,9 @@ public class MenuScreen extends Screen {
             int ry = top() + 30 + i * ROW - Math.round(scroll);
             if (!inside(mx, my, left() + 96, ry, W - 104, ROW - 4)) continue;
             if (i >= opts.length) {
-                if (i == opts.length) for (Module m : Module.values()) m.enabled = false;
+                int action = i - opts.length, presets = Preset.values().length;
+                if (action < presets) Preset.values()[action].apply();
+                else if (action == presets) for (Module m : Module.values()) m.enabled = false;
                 else for (Layout l : Layout.values()) l.reset();
             } else if (opts[i].slider) {
                 sliding = opts[i];
@@ -144,6 +147,7 @@ public class MenuScreen extends Screen {
             if (active) g.fill(x + 9, cy + 6, x + 11, cy + 14, Config.accent(255));
             text(g, c, x + 16, cy + 5, active ? Hud.TEXT : Hud.MUTED);
         }
+        text(g, "ПКМ — виды", x + 12, y + H - 32, 0xFF6A6A74);
         long on = Arrays.stream(Module.values()).filter(m -> m.enabled).count();
         text(g, "Активно: " + on, x + 12, y + H - 18, Hud.MUTED);
 

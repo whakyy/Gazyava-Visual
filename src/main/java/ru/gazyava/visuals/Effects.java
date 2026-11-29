@@ -4,6 +4,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import ru.gazyava.visuals.mixin.OverlayAccessor;
 import net.minecraft.resources.ResourceKey;
@@ -82,6 +84,16 @@ public final class Effects {
         long now = System.currentTimeMillis();
         if (now - Fx.lastHit < 80) return;
         combo++;
+        if (Module.HIT_SOUND.enabled) {
+            var sounds = Minecraft.getInstance().getSoundManager();
+            // чем длиннее комбо, тем выше тон
+            float pitch = 1f + Math.min(combo, 12) * 0.05f;
+            switch (Module.HIT_SOUND.mode) {
+                case 0 -> sounds.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL, pitch));
+                case 1 -> sounds.play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, pitch));
+                default -> sounds.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch + 0.4f));
+            }
+        }
         Fx.hit(target.position().add(0, target.getBbHeight() * 0.6, 0));
     }
 }
