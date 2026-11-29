@@ -1,1 +1,7 @@
-{ "key.gazyavavisual.menu": "Gazyava Visual: меню", "key.category.gazyavavisual.main": "Gazyava Visual" }
+{
+  "key.gazyavavisual.menu": "Gazyava Visual: меню",
+  "key.category.gazyavavisual.main": "Gazyava Visual",
+  "key.gazyavavisual.zoom": "Gazyava Visual: zoom",
+  "key.gazyavavisual.freelook": "Gazyava Visual: freelook",
+  "key.gazyavavisual.cinema": "Gazyava Visual: cinematic camera"
+}

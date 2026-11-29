@@ -4,8 +4,13 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 
-/** Простые объёмные фигуры. Координаты модели: +y вниз, лицо смотрит в -z. */
+/** Гладкие объёмные фигуры. Координаты модели: +y вниз, лицо смотрит в -z. */
 final class Mesh {
+    /** Изгиб поверхности вращения: добавка к y по углу и номеру точки профиля. */
+    interface Warp { float dy(double angle, int index); }
+    interface Paint { int color(double x, double y, double z); }
+
+    private static final int FULL_BRIGHT = 0xF000F0;
     private final PoseStack.Pose pose;
     private final VertexConsumer out;
     private final int light;
@@ -23,75 +28,156 @@ final class Mesh {
         return 0xFF000000 | r << 16 | g << 8 | b;
     }
 
-    /** Четырёхугольник; нормаль разворачивается наружу от точки inside. */
-    void quad(float[] a, float[] b, float[] c, float[] d, int color, float[] inside) {
-        float ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2];
-        float vx = d[0] - b[0], vy = d[1] - b[1], vz = d[2] - b[2];
-        float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-        float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-        if (len < 1e-8f) return;
-        float mx = (a[0] + b[0] + c[0] + d[0]) / 4 - inside[0];
-        float my = (a[1] + b[1] + c[1] + d[1]) / 4 - inside[1];
-        float mz = (a[2] + b[2] + c[2] + d[2]) / 4 - inside[2];
-        if (nx * mx + ny * my + nz * mz < 0) len = -len;
-        float[][] points = {a, b, c, d};
-        for (float[] p : points) vertex(p, 0.5f, 0.5f, color, nx / len, ny / len, nz / len);
+    void vertex(float[] p, float u, float v, int color, float nx, float ny, float nz) {
+        emit(p, u, v, color, nx, ny, nz, light);
     }
 
-    void vertex(float[] p, float u, float v, int color, float nx, float ny, float nz) {
+    private void emit(float[] p, float u, float v, int color, float nx, float ny, float nz, int lit) {
         out.addVertex(pose, p[0], p[1], p[2]).setColor(color).setUv(u, v)
-            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
+            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(lit).setNormal(pose, nx, ny, nz);
     }
 
     private static float[] v(double x, double y, double z) {
         return new float[] {(float) x, (float) y, (float) z};
     }
 
-    void box(float x0, float y0, float z0, float x1, float y1, float z1, int color) {
-        float[] in = v((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-        float[] a = v(x0, y0, z0), b = v(x1, y0, z0), c = v(x1, y1, z0), d = v(x0, y1, z0);
-        float[] e = v(x0, y0, z1), f = v(x1, y0, z1), g = v(x1, y1, z1), h = v(x0, y1, z1);
-        quad(a, b, c, d, color, in);
-        quad(f, e, h, g, color, in);
-        quad(e, a, d, h, color, in);
-        quad(b, f, g, c, color, in);
-        quad(e, f, b, a, color, in);
-        quad(d, c, g, h, color, in);
+    private static float[] unit(double x, double y, double z) {
+        double len = Math.sqrt(x * x + y * y + z * z);
+        return len < 1e-9 ? v(0, -1, 0) : v(x / len, y / len, z / len);
     }
 
-    /** Усечённый конус от высоты y0 (радиус r0) до y1 (радиус r1). */
-    void frustum(float cx, float cz, float y0, float r0, float y1, float r1, int color) {
-        int n = 32;
-        for (int i = 0; i < n; i++) {
-            double a = i * Math.PI * 2 / n, b = (i + 1) * Math.PI * 2 / n;
-            float[] in = v(cx, (y0 + y1) / 2 + (Math.abs(y1 - y0) < 0.001 ? 0.01 : 0), cz);
-            quad(v(cx + Math.cos(a) * r0, y0, cz + Math.sin(a) * r0), v(cx + Math.cos(b) * r0, y0, cz + Math.sin(b) * r0),
-                v(cx + Math.cos(b) * r1, y1, cz + Math.sin(b) * r1), v(cx + Math.cos(a) * r1, y1, cz + Math.sin(a) * r1),
-                color, in);
+    /** Четыре вершины со своими нормалями — даёт плавное освещение. */
+    private void patch(float[][] p, float[][] n, int[] c, boolean glow) {
+        for (int i = 0; i < 4; i++)
+            emit(p[i], 0.5f, 0.5f, c[i], n[i][0], n[i][1], n[i][2], glow ? FULL_BRIGHT : light);
+    }
+
+    /** Плоская грань. */
+    void face(float[] a, float[] b, float[] c, float[] d, int color, boolean glow) {
+        float ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2];
+        float vx = d[0] - b[0], vy = d[1] - b[1], vz = d[2] - b[2];
+        float[] n = unit(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+        patch(new float[][] {a, b, c, d}, new float[][] {n, n, n, n}, new int[] {color, color, color, color}, glow);
+    }
+
+    /**
+     * Гладкая поверхность вращения. profile — точки {радиус, y} от внешнего края к вершине.
+     */
+    void lathe(float cx, float cz, float[][] profile, int color, float sx, float sz, Warp warp) {
+        int n = 48, m = profile.length;
+        float[][] normals = new float[m][];
+        for (int i = 0; i < m; i++) {
+            float[] a = profile[Math.max(0, i - 1)], b = profile[Math.min(m - 1, i + 1)];
+            normals[i] = unit(a[1] - b[1], b[0] - a[0], 0);
         }
-    }
-
-    void ball(float cx, float cy, float cz, float rx, float ry, float rz, int color) {
-        int rows = 10, cols = 18;
-        float[] in = v(cx, cy, cz);
-        for (int i = 0; i < rows; i++) {
-            for (int j = 0; j < cols; j++) {
-                float[][] q = new float[4][];
+        for (int i = 0; i < m - 1; i++) {
+            for (int j = 0; j < n; j++) {
+                float[][] p = new float[4][], nn = new float[4][];
                 int[][] corner = {{i, j}, {i, j + 1}, {i + 1, j + 1}, {i + 1, j}};
                 for (int k = 0; k < 4; k++) {
-                    double lat = -Math.PI / 2 + Math.PI * corner[k][0] / rows, lon = 2 * Math.PI * corner[k][1] / cols;
-                    q[k] = v(cx + Math.cos(lat) * Math.cos(lon) * rx, cy + Math.sin(lat) * ry,
-                        cz + Math.cos(lat) * Math.sin(lon) * rz);
+                    int row = corner[k][0];
+                    double a = Math.PI * 2 * corner[k][1] / n;
+                    float dy = warp == null ? 0 : warp.dy(a, row);
+                    p[k] = v(cx + Math.cos(a) * profile[row][0] * sx, profile[row][1] + dy,
+                        cz + Math.sin(a) * profile[row][0] * sz);
+                    nn[k] = v(Math.cos(a) * normals[row][0], normals[row][1], Math.sin(a) * normals[row][0]);
                 }
-                quad(q[0], q[1], q[2], q[3], color, in);
+                patch(p, nn, new int[] {color, color, color, color}, false);
             }
         }
     }
 
-    /** Треугольный выступ: уши, рога, зубцы. */
-    void spike(float x, float y, float z, float half, float tipX, float tipY, float tipZ, int color) {
-        float[] tip = v(tipX, tipY, tipZ), in = v(x, (y + tipY) / 2, z);
-        float[][] base = {v(x - half, y, z - half), v(x + half, y, z - half), v(x + half, y, z + half), v(x - half, y, z + half)};
-        for (int i = 0; i < 4; i++) quad(base[i], base[(i + 1) % 4], tip, tip, color, in);
+    void lathe(float[][] profile, int color) {
+        lathe(0, 0, profile, color, 1, 1, null);
+    }
+
+    void ball(float cx, float cy, float cz, float rx, float ry, float rz, Paint paint, boolean glow) {
+        boolean tiny = Math.max(rx, Math.max(ry, rz)) < 0.04f;
+        int rows = tiny ? 8 : 16, cols = tiny ? 12 : 28;
+        for (int i = 0; i < rows; i++) {
+            for (int j = 0; j < cols; j++) {
+                float[][] p = new float[4][], n = new float[4][];
+                int[] c = new int[4];
+                int[][] corner = {{i, j}, {i, j + 1}, {i + 1, j + 1}, {i + 1, j}};
+                for (int k = 0; k < 4; k++) {
+                    double lat = -Math.PI / 2 + Math.PI * corner[k][0] / rows, lon = 2 * Math.PI * corner[k][1] / cols;
+                    double x = Math.cos(lat) * Math.cos(lon), y = Math.sin(lat), z = Math.cos(lat) * Math.sin(lon);
+                    p[k] = v(cx + x * rx, cy + y * ry, cz + z * rz);
+                    n[k] = unit(x / rx, y / ry, z / rz);
+                    c[k] = paint.color(x, y, z);
+                }
+                patch(p, n, c, glow);
+            }
+        }
+    }
+
+    void ball(float cx, float cy, float cz, float rx, float ry, float rz, int color) {
+        ball(cx, cy, cz, rx, ry, rz, (x, y, z) -> color, false);
+    }
+
+    void glow(float cx, float cy, float cz, float r, int color) {
+        ball(cx, cy, cz, r, r, r, (x, y, z) -> color, true);
+    }
+
+    /** Труба вдоль точек с переменной толщиной: хвосты, дуги, канты. */
+    void tube(float[][] path, float r0, float r1, int color, boolean glow) {
+        int sides = 12, m = path.length;
+        float[][][] rings = new float[m][sides][], normals = new float[m][sides][];
+        for (int i = 0; i < m; i++) {
+            float[] a = path[Math.max(0, i - 1)], b = path[Math.min(m - 1, i + 1)];
+            float[] t = unit(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+            float[] ref = Math.abs(t[1]) < 0.9f ? v(0, 1, 0) : v(1, 0, 0);
+            float[] s = unit(t[1] * ref[2] - t[2] * ref[1], t[2] * ref[0] - t[0] * ref[2], t[0] * ref[1] - t[1] * ref[0]);
+            float[] u = v(t[1] * s[2] - t[2] * s[1], t[2] * s[0] - t[0] * s[2], t[0] * s[1] - t[1] * s[0]);
+            float r = r0 + (r1 - r0) * i / Math.max(1, m - 1);
+            for (int j = 0; j < sides; j++) {
+                double ang = Math.PI * 2 * j / sides;
+                float c = (float) Math.cos(ang), d = (float) Math.sin(ang);
+                normals[i][j] = v(s[0] * c + u[0] * d, s[1] * c + u[1] * d, s[2] * c + u[2] * d);
+                rings[i][j] = v(path[i][0] + normals[i][j][0] * r, path[i][1] + normals[i][j][1] * r,
+                    path[i][2] + normals[i][j][2] * r);
+            }
+        }
+        int[] c = {color, color, color, color};
+        for (int i = 0; i < m - 1; i++) {
+            for (int j = 0; j < sides; j++) {
+                int k = (j + 1) % sides;
+                patch(new float[][] {rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j]},
+                    new float[][] {normals[i][j], normals[i][k], normals[i + 1][k], normals[i + 1][j]}, c, glow);
+            }
+        }
+    }
+
+    /** Горизонтальный обруч. */
+    void hoop(float y, float rx, float rz, float thickness, int color, boolean glow) {
+        float[][] path = new float[50][];
+        for (int i = 0; i < path.length; i++) {
+            double a = Math.PI * 2 * i / 48;
+            path[i] = v(Math.cos(a) * rx, y, Math.sin(a) * rz);
+        }
+        tube(path, thickness, thickness, color, glow);
+    }
+
+    /** Пятиконечная звёздочка в плоскости xy. */
+    void star(float cx, float cy, float cz, float r, int color) {
+        float[] center = v(cx, cy, cz);
+        float[][] p = new float[10][];
+        for (int i = 0; i < 10; i++) {
+            double a = -Math.PI / 2 + i * Math.PI / 5;
+            double rr = i % 2 == 0 ? r : r * 0.45;
+            p[i] = v(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, cz);
+        }
+        for (int i = 0; i < 10; i++) face(center, p[i], p[(i + 1) % 10], center, color, true);
+    }
+
+    /** Гладкий конический выступ с круглым сечением: уши, рога, зубцы. */
+    void horn(float[] base, float[] tip, float radius, int color) {
+        float[][] path = new float[6][];
+        for (int i = 0; i < 6; i++) {
+            float k = i / 5f;
+            path[i] = v(base[0] + (tip[0] - base[0]) * k, base[1] + (tip[1] - base[1]) * k,
+                base[2] + (tip[2] - base[2]) * k);
+        }
+        tube(path, radius, 0.003f, color, false);
     }
 }

@@ -36,6 +36,13 @@ public final class Hud {
             g.fillGradient(0, h - 24, w, h, 0x00FF4455, 0x70FF4455);
         }
         Layout.newFrame();
+        if (CameraControl.cinema()) {
+            Fx.render(g, mc, delta.getGameTimeDeltaPartialTick(false));
+            g.fill(0, 0, w, h / 10, 0xFF000000);
+            g.fill(0, h - h / 10, w, h, 0xFF000000);
+            logo(g, w - 44, h - h / 20 - 11, 36, 22);
+            return;
+        }
         Fx.render(g, mc, delta.getGameTimeDeltaPartialTick(false));
         toasts(g, mc);
         boolean edit = Layout.editing();

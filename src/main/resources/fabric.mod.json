@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "gazyavavisual",
-  "version": "1.9.0",
+  "version": "2.0.0",
   "name": "Gazyava Visual",
   "description": "Минималистичные визуалы. Открыть: правый Shift.",
   "environment": "client",

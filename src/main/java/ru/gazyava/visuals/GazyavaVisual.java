@@ -41,6 +41,13 @@ public class GazyavaVisual implements ClientModInitializer {
         KeyMapping menu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.gazyavavisual.menu", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, category));
 
+        CameraControl.zoomKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.gazyavavisual.zoom", InputConstants.Type.KEYBOARD, InputConstants.KEY_C, category));
+        CameraControl.lookKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.gazyavavisual.freelook", InputConstants.Type.KEYBOARD, InputConstants.KEY_LALT, category));
+        CameraControl.cinemaKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.gazyavavisual.cinema", InputConstants.Type.KEYBOARD, InputConstants.KEY_O, category));
+
         HudElementRegistry.addLast(id("hud"), Hud::render);
 
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (graphics, delta) -> {
@@ -83,6 +90,7 @@ public class GazyavaVisual implements ClientModInitializer {
                 if (client.gui.screen() == null) client.gui.setScreen(new MenuScreen());
             }
             Effects.tick(client);
+            CameraControl.tick(client);
         });
     }
 }
