@@ -147,10 +147,10 @@ public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
             float nz = z + (float) Math.sin(angle) * length / rows;
             float v0 = (float) i / rows, v1 = (float) (i + 1) / rows;
             float normalY = (float) -Math.sin(angle), normalZ = (float) Math.cos(angle);
-            m.vertex(new float[] {-half, y, z}, 0, v0, color, 0, normalY, normalZ);
-            m.vertex(new float[] {half, y, z}, 1, v0, color, 0, normalY, normalZ);
-            m.vertex(new float[] {half, ny, nz}, 1, v1, color, 0, normalY, normalZ);
-            m.vertex(new float[] {-half, ny, nz}, 0, v1, color, 0, normalY, normalZ);
+            m.vertex(new float[] {-half, y, z}, 1, v0, color, 0, normalY, normalZ);
+            m.vertex(new float[] {half, y, z}, 0, v0, color, 0, normalY, normalZ);
+            m.vertex(new float[] {half, ny, nz}, 0, v1, color, 0, normalY, normalZ);
+            m.vertex(new float[] {-half, ny, nz}, 1, v1, color, 0, normalY, normalZ);
             y = ny;
             z = nz;
         }
