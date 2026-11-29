@@ -5,12 +5,16 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
-import java.util.ArrayDeque;
-import java.util.Arrays;
-import java.util.Comparator;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 public final class Hud {
+    private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
+
     public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
@@ -22,13 +26,16 @@ public final class Hud {
         }
         if (Module.WATERMARK.enabled) {
             var net = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(mc.player.getUUID());
-            String name = "Gazyava";
-            String stats = mc.getFps() + " fps" + (net == null ? "" : "  " + net.getLatency() + " ms");
-            int nw = mc.font.width(name);
-            panel(g, 5, 5, nw + mc.font.width(stats) + 26, 17);
-            g.text(mc.font, name, 12, 10, TEXT, false);
-            g.fill(nw + 18, 9, nw + 19, 18, 0x40FFFFFF);
-            g.text(mc.font, stats, nw + 25, 10, MUTED, false);
+            String name = "Gazyava Visual";
+            String stats = mc.getFps() + " fps" + (net == null ? "" : "   " + net.getLatency() + " ms")
+                + "   " + LocalTime.now().format(CLOCK);
+            int nw = mc.font.width(name), total = nw + mc.font.width(stats) + 40;
+            int x = (w - total) / 2;
+            panel(g, x, 5, total, 21);
+            round(g, x + 8, 12, 7, 7, Config.accent(255));
+            g.text(mc.font, name, x + 20, 12, TEXT, false);
+            g.fill(x + nw + 26, 10, x + nw + 27, 21, 0x40FFFFFF);
+            g.text(mc.font, stats, x + nw + 33, 12, MUTED, false);
         }
         if (Module.INFO.enabled) {
             double dx = mc.player.getX() - mc.player.xo, dz = mc.player.getZ() - mc.player.zo;
@@ -37,29 +44,8 @@ public final class Hud {
                 "Смотришь: " + mc.player.getDirection().getName(),
                 String.format(Locale.ROOT, "Скорость %.1f б/с", Math.sqrt(dx * dx + dz * dz) * 20)
             };
-            panel(g, 5, 27, 130, 40);
-            for (int i = 0; i < lines.length; i++) g.text(mc.font, lines[i], 11, 32 + i * 11, i == 0 ? TEXT : MUTED, false);
-        }
-        if (Module.ARRAY_LIST.enabled) {
-            Module[] on = Arrays.stream(Module.values())
-                .filter(m -> m.enabled && m != Module.ARRAY_LIST)
-                .sorted(Comparator.comparingInt((Module m) -> mc.font.width(m.title)).reversed())
-                .toArray(Module[]::new);
-            for (int i = 0; i < on.length; i++) {
-                int tw = mc.font.width(on[i].title), y = 5 + i * 13;
-                panel(g, w - tw - 15, y, tw + 10, 12);
-                g.text(mc.font, on[i].title, w - tw - 10, y + 2, TEXT, false);
-            }
-        }
-        if (Module.KEYSTROKES.enabled) {
-            int x = 6, y = h - 100;
-            KEYS[0].draw(g, mc, mc.options.keyUp.isDown(), "W", x + 22, y, 20, 20);
-            KEYS[1].draw(g, mc, mc.options.keyLeft.isDown(), "A", x, y + 22, 20, 20);
-            KEYS[2].draw(g, mc, mc.options.keyDown.isDown(), "S", x + 22, y + 22, 20, 20);
-            KEYS[3].draw(g, mc, mc.options.keyRight.isDown(), "D", x + 44, y + 22, 20, 20);
-            KEYS[4].draw(g, mc, mc.options.keyAttack.isDown(), "ЛКМ", x, y + 44, 31, 24);
-            KEYS[5].draw(g, mc, mc.options.keyUse.isDown(), "ПКМ", x + 33, y + 44, 31, 24);
-            KEYS[6].draw(g, mc, mc.options.keyJump.isDown(), "", x, y + 70, 64, 14);
+            panel(g, 5, 5, 130, 40);
+            for (int i = 0; i < lines.length; i++) g.text(mc.font, lines[i], 11, 10 + i * 11, i == 0 ? TEXT : MUTED, false);
         }
         if (Module.TARGET.enabled && mc.crosshairPickEntity instanceof LivingEntity target) {
             int x = w / 2 + 14, y = h / 2 + 14;
@@ -75,6 +61,7 @@ public final class Hud {
         int rightY = h / 2 - 20;
         if (Module.POTIONS.enabled) {
             for (MobEffectInstance effect : mc.player.getActiveEffects()) {
+                if (Effects.brightAdded && effect.getEffect().equals(MobEffects.NIGHT_VISION)) continue;
                 String name = effect.getEffect().value().getDisplayName().getString()
                     + (effect.getAmplifier() > 0 ? " " + (effect.getAmplifier() + 1) : "");
                 int sec = effect.getDuration() / 20;
@@ -92,11 +79,65 @@ public final class Hud {
                 Math.sqrt(mc.player.distanceToSqr(Effects.deathPos)),
                 Effects.deathPos.x, Effects.deathPos.y, Effects.deathPos.z);
             int dw = mc.font.width(s) + 12;
-            panel(g, (w - dw) / 2, 28, dw, 15);
-            g.text(mc.font, s, (w - dw) / 2 + 6, 32, TEXT, false);
+            panel(g, (w - dw) / 2, 32, dw, 15);
+            g.text(mc.font, s, (w - dw) / 2 + 6, 36, TEXT, false);
         }
-        if (Module.CROSSHAIR.enabled && mc.gui.screen() == null)
-            g.fill(w / 2 - 1, h / 2 - 1, w / 2 + 1, h / 2 + 1, Config.accent(255));
+        if (Module.ARMOR.enabled) {
+            ItemStack[] items = {
+                mc.player.getItemBySlot(EquipmentSlot.HEAD), mc.player.getItemBySlot(EquipmentSlot.CHEST),
+                mc.player.getItemBySlot(EquipmentSlot.LEGS), mc.player.getItemBySlot(EquipmentSlot.FEET),
+                mc.player.getMainHandItem()
+            };
+            int y = h - 24;
+            for (ItemStack stack : items) {
+                if (stack.isEmpty()) continue;
+                String info = stack.isDamageableItem()
+                    ? String.valueOf(stack.getMaxDamage() - stack.getDamageValue()) : "x" + stack.getCount();
+                panel(g, w - 66, y, 61, 20);
+                g.item(stack, w - 63, y + 2);
+                g.text(mc.font, info, w - 43, y + 6, TEXT, false);
+                y -= 22;
+            }
+        }
+        if (Module.PLAYER_CARD.enabled) {
+            String name = mc.player.getName().getString();
+            String hp = String.format(Locale.ROOT, "%.0f hp", mc.player.getHealth());
+            int cw = Math.max(100, mc.font.width(name) + mc.font.width(hp) + 28);
+            float part = Math.max(0f, Math.min(1f, mc.player.getHealth() / mc.player.getMaxHealth()));
+            panel(g, 5, h - 36, cw, 30);
+            g.text(mc.font, name, 13, h - 29, TEXT, false);
+            g.text(mc.font, hp, cw - 3 - mc.font.width(hp), h - 29, MUTED, false);
+            g.fill(13, h - 15, cw - 3, h - 13, 0x30FFFFFF);
+            g.fill(13, h - 15, 13 + (int) ((cw - 16) * part), h - 13, Config.accent(255));
+        }
+        if (Module.SCOPE.enabled && mc.player.isScoping() && mc.options.getCameraType().isFirstPerson()) {
+            int cx = w / 2, cy = h / 2, line = Config.accent(200);
+            g.fill(cx - 60, cy, cx - 4, cy + 1, line);
+            g.fill(cx + 5, cy, cx + 61, cy + 1, line);
+            g.fill(cx, cy - 60, cx + 1, cy - 4, line);
+            g.fill(cx, cy + 5, cx + 1, cy + 61, line);
+            for (int i = 1; i <= 4; i++) g.fill(cx - 4, cy + i * 12, cx + 5, cy + i * 12 + 1, line);
+        }
+    }
+
+    /** Рисует свой прицел вместо ванильного. */
+    static void crosshair(GuiGraphicsExtractor g) {
+        int x = g.guiWidth() / 2, y = g.guiHeight() / 2, c = Config.accent(255);
+        int mode = Module.CROSSHAIR.mode;
+        if (mode <= 1) {
+            int len = mode == 0 ? 4 : 7;
+            g.fill(x - len - 2, y, x - 2, y + 1, c);
+            g.fill(x + 3, y, x + len + 3, y + 1, c);
+            g.fill(x, y - len - 2, x + 1, y - 2, c);
+            g.fill(x, y + 3, x + 1, y + len + 3, c);
+        } else if (mode == 2) {
+            g.fill(x - 1, y - 1, x + 2, y + 2, c);
+        } else {
+            g.fill(x - 4, y - 4, x + 5, y - 3, c);
+            g.fill(x - 4, y + 4, x + 5, y + 5, c);
+            g.fill(x - 4, y - 3, x - 3, y + 4, c);
+            g.fill(x + 4, y - 3, x + 5, y + 4, c);
+        }
     }
 
     static final int TEXT = 0xFFEDEDF0, MUTED = 0xFF9A9AA4;
@@ -121,41 +162,5 @@ public final class Hud {
             out |= (int) (from + (to - from) * k) << shift;
         }
         return out;
-    }
-
-    private static final Key[] KEYS = {new Key(), new Key(), new Key(), new Key(), new Key(), new Key(), new Key()};
-
-    /** Клавиша с плавной подсветкой и счётчиком нажатий за секунду. */
-    private static final class Key {
-        private float press;
-        private boolean wasDown;
-        private long last = System.currentTimeMillis();
-        private final ArrayDeque<Long> clicks = new ArrayDeque<>();
-
-        void draw(GuiGraphicsExtractor g, Minecraft mc, boolean down, String label, int x, int y, int w, int h) {
-            long now = System.currentTimeMillis();
-            press += ((down ? 1f : 0f) - press) * Math.min(1f, (now - last) / 60f);
-            last = now;
-            if (down && !wasDown) clicks.add(now);
-            wasDown = down;
-            while (!clicks.isEmpty() && now - clicks.peek() > 1000) clicks.poll();
-
-            round(g, x, y, w, h, mix(0xA0111117, Config.accent(235), press));
-            int color = mix(TEXT, 0xFF111117, press);
-            if (label.isEmpty()) {
-                g.fill(x + 18, y + h / 2, x + w - 18, y + h / 2 + 1, color);
-                return;
-            }
-            boolean mouse = h == 24;
-            g.text(mc.font, label, x + (w - mc.font.width(label)) / 2, y + (mouse ? 4 : 6), color, false);
-            if (mouse) {
-                String cps = clicks.size() + " cps";
-                g.pose().pushMatrix();
-                g.pose().translate(x + w / 2f, y + 15);
-                g.pose().scale(0.65f, 0.65f);
-                g.text(mc.font, cps, -mc.font.width(cps) / 2, 0, color, false);
-                g.pose().popMatrix();
-            }
-        }
     }
 }

@@ -1,10 +1,22 @@
 {
   "schemaVersion": 1,
   "id": "gazyavavisual",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": "Gazyava Visual",
   "description": "Минималистичные визуалы. Открыть: правый Shift.",
   "environment": "client",
-  "entrypoints": { "client": ["ru.gazyava.visuals.GazyavaVisual"] },
-  "depends": { "fabricloader": ">=0.19.5", "minecraft": "~26.3", "java": ">=25", "fabric-api": "*" }
+  "entrypoints": {
+    "client": [
+      "ru.gazyava.visuals.GazyavaVisual"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "mixins": [
+    "gazyavavisual.mixins.json"
+  ]
 }

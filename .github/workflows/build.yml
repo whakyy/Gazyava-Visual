@@ -12,10 +12,3 @@ jobs:
       - run: gradle build --stacktrace
       - uses: actions/upload-artifact@v4
         with: { name: mod, path: build/libs/*.jar }
-      - name: signatures
-        run: |
-          J=$(find ~/.gradle -name 'minecraft-merged-deobf-26.3.jar'; find .gradle -name 'minecraft-merged*.jar' | head -1)
-          CP=$(echo $J | tr ' ' ':')
-          javap -p -s -cp "$CP" net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer
-          javap -p -c -cp "$CP" net.minecraft.client.renderer.Projection | sed -n '/void setupPerspective(float, float, float, float, float);/,/return$/p'
-          javap -p -c -cp "$CP" net.minecraft.client.renderer.texture.OverlayTexture | sed -n '/public net.minecraft.client.renderer.texture.OverlayTexture();/,/return$/p'

@@ -9,7 +9,7 @@ public final class Config {
     public static final String[] THEMES = {"Белый", "Голубой", "Мята", "Лаванда", "Персик"};
     private static final int[] COLORS = {0xE8E8EC, 0x8AB4F8, 0x8FD8B8, 0xB9A7F0, 0xF2B391};
     public static int theme = 0;
-    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("gazyavavisual.properties");
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("gazyavavisual-v2.properties");
 
     /** Акцент темы, alpha 0..255. */
     public static int accent(int alpha) {
@@ -23,6 +23,9 @@ public final class Config {
             p.load(in);
             for (Module m : Module.values())
                 m.enabled = Boolean.parseBoolean(p.getProperty(m.name(), String.valueOf(m.enabled)));
+            for (Module m : Module.values())
+                if (m.modes.length > 0)
+                    m.mode = Math.floorMod(Integer.parseInt(p.getProperty(m.name() + ".mode", "0")), m.modes.length);
             theme = Math.floorMod(Integer.parseInt(p.getProperty("theme", "0")), THEMES.length);
         } catch (IOException | NumberFormatException e) {
             System.err.println("[GazyavaVisual] config load: " + e);
@@ -32,6 +35,7 @@ public final class Config {
     public static void save() {
         Properties p = new Properties();
         for (Module m : Module.values()) p.setProperty(m.name(), String.valueOf(m.enabled));
+        for (Module m : Module.values()) p.setProperty(m.name() + ".mode", String.valueOf(m.mode));
         p.setProperty("theme", String.valueOf(theme));
         try (OutputStream out = Files.newOutputStream(FILE)) {
             p.store(out, "Gazyava Visual");

@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "ru.gazyava.visuals.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["OverlayAccessor", "ProjectionMixin", "HandMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

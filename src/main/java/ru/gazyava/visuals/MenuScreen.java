@@ -9,7 +9,7 @@ import java.util.Arrays;
 import java.util.List;
 
 public class MenuScreen extends Screen {
-    private static final int W = 330, H = 226, ROW = 32;
+    private static final int W = 330, H = 226, ROW = 28;
     private static final List<String> CATEGORIES =
         Arrays.stream(Module.values()).map(m -> m.category).distinct().toList();
     private static String selected = CATEGORIES.get(0);
@@ -79,8 +79,12 @@ public class MenuScreen extends Screen {
             boolean hover = inside(mouseX, mouseY, rx, ry, W - 104, ROW - 4);
             m.anim += ((m.enabled ? 1f : 0f) - m.anim) * step;
             Hud.round(g, rx, ry, W - 104, ROW - 4, hover ? 0xFF22222A : 0xFF1A1A21);
-            g.text(font, m.title, rx + 9, ry + 10, Hud.TEXT, false);
-            int sx = x + W - 42, sy = ry + 8;
+            g.text(font, m.title, rx + 9, ry + 8, Hud.TEXT, false);
+            if (m.modes.length > 0) {
+                String mode = m.modes[m.mode];
+                g.text(font, mode, x + W - 48 - font.width(mode), ry + 8, Hud.MUTED, false);
+            }
+            int sx = x + W - 42, sy = ry + 6;
             Hud.round(g, sx, sy, 24, 12, Hud.mix(0xFF3A3A44, Config.accent(255), m.anim));
             int knob = sx + 2 + Math.round(m.anim * 12);
             Hud.round(g, knob, sy + 2, 8, 8, Hud.mix(0xFFEDEDF0, 0xFF111117, m.anim));
@@ -98,6 +102,17 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+            List<Module> rows = shown();
+            for (int i = 0; i < rows.size(); i++) {
+                Module m = rows.get(i);
+                if (m.modes.length > 0 && inside(event.x(), event.y(), left() + 96, top() + 31 + i * ROW, W - 104, ROW - 4)) {
+                    m.mode = (m.mode + 1) % m.modes.length;
+                    Config.save();
+                    return true;
+                }
+            }
+        }
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
         double mx = event.x(), my = event.y();
         int x = left(), y = top();
