@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "gazyavavisual",
+  "version": "1.0.0",
+  "name": "Gazyava Visual",
+  "description": "Визуалы с неоновым меню. Открыть: правый Shift.",
+  "environment": "client",
+  "entrypoints": { "client": ["ru.gazyava.visuals.GazyavaVisual"] },
+  "depends": { "fabricloader": ">=0.19.5", "minecraft": "~26.3", "java": ">=25", "fabric-api": "*" }
+}
