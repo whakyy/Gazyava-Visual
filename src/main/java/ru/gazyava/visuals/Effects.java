@@ -41,7 +41,7 @@ public final class Effects {
         if (Module.JUMP_CIRCLE.enabled && wasOnGround && !onGround && mc.player.getDeltaMovement().y > 0) {
             for (int i = 0; i < 32; i++) {
                 double a = i * Math.PI / 16;
-                mc.level.addParticle(ParticleTypes.END_ROD,
+                spawn(mc, ParticleTypes.END_ROD,
                     x + Math.cos(a) * 0.4, y + 0.05, z + Math.sin(a) * 0.4,
                     Math.cos(a) * 0.08, 0, Math.sin(a) * 0.08);
             }
@@ -55,7 +55,7 @@ public final class Effects {
                 int points = 24 - ring * 4;
                 for (int i = 0; i < points; i++) {
                     double a = i * Math.PI * 2 / points;
-                    mc.level.addParticle(dust, x + Math.cos(a) * radius,
+                    spawn(mc, dust, x + Math.cos(a) * radius,
                         y + mc.player.getBbHeight() + 0.05 + ring * 0.08, z + Math.sin(a) * radius, 0, 0, 0);
                 }
             }
@@ -63,21 +63,21 @@ public final class Effects {
         if (Module.HALO.enabled) {
             for (int i = 0; i < 3; i++) {
                 double a = age * 0.2 + i * Math.PI * 2 / 3;
-                mc.level.addParticle(ParticleTypes.END_ROD,
+                spawn(mc, ParticleTypes.END_ROD,
                     x + Math.cos(a) * 0.45, y + 2.25, z + Math.sin(a) * 0.45, 0, 0, 0);
             }
         }
         if (Module.AURA.enabled) {
             for (int i = 0; i < 2; i++) {
                 double a = age * 0.35 + i * Math.PI;
-                mc.level.addParticle(ParticleTypes.WITCH,
+                spawn(mc, ParticleTypes.WITCH,
                     x + Math.cos(a) * 0.8, y + (age % 30) / 15.0, z + Math.sin(a) * 0.8, 0, 0, 0);
             }
         }
         if (Module.TRAIL.enabled) {
             double dx = x - mc.player.xo, dz = z - mc.player.zo;
             if (dx * dx + dz * dz > 0.01)
-                mc.level.addParticle(ParticleTypes.SOUL_FIRE_FLAME, x, y + 0.1, z, 0, 0.01, 0);
+                spawn(mc, ParticleTypes.SOUL_FIRE_FLAME, x, y + 0.1, z, 0, 0.01, 0);
         }
     }
 
@@ -118,6 +118,12 @@ public final class Effects {
         hitColorKey = color;
     }
 
+    /** Напрямую в движок: не зависит от настройки «Частицы» в игре. */
+    private static void spawn(Minecraft mc, ParticleOptions particle, double x, double y, double z,
+                              double vx, double vy, double vz) {
+        mc.particleEngine.createParticle(particle, x, y, z, vx, vy, vz);
+    }
+
     static void hit(Level level, Entity target) {
         if (!Module.HIT_PARTICLES.enabled) return;
         ParticleOptions particle = switch (Module.HIT_PARTICLES.mode) {
@@ -127,7 +133,7 @@ public final class Effects {
             default -> ParticleTypes.CRIT;
         };
         for (int i = 0; i < 14; i++) {
-            level.addParticle(particle, target.getRandomX(0.8), target.getRandomY(), target.getRandomZ(0.8),
+            spawn(Minecraft.getInstance(), particle, target.getRandomX(0.8), target.getRandomY(), target.getRandomZ(0.8),
                 (Math.random() - 0.5) * 0.3, Math.random() * 0.2, (Math.random() - 0.5) * 0.3);
         }
     }

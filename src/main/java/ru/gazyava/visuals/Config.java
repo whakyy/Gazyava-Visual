@@ -26,6 +26,10 @@ public final class Config {
             for (Module m : Module.values())
                 if (m.modes.length > 0)
                     m.mode = Math.floorMod(Integer.parseInt(p.getProperty(m.name() + ".mode", "0")), m.modes.length);
+            for (Layout l : Layout.values()) {
+                l.fx = Float.parseFloat(p.getProperty(l.name() + ".x", String.valueOf(l.fx)));
+                l.fy = Float.parseFloat(p.getProperty(l.name() + ".y", String.valueOf(l.fy)));
+            }
             theme = Math.floorMod(Integer.parseInt(p.getProperty("theme", "0")), THEMES.length);
         } catch (IOException | NumberFormatException e) {
             System.err.println("[GazyavaVisual] config load: " + e);
@@ -36,6 +40,10 @@ public final class Config {
         Properties p = new Properties();
         for (Module m : Module.values()) p.setProperty(m.name(), String.valueOf(m.enabled));
         for (Module m : Module.values()) p.setProperty(m.name() + ".mode", String.valueOf(m.mode));
+        for (Layout l : Layout.values()) {
+            p.setProperty(l.name() + ".x", String.valueOf(l.fx));
+            p.setProperty(l.name() + ".y", String.valueOf(l.fy));
+        }
         p.setProperty("theme", String.valueOf(theme));
         try (OutputStream out = Files.newOutputStream(FILE)) {
             p.store(out, "Gazyava Visual");

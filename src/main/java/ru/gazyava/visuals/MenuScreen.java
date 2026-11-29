@@ -58,8 +58,9 @@ public class MenuScreen extends Screen {
 
         Hud.round(g, x, y, W, H, 0xF4111117);
         g.fill(x + 8, y + 24, x + W - 8, y + 25, 0x20FFFFFF);
-        g.text(font, "Gazyava Visual", x + 11, y + 9, Hud.TEXT, false);
-        g.text(font, "✕", x + W - 16, y + 9, Hud.MUTED, false);
+        Hud.logo(g, x + 8, y + 3, 30, 18);
+        g.text(font, Hud.t("Gazyava Visual"), x + 43, y + 7, Hud.TEXT, false);
+        g.text(font, Hud.t("✕"), x + W - 16, y + 9, Hud.MUTED, false);
 
         for (int i = 0; i < CATEGORIES.size(); i++) {
             String c = CATEGORIES.get(i);
@@ -68,7 +69,7 @@ public class MenuScreen extends Screen {
             if (active || inside(mouseX, mouseY, x + 5, cy, 78, 20))
                 Hud.round(g, x + 6, cy, 78, 20, active ? 0x22FFFFFF : 0x10FFFFFF);
             if (active) g.fill(x + 9, cy + 6, x + 11, cy + 14, Config.accent(255));
-            g.text(font, c, x + 16, cy + 6, active ? Hud.TEXT : Hud.MUTED, false);
+            g.text(font, Hud.t(c), x + 16, cy + 6, active ? Hud.TEXT : Hud.MUTED, false);
         }
 
         String hint = null;
@@ -79,10 +80,10 @@ public class MenuScreen extends Screen {
             boolean hover = inside(mouseX, mouseY, rx, ry, W - 104, ROW - 4);
             m.anim += ((m.enabled ? 1f : 0f) - m.anim) * step;
             Hud.round(g, rx, ry, W - 104, ROW - 4, hover ? 0xFF22222A : 0xFF1A1A21);
-            g.text(font, m.title, rx + 9, ry + 8, Hud.TEXT, false);
+            g.text(font, Hud.t(m.title), rx + 9, ry + 8, Hud.TEXT, false);
             if (m.modes.length > 0) {
                 String mode = m.modes[m.mode];
-                g.text(font, mode, x + W - 48 - font.width(mode), ry + 8, Hud.MUTED, false);
+                g.text(font, Hud.t(mode), x + W - 48 - font.width(Hud.t(mode)), ry + 8, Hud.MUTED, false);
             }
             int sx = x + W - 42, sy = ry + 6;
             Hud.round(g, sx, sy, 24, 12, Hud.mix(0xFF3A3A44, Config.accent(255), m.anim));
@@ -94,10 +95,10 @@ public class MenuScreen extends Screen {
         int by = y + H - 22;
         Hud.round(g, x + 96, by, W - 104, 16, 0xFF1A1A21);
         Hud.round(g, x + 103, by + 5, 6, 6, Config.accent(255));
-        g.text(font, "Цвет: " + Config.THEMES[Config.theme], x + 115, by + 4, Hud.MUTED, false);
+        g.text(font, Hud.t("Цвет: " + Config.THEMES[Config.theme]), x + 115, by + 4, Hud.MUTED, false);
         g.pose().popMatrix();
 
-        if (hint != null) g.text(font, hint, (width - font.width(hint)) / 2, Math.min(height - 12, y + H + 8), Hud.TEXT, true);
+        if (hint != null) g.text(font, Hud.t(hint), (width - font.width(Hud.t(hint))) / 2, Math.min(height - 12, y + H + 8), Hud.TEXT, true);
     }
 
     @Override

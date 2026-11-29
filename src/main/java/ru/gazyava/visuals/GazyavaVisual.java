@@ -7,6 +7,9 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.world.InteractionResult;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -35,6 +38,16 @@ public class GazyavaVisual implements ClientModInitializer {
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
             if (level.isClientSide()) Effects.hit(level, entity);
             return InteractionResult.PASS;
+        });
+
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (!(screen instanceof ChatScreen)) return;
+            ScreenMouseEvents.allowMouseClick(screen).register((s, event) ->
+                event.button() != InputConstants.MOUSE_BUTTON_LEFT || !Layout.press(event.x(), event.y()));
+            ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> {
+                Layout.release();
+                return true;
+            });
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

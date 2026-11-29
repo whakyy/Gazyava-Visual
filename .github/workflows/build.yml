@@ -12,13 +12,3 @@ jobs:
       - run: gradle build --stacktrace
       - uses: actions/upload-artifact@v4
         with: { name: mod, path: build/libs/*.jar }
-      - name: signatures
-        run: |
-          CP=$( (find ~/.gradle -name 'minecraft-merged-deobf-26.3.jar'; find .gradle -name 'minecraft-merged*.jar'; find ~/.gradle .gradle -name 'fabric-screen-api*.jar') | tr '\n' ':')
-          javap -p -c -cp "$CP" net.minecraft.client.multiplayer.ClientLevel | awk '/^  [a-z].*(addParticle|doAddParticle|calculateParticleLevel|addAlwaysVisibleParticle)\(/{p=1;print;next} /^$/{p=0} p&&/invoke|return|if/'
-          javap -cp "$CP" net.minecraft.client.particle.ParticleEngine | grep -i create
-          javap -p -cp "$CP" net.minecraft.client.MouseHandler | grep -E ' (xpos|ypos|getScaled|isLeft)'
-          javap -cp "$CP" net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents | grep -iE 'allow'
-          javap -cp "$CP" 'net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents$AllowMouseClick' 'net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents$AllowMouseRelease'
-          javap -cp "$CP" net.minecraft.client.gui.GuiGraphicsExtractor | grep -E ' blit\(| text\('
-          javap -cp "$CP" net.minecraft.network.chat.FontDescription 'net.minecraft.network.chat.FontDescription$Resource'
