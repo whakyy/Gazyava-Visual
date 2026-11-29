@@ -11,6 +11,7 @@ public enum Opt {
     SAT("Насыщенность", true, 0.55f),
     GRADIENT("Градиент эффектов", false, 0f),
     HUE2("Второй оттенок", true, 0.82f),
+    WIND("Сила ветра", true, 0.35f),
     SOUNDS("Звуки меню", false, 1f),
     TOASTS("Уведомления", false, 1f);
 

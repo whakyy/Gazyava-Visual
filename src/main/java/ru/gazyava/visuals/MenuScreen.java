@@ -226,7 +226,7 @@ public class MenuScreen extends Screen {
             }
             if (popup.styled()) {
                 g.fill(popupX + 8, styleY(0) - 3, popupX + 122, styleY(0) - 2, 0x30FFFFFF);
-                miniSlider(g, popup == Module.TRAIL ? "Толщина" : popup == Module.CAPE ? "Длина" : "Размер", styleY(0), popup.size);
+                miniSlider(g, popup == Module.TRAIL ? "Толщина" : popup == Module.CAPE || popup == Module.SCARF ? "Длина" : "Размер", styleY(0), popup.size);
                 miniSlider(g, "Высота", styleY(1), popup.height);
                 int cy = styleY(2);
                 Hud.round(g, popupX + 9, cy + 5, 6, 6,

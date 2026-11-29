@@ -14,6 +14,18 @@ final class Mesh {
     private final PoseStack.Pose pose;
     private final VertexConsumer out;
     private final int light;
+    private float inflate; // > 0 — это слой меха
+    private boolean furry;
+
+    Mesh shell(float distance) {
+        inflate = distance;
+        return this;
+    }
+
+    /** Следующие фигуры покрыты (или нет) мехом. */
+    void fur(boolean on) {
+        furry = on;
+    }
 
     Mesh(PoseStack.Pose pose, VertexConsumer out, int light) {
         this.pose = pose;
@@ -48,6 +60,7 @@ final class Mesh {
 
     /** Четыре вершины со своими нормалями — даёт плавное освещение. */
     private void patch(float[][] p, float[][] n, int[] c, boolean glow) {
+        if (inflate > 0 && (!furry || glow)) return;
         float ax = 0, ay = 0, az = 0;
         for (float[] normal : n) {
             ax += Math.abs(normal[0]);
@@ -58,7 +71,9 @@ final class Mesh {
         for (int i = 0; i < 4; i++) {
             // грани, смотрящие вниз (+y), чуть темнее — даёт ощущение объёма
             int color = glow ? c[i] : shade(c[i], 1f - 0.24f * Math.max(0f, n[i][1]));
-            emit(p[i], uv(p[i][u]), uv(p[i][w]), color, n[i][0], n[i][1], n[i][2], glow ? FULL_BRIGHT : light);
+            float[] point = inflate == 0 ? p[i] : new float[] {p[i][0] + n[i][0] * inflate,
+                p[i][1] + n[i][1] * inflate + inflate * 0.35f, p[i][2] + n[i][2] * inflate};
+            emit(point, uv(p[i][u]), uv(p[i][w]), color, n[i][0], n[i][1], n[i][2], glow ? FULL_BRIGHT : light);
         }
     }
 

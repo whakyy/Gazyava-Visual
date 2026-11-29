@@ -16,10 +16,11 @@ final class Cosmetics {
     }
 
     private static final String[] HAT_MATERIALS = {"felt", "felt", "leather", "straw", "metal", "leather", "fur"};
-    private static final String[] PET_MATERIALS = {"fur", "scale", "felt", "fur", "metal"};
+    private static final String[] PET_MATERIALS = {"fur", "scale", "felt", "fur", "metal", "fur"};
 
     static String hatMaterial(int mode) { return HAT_MATERIALS[mode]; }
     static String petMaterial(int mode) { return PET_MATERIALS[mode]; }
+    static boolean fluffy(int mode) { return mode == 0 || mode == 5; }
 
     static void hat(Mesh m, int mode, int color, double time) {
         int deep = Mesh.shade(color, 0.5f), lightColor = Mesh.shade(color, 1.3f);
@@ -154,34 +155,80 @@ final class Cosmetics {
         m.glow(x - r * 0.3f, y - r * 0.45f, z - r * 0.65f, r * 0.27f, 0xFFFFFFFF);
     }
 
+    private static void fox(Mesh m, double time, float open) {
+        int orange = 0xFFE0722C, cream = 0xFFF7EBDD, dark = 0xFF3A2418;
+        float breath = 1f + (float) Math.sin(time * 2.6) * 0.025f;
+        m.fur(true);
+        m.ball(0, 0.12f, 0.07f, 0.1f * breath, 0.095f * breath, 0.15f, (x, y, z) -> y > 0.35 ? cream : orange, false);
+        m.ball(0, 0.13f, -0.03f, 0.075f, 0.08f, 0.07f, cream);
+        m.ball(0, -0.025f, -0.08f, 0.125f, 0.11f, 0.105f,
+            (x, y, z) -> y > 0.15 && z < 0 ? cream : orange, false);
+        m.tube(new float[][] {v(0, 0.0, -0.15), v(0, 0.015, -0.2), v(0, 0.018, -0.245)}, 0.058f, 0.022f, orange, false);
+        m.ball(0, 0.04f, -0.17f, 0.052f, 0.03f, 0.065f, cream);
+        for (int side = -1; side <= 1; side += 2) {
+            float twitch = side > 0 && Math.sin(time * 1.1) > 0.95 ? (float) Math.sin(time * 35) * 0.012f : 0;
+            m.horn(v(side * 0.072, -0.09, -0.07), v(side * 0.14 + twitch, -0.25, -0.06), 0.057f, orange);
+            m.horn(v(side * 0.112, -0.18, -0.066), v(side * 0.142 + twitch, -0.252, -0.06), 0.025f, dark);
+            float step = (float) Math.sin(time * 2.4 + side) * 0.012f;
+            m.tube(new float[][] {v(side * 0.06, 0.15, -0.015), v(side * 0.065, 0.235 + step, -0.035)}, 0.032f, 0.025f, dark, false);
+            m.tube(new float[][] {v(side * 0.065, 0.15, 0.16), v(side * 0.07, 0.235 - step, 0.15)}, 0.036f, 0.026f, dark, false);
+        }
+        float[][] tail = arc(22, k -> v(Math.sin(time * 2.1 + k * 2.4) * 0.09 * k,
+            0.11 - Math.sin(k * 2.6) * 0.13, 0.19 + k * 0.28));
+        // пушистый хвост: толще в середине, белый кончик
+        for (int i = 0; i < tail.length; i++) {
+            float k = (float) i / (tail.length - 1);
+            float r = 0.025f + (float) Math.sin(Math.min(1, k * 1.08) * Math.PI) * 0.058f;
+            m.ball(tail[i][0], tail[i][1], tail[i][2], r, r, r, k > 0.78f ? cream : orange);
+        }
+        m.fur(false);
+        m.ball(0, 0.012f, -0.25f, 0.022f, 0.018f, 0.018f, BLACK);
+        for (int side = -1; side <= 1; side += 2) {
+            eye(m, side * 0.052f, -0.04f, -0.172f, 0.024f, 0xFFFFB234, open);
+            for (int w = -1; w <= 1; w++)
+                m.tube(new float[][] {v(side * 0.03, 0.025 + w * 0.008, -0.225),
+                    v(side * 0.15, 0.025 + w * 0.025, -0.2)}, 0.0022f, 0.0012f, dark, false);
+        }
+    }
+
     static void pet(Mesh m, int mode, int color, double time) {
         float flap = (float) Math.sin(time * 9);
         float open = time % 3.7 < 0.13 ? 0.12f : 1f; // моргание
         int belly = Mesh.shade(color, 1.35f), deep = Mesh.shade(color, 0.6f);
         switch (mode) {
+            case 5 -> fox(m, time, open);
             case 0 -> { // котик
-                m.ball(0, 0.13f, 0.07f, 0.105f, 0.095f, 0.145f, color);
+                float breath = 1f + (float) Math.sin(time * 2.8) * 0.025f;
+                m.fur(true);
+                m.ball(0, 0.13f, 0.07f, 0.105f * breath, 0.095f * breath, 0.145f,
+                    (x, y, z) -> y < -0.1 && Math.sin(z * 13 + Math.abs(x) * 2) > 0.45 ? deep : color, false);
                 m.ball(0, 0.16f, 0.03f, 0.075f, 0.07f, 0.1f, belly);
-                m.ball(0, -0.02f, -0.07f, 0.145f, 0.12f, 0.12f, color);
+                m.ball(0, -0.02f, -0.07f, 0.145f, 0.12f, 0.12f,
+                    (x, y, z) -> y < -0.45 && Math.abs(Math.sin(x * 11)) > 0.75 ? deep : color, false);
                 for (int side = -1; side <= 1; side += 2) {
                     m.horn(v(side * 0.08, -0.095, -0.07), v(side * 0.128, -0.215, -0.065), 0.058f, color);
                     m.horn(v(side * 0.082, -0.11, -0.108), v(side * 0.118, -0.19, -0.095), 0.03f, PINK);
+                    m.fur(false);
                     eye(m, side * 0.058f, -0.032f, -0.175f, 0.031f, 0xFF8CF08C, open);
                     m.ball(side * 0.095f, 0.025f, -0.157f, 0.024f, 0.013f, 0.012f, PINK);
                     m.ball(side * 0.022f, 0.028f, -0.184f, 0.03f, 0.022f, 0.018f, WHITE);
                     for (int w = -1; w <= 1; w++)
-                        m.tube(new float[][] {v(side * 0.05, 0.025 + w * 0.01, -0.19),
+                        m.fur(false);
+                    m.tube(new float[][] {v(side * 0.05, 0.025 + w * 0.01, -0.19),
                             v(side * 0.2, 0.02 + w * 0.032, -0.175)}, 0.0028f, 0.0018f, WHITE, false);
+                    m.fur(true);
                     float step = (float) Math.sin(time * 2.4 + side) * 0.012f;
                     m.ball(side * 0.062f, 0.215f + step, -0.02f, 0.034f, 0.045f, 0.045f, WHITE);
                     m.ball(side * 0.065f, 0.215f - step, 0.16f, 0.036f, 0.045f, 0.048f, WHITE);
                 }
+                m.fur(false);
                 m.ball(0, 0.008f, -0.198f, 0.017f, 0.012f, 0.012f, PINK);
                 m.hoop(0.078f, 0.083f, 0.083f, 0.014f, 0xFFD83A4E, false);
                 m.ball(0, 0.098f, -0.092f, 0.025f, 0.025f, 0.025f, GOLD);
                 float s = (float) Math.sin(time * 2.6);
                 float[][] tail = arc(18, k -> v(Math.sin(k * 2.6 + time * 2.6) * 0.05 * k,
                     0.12 - Math.sin(k * 2.2) * 0.19, 0.19 + Math.sin(k * 3.1) * 0.1 + s * 0.01 * k));
+                m.fur(true);
                 m.tube(tail, 0.032f, 0.024f, color, false);
                 float[] end = tail[tail.length - 1];
                 m.ball(end[0], end[1], end[2], 0.028f, 0.028f, 0.028f, WHITE);
