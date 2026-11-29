@@ -116,7 +116,7 @@ public class MainMenu extends Screen {
                     case 0 -> minecraft.gui.setScreen(new SelectWorldScreen(this));
                     case 1 -> minecraft.gui.setScreen(new JoinMultiplayerScreen(this));
                     case 2 -> minecraft.gui.setScreen(new MenuScreen(this));
-                    case 3 -> minecraft.gui.setScreen(new OptionsScreen(this, minecraft.options, false));
+                    case 3 -> minecraft.gui.setScreen(new OptionsScreen(this, minecraft.options));
                     case 4 -> {
                         vanilla = true;
                         minecraft.gui.setScreen(new TitleScreen());
