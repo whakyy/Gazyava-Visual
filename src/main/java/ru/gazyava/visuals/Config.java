@@ -6,14 +6,25 @@ import java.nio.file.*;
 import java.util.Properties;
 
 public final class Config {
-    public static final String[] THEMES = {"Белый", "Голубой", "Мята", "Лаванда", "Персик", "Красный", "Золото", "Фиолет"};
+    public static final String[] THEMES = {"Белый", "Голубой", "Мята", "Лаванда", "Персик", "Красный", "Золото", "Фиолет", "Свой"};
     private static final int[] COLORS = {0xE8E8EC, 0x8AB4F8, 0x8FD8B8, 0xB9A7F0, 0xF2B391, 0xFF5A6A, 0xF5C451, 0x9D6BFF};
     public static int theme = 0;
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("gazyavavisual-v2.properties");
 
     /** Акцент темы, alpha 0..255. */
     public static int accent(int alpha) {
-        return (alpha << 24) | COLORS[theme];
+        return (alpha << 24) | rgb(override >= 0 ? override : theme);
+    }
+
+    /** Цвет отдельного эффекта на время его отрисовки; -1 — цвет темы. */
+    static int override = -1;
+
+    static int rgb(int index) {
+        return index < COLORS.length ? COLORS[index] : hsb(Opt.HUE.value);
+    }
+
+    static int hsb(float hue) {
+        return java.awt.Color.HSBtoRGB(hue, Opt.SAT.value, 1f) & 0xFFFFFF;
     }
 
     public static void load() {
@@ -33,6 +44,12 @@ public final class Config {
             for (Opt o : Opt.values())
                 o.value = Math.max(0f, Math.min(1f,
                     Float.parseFloat(p.getProperty("opt." + o.name(), String.valueOf(o.def)))));
+            for (Module m : Module.values()) {
+                m.size = Float.parseFloat(p.getProperty(m.name() + ".size", "0.5"));
+                m.height = Float.parseFloat(p.getProperty(m.name() + ".height", "0.5"));
+                int c = Integer.parseInt(p.getProperty(m.name() + ".color", "-1"));
+                m.color = c >= -1 && c < THEMES.length ? c : -1;
+            }
             theme = Math.floorMod(Integer.parseInt(p.getProperty("theme", "0")), THEMES.length);
         } catch (IOException | NumberFormatException e) {
             System.err.println("[GazyavaVisual] config load: " + e);
@@ -48,6 +65,12 @@ public final class Config {
             p.setProperty(l.name() + ".y", String.valueOf(l.fy));
         }
         for (Opt o : Opt.values()) p.setProperty("opt." + o.name(), String.valueOf(o.value));
+        for (Module m : Module.values()) {
+            if (!m.styled()) continue;
+            p.setProperty(m.name() + ".size", String.valueOf(m.size));
+            p.setProperty(m.name() + ".height", String.valueOf(m.height));
+            p.setProperty(m.name() + ".color", String.valueOf(m.color));
+        }
         p.setProperty("theme", String.valueOf(theme));
         try (OutputStream out = Files.newOutputStream(FILE)) {
             p.store(out, "Gazyava Visual");

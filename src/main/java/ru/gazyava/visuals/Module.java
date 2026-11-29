@@ -24,6 +24,7 @@ public enum Module {
 
     HIT_SOUND("Бой", "Звук удара", "ПКМ: виды", "Колокольчик", "Опыт", "Щелчок"),
 
+    PAUSE_MENU("Экран", "Меню паузы", "Своё меню по Esc"),
     FULLBRIGHT("Экран", "Full Bright", "Видно в темноте (проверь правила сервера)"),
     ASPECT("Экран", "Растяг", "ПКМ: пропорции", "4:3", "5:4", "16:10", "21:9"),
     HAND("Экран", "Своя рука", "ПКМ: положение", "Дальше", "Ближе", "Ниже", "Выше", "Правее"),
@@ -37,6 +38,13 @@ public enum Module {
     public int mode;
     public boolean enabled; // по умолчанию всё выключено
     public float anim;
+    public float size = 0.5f, height = 0.5f; // 0.5 — как задумано
+    public int color = -1;                   // -1 — цвет темы
+
+    boolean styled() {
+        return this == CHINA_HAT || this == HALO || this == JUMP_CIRCLE || this == WINGS || this == AURA
+            || this == TRAIL || this == TARGET_RING || this == HIT_PARTICLES;
+    }
 
     Module(String category, String title, String description, String... modes) {
         this.category = category;

@@ -9,6 +9,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.world.InteractionResult;
@@ -55,6 +56,10 @@ public class GazyavaVisual implements ClientModInitializer {
             if (client.level != null) MainMenu.vanilla = false;
             else if (!MainMenu.vanilla && client.gui.screen() instanceof TitleScreen)
                 client.gui.setScreen(new MainMenu());
+            if (client.gui.screen() == null) PauseMenu.vanilla = false;
+            else if (Module.PAUSE_MENU.enabled && !PauseMenu.vanilla && client.level != null
+                    && client.gui.screen() instanceof PauseScreen pause && pause.showsPauseMenu())
+                client.gui.setScreen(new PauseMenu());
             while (menu.consumeClick()) {
                 if (client.gui.screen() == null) client.gui.setScreen(new MenuScreen());
             }

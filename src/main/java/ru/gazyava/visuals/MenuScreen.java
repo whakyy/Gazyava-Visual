@@ -27,6 +27,27 @@ public class MenuScreen extends Screen {
     private float scroll, scrollTarget;
     private Module popup; // модуль с открытым списком видов
     private int popupX, popupY;
+    private int knob = -1; // 0 — размер, 1 — высота
+
+    private int popupHeight(Module m) {
+        return (m.modes.length + (m.styled() ? 3 : 0)) * OPT + (m.styled() ? 12 : 8);
+    }
+
+    private int styleY(int row) {
+        return popupY + 8 + (popup.modes.length + row) * OPT;
+    }
+
+    private void slideStyle(double mx) {
+        float v = (float) Math.max(0, Math.min(1, (mx - (popupX + 62)) / 58.0));
+        if (knob == 0) popup.size = v;
+        else popup.height = v;
+    }
+
+    private void miniSlider(GuiGraphicsExtractor g, String label, int y, float v) {
+        text(g, label, popupX + 9, y + 3, Hud.MUTED);
+        Hud.round(g, popupX + 62, y + 6, 58, 4, 0xFF3A3A44);
+        Hud.round(g, popupX + 62 + Math.round(52 * v), y + 4, 8, 8, Config.accent(255));
+    }
 
     public MenuScreen() { this(null); }
 
@@ -67,7 +88,10 @@ public class MenuScreen extends Screen {
             if (o.slider) {
                 int sx = x + W - 116;
                 Hud.round(g, sx, ry + 10, 100, 4, 0xFF3A3A44);
-                Hud.round(g, sx, ry + 10, Math.max(4, Math.round(100 * o.value)), 4, Config.accent(255));
+                if (o == Opt.HUE || o == Opt.HUE2) {
+                    for (int px = 0; px < 100; px += 2)
+                        g.fill(sx + px, ry + 10, sx + px + 2, ry + 14, 0xFF000000 | Config.hsb(px / 100f));
+                } else Hud.round(g, sx, ry + 10, Math.max(4, Math.round(100 * o.value)), 4, Config.accent(255));
                 Hud.round(g, sx + Math.round(92 * o.value), ry + 8, 8, 8, 0xFFEDEDF0);
             } else {
                 int sx = x + W - 40;
@@ -79,6 +103,7 @@ public class MenuScreen extends Screen {
 
     private void slide(double mx) {
         sliding.value = (float) Math.max(0, Math.min(1, (mx - (left() + W - 116 + 4)) / 92.0));
+        if (sliding == Opt.HUE || sliding == Opt.SAT) Config.theme = Config.THEMES.length - 1;
     }
 
     private void clickOptions(double mx, double my) {
@@ -188,7 +213,7 @@ public class MenuScreen extends Screen {
         if (popup != null) {
             g.nextStratum();
             float k = Math.min(1f, (now - popupAt) / 160f);
-            int full = popup.modes.length * OPT + 8;
+            int full = popupHeight(popup);
             int ph = Math.max(12, Math.round(full * (1f - (1f - k) * (1f - k))));
             Hud.round(g, popupX - 1, popupY - 1, 132, ph + 2, 0x50FFFFFF);
             Hud.round(g, popupX, popupY, 130, ph, 0xFF15151B);
@@ -199,6 +224,15 @@ public class MenuScreen extends Screen {
                     Hud.round(g, popupX + 3, oy, 124, OPT, 0x20FFFFFF);
                 if (popup.mode == i) Hud.round(g, popupX + 9, oy + 5, 6, 6, Config.accent(255));
                 text(g, popup.modes[i], popupX + 21, oy + 3, popup.mode == i ? Hud.TEXT : Hud.MUTED);
+            }
+            if (popup.styled()) {
+                g.fill(popupX + 8, styleY(0) - 3, popupX + 122, styleY(0) - 2, 0x30FFFFFF);
+                miniSlider(g, popup == Module.TRAIL ? "Толщина" : "Размер", styleY(0), popup.size);
+                miniSlider(g, "Высота", styleY(1), popup.height);
+                int cy = styleY(2);
+                Hud.round(g, popupX + 9, cy + 5, 6, 6,
+                    0xFF000000 | Config.rgb(popup.color < 0 ? Config.theme : popup.color));
+                text(g, popup.color < 0 ? "Цвет темы" : Config.THEMES[popup.color], popupX + 21, cy + 3, Hud.TEXT);
             }
             g.disableScissor();
         } else if (hint != null) {
@@ -213,15 +247,31 @@ public class MenuScreen extends Screen {
         double mx = event.x(), my = event.y();
         int x = left(), y = top();
         if (popup != null) {
+            if (!inside(mx, my, popupX, popupY, 130, popupHeight(popup))) {
+                popup = null; // клик мимо закрывает список
+                Config.save();
+                return true;
+            }
             for (int i = 0; i < popup.modes.length; i++) {
                 if (inside(mx, my, popupX + 3, popupY + 4 + i * OPT, 124, OPT)) {
                     popup.mode = i;
                     popup.enabled = true;
                     MainMenu.click(1.2f);
-                    Config.save();
                 }
             }
-            popup = null; // любой клик закрывает список
+            if (popup.styled()) {
+                for (int row = 0; row < 2; row++) {
+                    if (inside(mx, my, popupX, styleY(row), 130, OPT)) {
+                        knob = row;
+                        slideStyle(mx);
+                    }
+                }
+                if (inside(mx, my, popupX, styleY(2), 130, OPT)) {
+                    popup.color = popup.color + 1 >= Config.THEMES.length ? -1 : popup.color + 1;
+                    MainMenu.click(1.1f);
+                }
+            }
+            Config.save();
             return true;
         }
         boolean right = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
@@ -237,7 +287,7 @@ public class MenuScreen extends Screen {
                     if (m.modes.length == 0) return true;
                     popup = m;
                     popupAt = System.currentTimeMillis();
-                    int full = m.modes.length * OPT + 8;
+                    int full = popupHeight(m);
                     popupX = x + W - 140;
                     popupY = ry + ROW - 2;
                     if (popupY + full > height - 4) popupY = Math.max(4, ry - full - 2);
@@ -282,13 +332,19 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (popup != null) Config.save();
         popup = null;
+        knob = -1;
         scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget - (float) vertical * ROW));
         return true;
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (knob >= 0 && popup != null) {
+            slideStyle(event.x());
+            return true;
+        }
         if (sliding != null) {
             slide(event.x());
             return true;
@@ -302,6 +358,10 @@ public class MenuScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         dragging = false;
+        if (knob >= 0) {
+            knob = -1;
+            Config.save();
+        }
         if (sliding != null) {
             sliding = null;
             Config.save();

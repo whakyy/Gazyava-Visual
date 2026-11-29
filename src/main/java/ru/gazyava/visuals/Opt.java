@@ -7,6 +7,10 @@ public enum Opt {
     OPACITY("Плотность плашек", true, 0.65f),
     DEPTH("Объём эффектов", false, 1f),
     SHIMMER("Перелив цвета", false, 1f),
+    HUE("Свой оттенок", true, 0.6f),
+    SAT("Насыщенность", true, 0.55f),
+    GRADIENT("Градиент эффектов", false, 0f),
+    HUE2("Второй оттенок", true, 0.82f),
     SOUNDS("Звуки меню", false, 1f),
     TOASTS("Уведомления", false, 1f);
 

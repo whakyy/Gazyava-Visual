@@ -28,6 +28,27 @@ public final class Fx {
     private static long lastFrame;
     private static float centerDepth;
     private static boolean mcFirstPerson;
+    private static Vec3 origin;
+    private static double sizeK = 1, shiftY;
+    private static float widthK = 1;
+
+    /** Размер, высота и цвет текущего эффекта. pivot == null — размер меняет только толщину. */
+    private static void style(Module m, Vec3 pivot) {
+        float k = 0.5f + m.size;
+        origin = pivot;
+        sizeK = pivot == null ? 1 : k;
+        widthK = pivot == null ? k : 1;
+        shiftY = (m.height - 0.5) * 1.0;
+        Config.override = m.color;
+    }
+
+    private static void noStyle() {
+        origin = null;
+        sizeK = 1;
+        widthK = 1;
+        shiftY = 0;
+        Config.override = -1;
+    }
 
     static void jump(Vec3 pos) { jumps.add(new Timed(pos, System.currentTimeMillis())); }
 
@@ -69,10 +90,20 @@ public final class Fx {
             (float) (p.z - cam.z), 1f).mul(matrix);
         centerDepth = center.w;
 
-        for (Timed t : jumps) drawJump(t, (now - t.time) / 800f);
-        for (Timed t : hits) drawHit(t, (now - t.time) / 600f);
+        for (Timed t : jumps) {
+            style(Module.JUMP_CIRCLE, t.pos);
+            drawJump(t, (now - t.time) / 800f);
+        }
+        for (Timed t : hits) {
+            style(Module.HIT_PARTICLES, t.pos);
+            drawHit(t, (now - t.time) / 600f);
+        }
         if (Module.TARGET_RING.enabled && mc.crosshairPickEntity instanceof LivingEntity target)
-            drawTarget(target, target.getPosition(partial), now);
+        {
+            Vec3 feet = target.getPosition(partial);
+            style(Module.TARGET_RING, feet);
+            drawTarget(target, feet, now);
+        }
 
         if (Module.TRAIL.enabled) {
             Timed last = trail.peekLast();
@@ -80,13 +111,31 @@ public final class Fx {
         } else trail.clear();
 
         if (!mc.options.getCameraType().isFirstPerson() && !mc.player.isInvisible()) {
-            if (Module.TRAIL.enabled) drawTrail(now);
-            if (Module.CHINA_HAT.enabled) drawHat(p.add(0, top + 0.02, 0), spin);
-            if (Module.HALO.enabled) drawHalo(p.add(0, top + (Module.CHINA_HAT.enabled ? 0.75 : 0.32)
-                + Math.sin(now / 400.0) * 0.03, 0), spin);
-            if (Module.AURA.enabled) drawAura(p, spin);
-            if (Module.WINGS.enabled) drawWings(p, mc.player.getPreciseBodyRotation(partial), now);
+            if (Module.TRAIL.enabled) {
+                style(Module.TRAIL, null);
+                drawTrail(now);
+            }
+            if (Module.CHINA_HAT.enabled) {
+                Vec3 head = p.add(0, top + 0.02, 0);
+                style(Module.CHINA_HAT, head);
+                drawHat(head, spin);
+            }
+            if (Module.HALO.enabled) {
+                Vec3 halo = p.add(0, top + (Module.CHINA_HAT.enabled ? 0.75 : 0.32)
+                    + Math.sin(now / 400.0) * 0.03, 0);
+                style(Module.HALO, halo);
+                drawHalo(halo, spin);
+            }
+            if (Module.AURA.enabled) {
+                style(Module.AURA, p);
+                drawAura(p, spin);
+            }
+            if (Module.WINGS.enabled) {
+                style(Module.WINGS, p.add(0, 1.25, 0));
+                drawWings(p, mc.player.getPreciseBodyRotation(partial), now);
+            }
         }
+        noStyle();
         g.pose().popMatrix();
     }
 
@@ -310,6 +359,8 @@ public final class Fx {
 
     /** Экранные пиксели точки или null, если она за камерой. */
     private static float[] project(Vec3 v) {
+        if (origin != null) v = origin.add(v.subtract(origin).scale(sizeK));
+        v = v.add(0, shiftY, 0);
         Vector4f q = new Vector4f((float) (v.x - cam.x), (float) (v.y - cam.y), (float) (v.z - cam.z), 1f).mul(matrix);
         if (q.w < 0.1f) return null;
         return new float[] {(q.x / q.w + 1) / 2 * sw, (1 - q.y / q.w) / 2 * sh, q.w};
@@ -318,13 +369,17 @@ public final class Fx {
     private static void line(Vec3 a, Vec3 b, int color, float width) {
         float[] p = project(a), q = project(b);
         if (p == null || q == null) return;
-        float w = width * scale / 3f * Opt.THICKNESS.range(0.5f, 2f);
+        float w = width * scale / 3f * Opt.THICKNESS.range(0.5f, 2f) * widthK;
         int alpha = color >>> 24, rgb = color & 0xFFFFFF;
         if (Opt.DEPTH.on() && !mcFirstPerson) {
             // дальняя половина эффекта тусклее и тоньше
             float far = Math.max(0f, Math.min(1f, ((p[2] + q[2]) / 2 - centerDepth) * 1.6f + 0.35f));
             alpha = (int) (alpha * (1f - 0.65f * far));
             w *= 1.15f - 0.4f * far;
+        }
+        if (Opt.GRADIENT.on()) {
+            float mix = (float) (Math.sin((a.y * 2.5 + a.x + a.z) * 1.8 - phase * 2) + 1) / 2;
+            rgb = Hud.mix(rgb, Config.hsb(Opt.HUE2.value), mix);
         }
         if (Opt.SHIMMER.on()) {
             float wave = (float) Math.max(0, Math.sin((a.x + a.y * 2 + a.z) * 3.5 - phase * 4));
