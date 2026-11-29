@@ -20,8 +20,9 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 
 public final class Hud {
-    private static final Style FONT = Style.EMPTY.withFont(new FontDescription.Resource(GazyavaVisual.id("ui")));
-    private static final Identifier LOGO = GazyavaVisual.id("textures/gui/logo.png");
+    private static final Style[] FONTS = java.util.stream.IntStream.rangeClosed(1, 6)
+        .mapToObj(i -> Style.EMPTY.withFont(new FontDescription.Resource(GazyavaVisual.id("ui" + i))))
+        .toArray(Style[]::new);
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
 
     public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
@@ -34,6 +35,7 @@ public final class Hud {
             g.fillGradient(0, h - 24, w, h, 0x00FF4455, 0x70FF4455);
         }
         Layout.newFrame();
+        toasts(g, mc);
         boolean edit = Layout.editing();
         if (Module.WATERMARK.enabled) watermark(g, mc);
 
@@ -113,6 +115,27 @@ public final class Hud {
         }
     }
 
+    private static String toast;
+    private static long toastAt;
+
+    static void notify(String text) {
+        toast = text;
+        toastAt = System.currentTimeMillis();
+    }
+
+    /** Всплывающее уведомление снизу справа: выезжает и уезжает. */
+    static void toasts(GuiGraphicsExtractor g, Minecraft mc) {
+        long age = System.currentTimeMillis() - toastAt;
+        if (toast == null || age > 2200) return;
+        float in = Math.min(1f, Math.min(age, 2200 - age) / 250f);
+        float ease = 1f - (1f - in) * (1f - in) * (1f - in);
+        int tw = mc.font.width(t(toast)) + 30;
+        int x = g.guiWidth() - Math.round((tw + 6) * ease), y = g.guiHeight() - 58;
+        panel(g, x, y, tw, 20);
+        round(g, x + 8, y + 7, 6, 6, Config.accent(255));
+        g.text(mc.font, t(toast), x + 20, y + 6, TEXT, false);
+    }
+
     private static void watermark(GuiGraphicsExtractor g, Minecraft mc) {
         var net = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(mc.player.getUUID());
         double dx = mc.player.getX() - mc.player.xo, dz = mc.player.getZ() - mc.player.zo;
@@ -137,13 +160,21 @@ public final class Hud {
         g.text(mc.font, bottom, at[0] + 48, at[1] + 17, MUTED, false);
     }
 
+    /** Поддерживаемые размеры: 36x22, 30x18, 110x68. */
     static void logo(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        g.blit(RenderPipelines.GUI_TEXTURED, LOGO, x, y, 0f, 0f, w, h, w, h);
+        int s = scale();
+        int pw = w * s, ph = h * s;
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(1f / s, 1f / s);
+        g.blit(RenderPipelines.GUI_TEXTURED, GazyavaVisual.id("textures/gui/logo_" + pw + "x" + ph + ".png"),
+            0, 0, 0f, 0f, pw, ph, pw, ph);
+        g.pose().popMatrix();
     }
 
     /** Текст нашим шрифтом. */
     static Component t(String text) {
-        return Component.literal(text).withStyle(FONT);
+        return Component.literal(text).withStyle(FONTS[scale() - 1]);
     }
 
     /** Рисует свой прицел вместо ванильного. */
@@ -168,13 +199,32 @@ public final class Hud {
 
     static final int TEXT = 0xFFEDEDF0, MUTED = 0xFF9A9AA4;
 
-    /** Прямоугольник со скруглёнными углами (радиус 3), без наложения слоёв. */
+    static int scale() {
+        return Math.max(1, Math.min(6, (int) Minecraft.getInstance().getWindow().getGuiScale()));
+    }
+
+    /** Скруглённый прямоугольник со сглаживанием: рисуется по настоящим пикселям экрана. */
     static void round(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
-        g.fill(x + 3, y, x + w - 3, y + 1, color);
-        g.fill(x + 1, y + 1, x + w - 1, y + 3, color);
-        g.fill(x, y + 3, x + w, y + h - 3, color);
-        g.fill(x + 1, y + h - 3, x + w - 1, y + h - 1, color);
-        g.fill(x + 3, y + h - 1, x + w - 3, y + h, color);
+        int s = Math.max(1, (int) Minecraft.getInstance().getWindow().getGuiScale());
+        int px = x * s, py = y * s, pw = w * s, ph = h * s;
+        int r = Math.min(6 * s, Math.min(pw, ph) / 2);
+        g.pose().pushMatrix();
+        g.pose().scale(1f / s, 1f / s);
+        g.fill(px, py + r, px + pw, py + ph - r, color);
+        for (int i = 0; i < r; i++) {
+            double dy = r - i - 0.5;
+            double inset = r - Math.sqrt(r * r - dy * dy);
+            int full = (int) Math.ceil(inset);
+            int soft = ((int) ((color >>> 24) * (full - inset)) << 24) | (color & 0xFFFFFF);
+            for (int row : new int[] {py + i, py + ph - 1 - i}) {
+                g.fill(px + full, row, px + pw - full, row + 1, color);
+                if (full > 0 && (soft >>> 24) > 0) {
+                    g.fill(px + full - 1, row, px + full, row + 1, soft);
+                    g.fill(px + pw - full, row, px + pw - full + 1, row + 1, soft);
+                }
+            }
+        }
+        g.pose().popMatrix();
     }
 
     static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {

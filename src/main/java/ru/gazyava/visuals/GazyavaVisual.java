@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.world.InteractionResult;
@@ -51,6 +52,9 @@ public class GazyavaVisual implements ClientModInitializer {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.level != null) MainMenu.vanilla = false;
+            else if (!MainMenu.vanilla && client.gui.screen() instanceof TitleScreen)
+                client.gui.setScreen(new MainMenu());
             while (menu.consumeClick()) {
                 if (client.gui.screen() == null) client.gui.setScreen(new MenuScreen());
             }

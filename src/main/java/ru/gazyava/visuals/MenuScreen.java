@@ -20,8 +20,20 @@ public class MenuScreen extends Screen {
     private boolean dragging;
     private double grabX, grabY;
 
+    private final Screen parent;
+
     public MenuScreen() {
+        this(null);
+    }
+
+    public MenuScreen(Screen parent) {
         super(Component.literal("Gazyava Visual"));
+        this.parent = parent;
+    }
+
+    @Override
+    public void onClose() {
+        minecraft.gui.setScreen(parent);
     }
 
     private int left() { return (width - W) / 2 + offsetX; }
@@ -37,7 +49,8 @@ public class MenuScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        g.fill(0, 0, width, height, 0x80000000);
+        if (minecraft.level == null) g.fill(0, 0, width, height, 0xFF0B0B0E);
+        else g.fill(0, 0, width, height, 0x80000000);
     }
 
     @Override
@@ -125,12 +138,15 @@ public class MenuScreen extends Screen {
             return true;
         }
         for (int i = 0; i < CATEGORIES.size(); i++) {
-            if (inside(mx, my, x + 5, y + 32 + i * 24, 78, 20)) { selected = CATEGORIES.get(i); return true; }
+            if (inside(mx, my, x + 5, y + 32 + i * 24, 78, 20)) { selected = CATEGORIES.get(i); MainMenu.click(1.1f); return true; }
         }
         List<Module> list = shown();
         for (int i = 0; i < list.size(); i++) {
             if (inside(mx, my, x + 96, y + 31 + i * ROW, W - 104, ROW - 4)) {
-                list.get(i).enabled = !list.get(i).enabled;
+                Module m = list.get(i);
+                m.enabled = !m.enabled;
+                MainMenu.click(m.enabled ? 1.25f : 0.9f);
+                Hud.notify(m.title + (m.enabled ? " — включено" : " — выключено"));
                 Config.save();
                 return true;
             }
