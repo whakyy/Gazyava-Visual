@@ -1,7 +1,7 @@
 package ru.gazyava.visuals;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
+import org.joml.Matrix4f;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -62,9 +62,9 @@ public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
             float lag = Math.max(0f, Math.min(100f, state.capeLean)) / 100f;
             pose.translate(0.82f + drift, -0.12f + bob - (Module.PET.height - 0.5f), 0.15f + lag * 0.5f);
             // оглядывается по сторонам
-            pose.mulPose(Axis.YP.rotation((float) Math.sin(time * 0.7) * 0.3f));
-            pose.mulPose(Axis.XP.rotation(lag * 0.35f));
-            pose.mulPose(Axis.ZP.rotation(drift * 0.8f));
+            pose.mulPose(new Matrix4f().rotationY((float) Math.sin(time * 0.7) * 0.3f));
+            pose.mulPose(new Matrix4f().rotationX(lag * 0.35f));
+            pose.mulPose(new Matrix4f().rotationZ(drift * 0.8f));
             float k = (0.5f + Module.PET.size) * 1.1f;
             pose.scale(k, k, k);
             int color = colorOf(Module.PET);
