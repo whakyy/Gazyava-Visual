@@ -5,7 +5,7 @@ import static ru.gazyava.visuals.Module.*;
 
 /** Готовые наборы: включают свои функции, остальные выключают. Виды и цвет не меняются. */
 public enum Preset {
-    BEAUTY("Набор: Красота", EnumSet.of(WATERMARK, PAUSE_MENU, CHINA_HAT, HALO, JUMP_CIRCLE, WINGS, TRAIL)),
+    BEAUTY("Набор: Красота", EnumSet.of(WATERMARK, PAUSE_MENU, HAT3D, CAPE, PET, HALO, JUMP_CIRCLE, WINGS, TRAIL)),
     PVP("Набор: Бой", EnumSet.of(WATERMARK, TARGET, ARMOR, POTIONS, TOTEMS, COMBO, CROSSHAIR,
         HIT_MARKER, HIT_PARTICLES, HIT_SOUND, LOW_HP, DURABILITY)),
     CALM("Набор: Минимум", EnumSet.of(WATERMARK, ARMOR, POTIONS));

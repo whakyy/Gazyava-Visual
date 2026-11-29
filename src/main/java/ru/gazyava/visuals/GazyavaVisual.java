@@ -7,6 +7,12 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -20,6 +26,12 @@ import net.minecraft.resources.Identifier;
 public class GazyavaVisual implements ClientModInitializer {
     public static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath("gazyavavisual", path);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void addCosmetics(AvatarRenderer<?> avatar,
+                                     LivingEntityRenderLayerRegistrationCallback.RegistrationHelper helper) {
+        helper.register(new CosmeticLayer((RenderLayerParent<AvatarRenderState, PlayerModel>) (Object) avatar));
     }
 
     @Override
@@ -51,6 +63,13 @@ public class GazyavaVisual implements ClientModInitializer {
                 return true;
             });
         });
+
+        LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
+            if (renderer instanceof AvatarRenderer<?> avatar) addCosmetics(avatar, helper);
+        });
+        // свой плащ заменяет ванильный
+        LivingEntityFeatureRenderEvents.ALLOW_CAPE_RENDER.register(
+            state -> !(Module.CAPE.enabled && CosmeticLayer.isSelf(state)));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.level != null) MainMenu.vanilla = false;

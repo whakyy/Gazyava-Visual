@@ -115,13 +115,8 @@ public final class Fx {
                 style(Module.TRAIL, null);
                 drawTrail(now);
             }
-            if (Module.CHINA_HAT.enabled) {
-                Vec3 head = p.add(0, top + 0.02, 0);
-                style(Module.CHINA_HAT, head);
-                drawHat(head, spin);
-            }
             if (Module.HALO.enabled) {
-                Vec3 halo = p.add(0, top + (Module.CHINA_HAT.enabled ? 0.75 : 0.32)
+                Vec3 halo = p.add(0, top + (Module.HAT3D.enabled ? 0.8 : 0.32)
                     + Math.sin(now / 400.0) * 0.03, 0);
                 style(Module.HALO, halo);
                 drawHalo(halo, spin);
@@ -137,45 +132,6 @@ public final class Fx {
         }
         noStyle();
         g.pose().popMatrix();
-    }
-
-    private static void drawHat(Vec3 base, double spin) {
-        int c = Config.accent(220), soft = Config.accent(90);
-        switch (Module.CHINA_HAT.mode) {
-            case 0 -> cone(base.add(0, -0.08, 0), 0.7, 0.34, spin * 0.3);
-            case 1 -> {
-                cone(base.add(0, -0.05, 0), 0.38, 0.8, spin * 0.3);
-                ring(base.add(0, -0.05, 0), 0.62, 48, 0, c, 2);
-                star(base.add(0, 0.8, 0), 6, c);
-            }
-            case 2 -> {
-                ring(base, 0.55, 48, 0, c, 2.5f);
-                for (int i = 0; i <= 6; i++) ring(base.add(0, i * 0.08, 0), 0.32, 40, 0, i == 6 || i == 1 ? c : soft, 1.5f);
-                for (int i = 0; i < 24; i++) {
-                    double a = i * Math.PI / 12;
-                    line(at(base, 0.32, a, 0), at(base, 0.32, a, 0.48), soft, 1.5f);
-                }
-            }
-            default -> {
-                for (double r : new double[] {0.7, 0.66}) {
-                    Vec3 prev = null;
-                    for (int i = 0; i <= 64; i++) {
-                        double a = i * Math.PI / 32;
-                        Vec3 next = at(base, r, a, Math.pow(Math.cos(a), 2) * 0.16);
-                        if (prev != null) line(prev, next, c, 2);
-                        prev = next;
-                    }
-                }
-                cone(base, 0.34, 0.36, 0);
-            }
-        }
-    }
-
-    private static void cone(Vec3 base, double radius, double height, double rot) {
-        Vec3 apex = base.add(0, height, 0);
-        for (int i = 0; i < 72; i++)
-            line(apex, at(base, radius, rot + i * Math.PI / 36, 0), Config.accent(70), 2);
-        ring(base, radius, 72, rot, Config.accent(240), 2);
     }
 
     private static void drawHalo(Vec3 c, double spin) {
