@@ -15,7 +15,7 @@ final class SidePanel {
     private static final String[] TABS = {"Друзья", "Метки"};
     private static final int ROW = 26, CELL = 20, COLS = 6;
     private static final ItemStack[] ICONS = java.util.stream.Stream.of(
-        Items.COMPASS, Items.RED_BED, Items.CHEST, Items.DIAMOND, Items.EMERALD, Items.IRON_INGOT,
+        Items.COMPASS, Items.CRAFTING_TABLE, Items.CHEST, Items.DIAMOND, Items.EMERALD, Items.IRON_INGOT,
         Items.GOLD_INGOT, Items.NETHERITE_INGOT, Items.DIAMOND_SWORD, Items.IRON_PICKAXE, Items.ENDER_PEARL,
         Items.ENDER_EYE, Items.OBSIDIAN, Items.TNT, Items.APPLE, Items.OAK_SAPLING, Items.SKELETON_SKULL)
         .map(ItemStack::new).toArray(ItemStack[]::new);
