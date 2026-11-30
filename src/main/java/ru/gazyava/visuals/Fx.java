@@ -137,6 +137,7 @@ public final class Fx {
         Combat.render(g, mc, now);
         noStyle();
         g.pose().popMatrix();
+        Waypoints.render(g, mc, partial, scale);
     }
 
     private static void drawHalo(Vec3 c, double spin) {

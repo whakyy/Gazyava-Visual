@@ -72,12 +72,12 @@ public class MenuScreen extends Screen {
     private void placeSide() {
         side.place(docked() ? left() + W + 4 : Math.max(0, Math.min(width, left() + W) - sideWidth()),
             top(), sideWidth(), H);
-        side.input.visible = sideShown();
+        side.visible(sideShown());
     }
 
     @Override
     protected void init() {
-        addWidget(side.create(font));
+        for (EditBox box : side.create(font)) addWidget(box);
         placeSide();
         search = new EditBox(font, 0, 0, 108, 12, Component.literal("Поиск"));
         search.setBordered(false);
@@ -93,7 +93,7 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (getFocused() == side.input && sideShown()
+        if (getFocused() instanceof EditBox box && side.owns(box) && sideShown()
                 && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER)) {
             side.submit();
             return true;
@@ -227,7 +227,7 @@ public class MenuScreen extends Screen {
         Hud.logo(g, x + 8, y + 3, 30, 18);
         text(g, "Gazyava Visual", x + 43, y + 7, Hud.TEXT);
         text(g, "✕", x + W - 16, y + 7, Hud.MUTED);
-        if (!docked()) text(g, "Вась AI", x + W - 70, y + 7, Config.accent(255));
+        if (!docked()) text(g, "Друзья", x + W - 70, y + 7, Config.accent(255));
 
         float target = CATEGORIES.indexOf(selected) * 24;
         tabY = tabY < 0 ? target : tabY + (target - tabY) * step;
@@ -373,10 +373,13 @@ public class MenuScreen extends Screen {
             return true;
         }
         if (sideShown() && side.contains(mx, my)) {
-            if (side.input.isMouseOver(mx, my)) {
-                setFocused(side.input);
-                side.input.mouseClicked(event, doubleClick);
-            } else if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) side.click(mx, my);
+            EditBox box = side.boxAt(mx, my);
+            setFocused(box);
+            if (box != null) box.mouseClicked(event, doubleClick);
+            else if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+                side.click(mx, my);
+                placeSide();
+            }
             return true;
         }
         setFocused(null);

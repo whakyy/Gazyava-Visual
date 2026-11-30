@@ -6,6 +6,8 @@ public enum Module {
     ARMOR("HUD", "Броня и предмет", "Иконки и прочность"),
     POTIONS("HUD", "Зелья", "Эффекты и таймеры"),
     COMPASS("HUD", "Компас", "Лента сторон света"),
+    WAYPOINTS("HUD", "Метки в мире", "Предмет, название и расстояние до метки"),
+    FRIEND_TAGS("HUD", "Друзья в мире", "Подпись над друзьями рядом"),
     TOTEMS("HUD", "Тотемы", "Сколько тотемов в инвентаре"),
     COMBO("HUD", "Комбо", "Серия ударов без получения урона"),
 
@@ -48,7 +50,7 @@ public enum Module {
     public final String category, title, description;
     public final String[] modes;
     public int mode;
-    public boolean enabled; // по умолчанию всё выключено
+    public boolean enabled; // по умолчанию включены только метки и друзья в мире
     public float anim;
     public float size = 0.5f, height = 0.5f; // 0.5 — как задумано
     public int color = -1;                   // -1 — цвет темы
@@ -63,5 +65,6 @@ public enum Module {
         this.title = title;
         this.description = description;
         this.modes = modes;
+        enabled = name().equals("WAYPOINTS") || name().equals("FRIEND_TAGS");
     }
 }

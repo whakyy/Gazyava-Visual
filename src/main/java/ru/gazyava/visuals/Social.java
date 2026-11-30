@@ -9,7 +9,7 @@ import java.util.*;
 
 /** Друзья и метки координат; хранятся только на этом устройстве. */
 final class Social {
-    record Mark(String place, int x, int y, int z, String name) {}
+    record Mark(String place, int x, int y, int z, String name, String item) {}
 
     private static final Path DIR = FabricLoader.getInstance().getConfigDir();
     private static final Path FRIENDS_FILE = DIR.resolve("gazyavavisual-friends.txt");
@@ -22,10 +22,11 @@ final class Social {
 
     static {
         for (String line : read(MARKS_FILE)) {
-            String[] p = line.split("\t", 5);
+            String[] p = line.split("\t", 6);
             if (p.length < 5) continue;
             try {
-                marks.add(new Mark(p[0], Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3]), p[4]));
+                marks.add(new Mark(p[0], Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3]), p[4],
+                    p.length > 5 ? p[5] : "minecraft:compass"));
             } catch (NumberFormatException e) {
                 System.err.println("[GazyavaVisual] bad mark: " + line);
             }
@@ -64,11 +65,28 @@ final class Social {
         write(FRIENDS_FILE, friends);
     }
 
-    /** Есть ли игрок в списке текущего сервера. */
-    static boolean online(String nick) {
+    /** Пинг игрока на текущем сервере или -1, если его там нет. */
+    static int ping(String nick) {
         var net = Minecraft.getInstance().getConnection();
-        return net != null && net.getOnlinePlayers().stream()
-            .anyMatch(info -> nick.equalsIgnoreCase(info.getProfile().name()));
+        if (net == null) return -1;
+        for (var info : net.getOnlinePlayers())
+            if (nick.equalsIgnoreCase(info.getProfile().name())) return Math.max(0, info.getLatency());
+        return -1;
+    }
+
+    static boolean online(String nick) { return ping(nick) >= 0; }
+
+    static boolean isFriend(String nick) { return friends.stream().anyMatch(nick::equalsIgnoreCase); }
+
+    /** Остальные игроки сервера, которых можно добавить в друзья. */
+    static List<String> others() {
+        Minecraft mc = Minecraft.getInstance();
+        var net = mc.getConnection();
+        if (net == null || mc.player == null) return List.of();
+        String self = mc.player.getGameProfile().name();
+        return net.getOnlinePlayers().stream().map(info -> info.getProfile().name())
+            .filter(n -> n.matches("\\.?\\w{2,16}") && !n.equalsIgnoreCase(self) && !isFriend(n))
+            .sorted(String.CASE_INSENSITIVE_ORDER).limit(100).toList();
     }
 
     /** Раз в секунду сообщает, что друг зашёл на сервер. */
@@ -83,8 +101,9 @@ final class Social {
             return;
         }
         for (String nick : friends) {
-            if (!online(nick)) wasOnline.remove(nick);
-            else if (wasOnline.add(nick)) Hud.notify(nick + " в сети");
+            if (!online(nick)) {
+                if (wasOnline.remove(nick)) Hud.notify(nick + " вышел");
+            } else if (wasOnline.add(nick)) Hud.notify(nick + " в сети");
         }
     }
 
@@ -101,13 +120,12 @@ final class Social {
         return marks.stream().filter(m -> m.place.equals(here)).toList();
     }
 
-    static void addMark(String name) {
-        var player = Minecraft.getInstance().player;
-        if (player == null) {
-            Hud.notify("Сначала зайди в мир");
-            return;
-        }
-        marks.add(new Mark(place(), player.getBlockX(), player.getBlockY(), player.getBlockZ(), name.replace('\t', ' ')));
+    /** Создаёт метку в этом мире и измерении или заменяет old. */
+    static void saveMark(Mark old, String name, int x, int y, int z, String item) {
+        Mark mark = new Mark(old == null ? place() : old.place, x, y, z, name.replace('\t', ' '), item);
+        int index = old == null ? -1 : marks.indexOf(old);
+        if (index < 0) marks.add(mark);
+        else marks.set(index, mark);
         saveMarks();
     }
 
@@ -118,6 +136,6 @@ final class Social {
 
     private static void saveMarks() {
         write(MARKS_FILE, marks.stream()
-            .map(m -> m.place + "\t" + m.x + "\t" + m.y + "\t" + m.z + "\t" + m.name).toList());
+            .map(m -> m.place + "\t" + m.x + "\t" + m.y + "\t" + m.z + "\t" + m.name + "\t" + m.item).toList());
     }
 }
