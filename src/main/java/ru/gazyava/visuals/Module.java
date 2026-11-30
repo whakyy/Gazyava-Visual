@@ -7,7 +7,8 @@ public enum Module {
     POTIONS("HUD", "Зелья", "Эффекты и таймеры"),
     COMPASS("HUD", "Компас", "Лента сторон света"),
     WAYPOINTS("HUD", "Метки в мире", "Предмет, название и расстояние до метки"),
-    FRIEND_TAGS("HUD", "Друзья в мире", "Подпись над друзьями рядом"),
+    FRIEND_TAGS("HUD", "Друзья в мире", "Выделяет друзей рядом. ПКМ: вид и цвет",
+        "Всё сразу", "Подпись и ромб", "Подпись и кольцо"),
     TOTEMS("HUD", "Тотемы", "Сколько тотемов в инвентаре"),
     COMBO("HUD", "Комбо", "Серия ударов без получения урона"),
 
@@ -57,7 +58,7 @@ public enum Module {
 
     boolean styled() {
         return this == HAT3D || this == CAPE || this == PET || this == SCARF || this == HALO || this == JUMP_CIRCLE || this == WINGS || this == AURA
-            || this == TRAIL || this == SKYFALL || this == KILL_EFFECT || this == TARGET_RING || this == HIT_PARTICLES;
+            || this == TRAIL || this == SKYFALL || this == KILL_EFFECT || this == FRIEND_TAGS || this == TARGET_RING || this == HIT_PARTICLES;
     }
 
     Module(String category, String title, String description, String... modes) {

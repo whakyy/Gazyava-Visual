@@ -135,6 +135,7 @@ public final class Fx {
             }
         }
         Combat.render(g, mc, now);
+        Waypoints.friendShapes(mc, partial, now);
         noStyle();
         g.pose().popMatrix();
         Waypoints.render(g, mc, partial, scale);
