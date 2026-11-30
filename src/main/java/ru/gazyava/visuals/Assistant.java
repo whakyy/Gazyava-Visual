@@ -78,6 +78,7 @@ final class Assistant {
         try {
             request = HttpRequest.newBuilder(URI.create(settings.getProperty("url", DEFAULT_URL)))
                 .timeout(Duration.ofSeconds(60))
+                .header("User-Agent", "GazyavaVisual/2.6.1")
                 .header("Content-Type", "application/json")
                 .header("Authorization", "Bearer " + key())
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
@@ -98,7 +99,8 @@ final class Assistant {
         }
         int status = response.statusCode();
         if (status != 200) {
-            info(status == 401 ? "Ключ не подошёл" : status == 429 ? "Слишком часто, подожди немного"
+            info(status == 403 ? "403: сервис отказал в доступе. Возможно, он не работает в твоей стране или сети. Другой сервис: /url"
+                : status == 401 ? "Ключ не подошёл" : status == 429 ? "Слишком часто, подожди немного"
                 : "Ошибка сервиса " + status + (status == 404 ? " (проверь /model и /url)" : ""));
             return;
         }
