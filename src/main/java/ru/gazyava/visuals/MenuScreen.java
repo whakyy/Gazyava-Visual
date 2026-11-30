@@ -2,6 +2,7 @@ package ru.gazyava.visuals;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -24,6 +25,7 @@ public class MenuScreen extends Screen {
     private final long openedAt = System.currentTimeMillis();
     private long lastFrame = openedAt, popupAt;
     private boolean dragging;
+    private long switchedAt;
     private double grabX, grabY;
     private float scroll, scrollTarget;
     private Module popup; // модуль с открытым списком видов
@@ -77,6 +79,16 @@ public class MenuScreen extends Screen {
     protected void init() {
         addWidget(side.create(font));
         placeSide();
+        search = new EditBox(font, 0, 0, 108, 12, Component.literal("Поиск"));
+        search.setBordered(false);
+        search.setMaxLength(30);
+        search.setValue(query);
+        search.setResponder(value -> {
+            query = value.trim().toLowerCase(java.util.Locale.ROOT);
+            scroll = scrollTarget = 0;
+        });
+        addWidget(search);
+        placeSearch();
     }
 
     @Override
@@ -92,12 +104,26 @@ public class MenuScreen extends Screen {
     private int left() { return (width - W - (docked() ? sideWidth() + 4 : 0)) / 2 + offsetX; }
     private int top() { return (height - H) / 2 + offsetY; }
 
+    private EditBox search;
+    private String query = "";
+    private float tabY = -1; // плавная подсветка вкладки
+
     private List<Module> shown() {
+        if (!query.isEmpty())
+            return Arrays.stream(Module.values())
+                .filter(m -> (m.title + " " + m.description).toLowerCase(java.util.Locale.ROOT).contains(query)).toList();
         return Arrays.stream(Module.values()).filter(m -> m.category.equals(selected)).toList();
     }
 
+    private boolean options() { return query.isEmpty() && selected.equals(OPTIONS); }
+
+    private void placeSearch() {
+        search.setX(left() + 146);
+        search.setY(top() + 8);
+    }
+
     private int rowCount() {
-        return selected.equals(OPTIONS) ? Opt.values().length + ACTIONS.length : shown().size();
+        return options() ? Opt.values().length + ACTIONS.length : shown().size();
     }
 
     private float maxScroll() { return Math.max(0, rowCount() * ROW - LIST_H); }
@@ -167,7 +193,9 @@ public class MenuScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        g.fill(0, 0, width, height, minecraft.level == null ? 0xFF0B0B0E : 0x80000000);
+        g.fill(0, 0, width, height, minecraft.level == null ? 0xFF0B0B0E : 0x90000000);
+        g.fillGradient(0, height / 2, width, height, Config.accent(0), Config.accent(70));
+        Backdrop.draw(g, width, height);
     }
 
     @Override
@@ -186,21 +214,32 @@ public class MenuScreen extends Screen {
         g.pose().scale(zoom, zoom);
         g.pose().translate(-(x + W / 2f), -(y + H / 2f));
 
+        for (int i = 6; i > 0; i--)
+            Hud.round(g, x - i, y - i + 2, W + i * 2, H + i * 2, 0x14000000);
+        Hud.round(g, x - 2, y - 2, W + 4, H + 4, Config.accent(45));
         Hud.round(g, x - 1, y - 1, W + 2, H + 2, 0x30FFFFFF);
-        Hud.round(g, x, y, W, H, 0xF6101015);
+        Hud.round(g, x, y, W, H, 0xF60D0D12);
+        g.fillGradient(x + 3, y + 3, x + W - 3, y + 24, Config.accent(48), Config.accent(0));
+        Backdrop.line(g, x + 8, y, W - 16);
+        Hud.round(g, x + 140, y + 4, 122, 16, search.isFocused() ? 0xFF262630 : 0xFF191920);
+        if (search.isFocused()) g.fill(x + 146, y + 19, x + 256, y + 20, Config.accent(255));
         g.fill(x + 8, y + 24, x + W - 8, y + 25, 0x20FFFFFF);
         Hud.logo(g, x + 8, y + 3, 30, 18);
         text(g, "Gazyava Visual", x + 43, y + 7, Hud.TEXT);
         text(g, "✕", x + W - 16, y + 7, Hud.MUTED);
         if (!docked()) text(g, "Вась AI", x + W - 70, y + 7, Config.accent(255));
 
+        float target = CATEGORIES.indexOf(selected) * 24;
+        tabY = tabY < 0 ? target : tabY + (target - tabY) * step;
+        int hy = y + 32 + Math.round(tabY);
+        Hud.round(g, x + 6, hy, 78, 20, Config.accent(55));
+        g.fill(x + 9, hy + 5, x + 11, hy + 15, Config.accent(255));
         for (int i = 0; i < CATEGORIES.size(); i++) {
             String c = CATEGORIES.get(i);
             int cy = y + 32 + i * 24;
-            boolean active = c.equals(selected);
-            if (active || inside(mouseX, mouseY, x + 6, cy, 78, 20))
-                Hud.round(g, x + 6, cy, 78, 20, active ? 0x22FFFFFF : 0x10FFFFFF);
-            if (active) g.fill(x + 9, cy + 6, x + 11, cy + 14, Config.accent(255));
+            boolean active = c.equals(selected) && query.isEmpty();
+            if (!active && inside(mouseX, mouseY, x + 6, cy, 78, 20))
+                Hud.round(g, x + 6, cy, 78, 20, 0x10FFFFFF);
             text(g, c, x + 16, cy + 5, active ? Hud.TEXT : Hud.MUTED);
         }
         long on = Arrays.stream(Module.values()).filter(m -> m.enabled).count();
@@ -211,12 +250,21 @@ public class MenuScreen extends Screen {
         g.enableScissor(x + 94, y + 30, x + W - 6, y + 30 + LIST_H);
         for (int i = 0; i < list.size(); i++) {
             Module m = list.get(i);
+            float appear = Math.min(1f, Math.max(0f, (now - Math.max(openedAt, switchedAt) - i * 25) / 180f));
+            int slide = Math.round((1 - appear) * (1 - appear) * 60);
             int rx = x + 96, ry = y + 30 + i * ROW - Math.round(scroll);
             boolean hover = popup == null && inside(mouseX, mouseY, rx, ry, W - 104, ROW - 4)
                 && inside(mouseX, mouseY, rx, y + 30, W - 104, LIST_H);
             m.anim += ((m.enabled ? 1f : 0f) - m.anim) * step;
-            Hud.round(g, rx, ry, W - 104, ROW - 4, hover || popup == m ? 0xFF23232C : 0xFF191920);
-            text(g, m.title, rx + 9, ry + 6, Hud.TEXT);
+            g.pose().pushMatrix();
+            g.pose().translate(slide, 0);
+            if (hover) Hud.round(g, rx - 1, ry - 1, W - 102, ROW - 2, Config.accent(90));
+            Hud.round(g, rx, ry, W - 104, ROW - 4, hover || popup == m ? 0xFF23232C : 0xFF17171E);
+            if (m.anim > 0.02f) {
+                g.fillGradient(rx + 6, ry + 1, rx + W - 110, ry + ROW - 5, Config.accent((int) (34 * m.anim)), Config.accent(0));
+                g.fill(rx + 2, ry + 5, rx + 4, ry + ROW - 9, Config.accent((int) (255 * m.anim)));
+            }
+            text(g, m.title, rx + 9, ry + 6, Hud.mix(0xFFB4B4BE, 0xFFFFFFFF, m.anim));
             if (m.modes.length > 0) {
                 String mode = m.modes[m.mode] + (popup == m ? "  ▴" : "  ▾");
                 text(g, mode, x + W - 46 - font.width(Hud.t(mode)), ry + 6, Hud.MUTED);
@@ -224,9 +272,11 @@ public class MenuScreen extends Screen {
             int sx = x + W - 40, sy = ry + 6;
             Hud.round(g, sx, sy, 24, 12, Hud.mix(0xFF3A3A44, Config.accent(255), m.anim));
             Hud.round(g, sx + 2 + Math.round(m.anim * 12), sy + 2, 8, 8, Hud.mix(0xFFEDEDF0, 0xFF111117, m.anim));
+            g.pose().popMatrix();
             if (hover) hint = m.description;
         }
-        if (selected.equals(OPTIONS)) drawOptions(g, x, y, mouseX, mouseY);
+        if (list.isEmpty() && !query.isEmpty()) text(g, "Ничего не нашлось", x + 104, y + 38, Hud.MUTED);
+        if (options()) drawOptions(g, x, y, mouseX, mouseY);
         g.disableScissor();
         if (maxScroll() > 0) {
             int bar = Math.max(20, (int) (LIST_H * LIST_H / (LIST_H + maxScroll())));
@@ -239,6 +289,10 @@ public class MenuScreen extends Screen {
         Hud.round(g, x + 103, by + 5, 6, 6, Config.accent(255));
         text(g, "Цвет: " + Config.THEMES[Config.theme], x + 115, by + 3, Hud.MUTED);
         g.pose().popMatrix();
+
+        placeSearch();
+        search.extractRenderState(g, mouseX, mouseY, delta);
+        if (search.getValue().isEmpty() && !search.isFocused()) text(g, "Поиск…", x + 146, y + 8, Hud.MUTED);
 
         placeSide();
         if (sideShown()) {
@@ -326,6 +380,10 @@ public class MenuScreen extends Screen {
             return true;
         }
         setFocused(null);
+        if (popup == null && inside(mx, my, x + 140, y + 4, 122, 16)) {
+            setFocused(search);
+            return true;
+        }
         boolean right = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
         if (!right && event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
 
@@ -354,7 +412,7 @@ public class MenuScreen extends Screen {
             }
         }
         if (right) return true;
-        if (selected.equals(OPTIONS) && inside(mx, my, x + 96, y + 30, W - 104, LIST_H)) {
+        if (options() && inside(mx, my, x + 96, y + 30, W - 104, LIST_H)) {
             clickOptions(mx, my);
             return true;
         }
@@ -373,6 +431,8 @@ public class MenuScreen extends Screen {
                     return true;
                 }
                 selected = CATEGORIES.get(i);
+                search.setValue("");
+                switchedAt = System.currentTimeMillis();
                 scroll = scrollTarget = 0;
                 MainMenu.click(1.1f);
                 return true;

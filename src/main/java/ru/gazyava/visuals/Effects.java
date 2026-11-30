@@ -7,6 +7,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import ru.gazyava.visuals.mixin.OverlayAccessor;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -27,9 +28,11 @@ public final class Effects {
             brightAdded = false;
             combo = 0;
             Fx.clear();
+            Combat.clear();
             return;
         }
         if (mc.isPaused()) return;
+        Combat.tick();
         updateWeather(mc);
         updateBright(mc);
         Vec3 pos = mc.player.position();
@@ -107,6 +110,7 @@ public final class Effects {
     }
 
     static void hit(Entity target) {
+        if (target instanceof LivingEntity living && living.getHealth() > 0) Combat.track(living);
         long now = System.currentTimeMillis();
         if (now - Fx.lastHit < 80) return;
         combo++;

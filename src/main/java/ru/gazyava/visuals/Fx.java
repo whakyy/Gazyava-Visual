@@ -33,7 +33,7 @@ public final class Fx {
     private static float widthK = 1;
 
     /** Размер, высота и цвет текущего эффекта. pivot == null — размер меняет только толщину. */
-    private static void style(Module m, Vec3 pivot) {
+    static void style(Module m, Vec3 pivot) {
         float k = 0.5f + m.size;
         origin = pivot;
         sizeK = pivot == null ? 1 : k;
@@ -134,6 +134,7 @@ public final class Fx {
                 drawWings(p, mc.player.getPreciseBodyRotation(partial), now);
             }
         }
+        Combat.render(g, mc, now);
         noStyle();
         g.pose().popMatrix();
     }
@@ -304,11 +305,11 @@ public final class Fx {
         }
     }
 
-    private static Vec3 at(Vec3 c, double r, double angle, double dy) {
+    static Vec3 at(Vec3 c, double r, double angle, double dy) {
         return new Vec3(c.x + Math.cos(angle) * r, c.y + dy, c.z + Math.sin(angle) * r);
     }
 
-    private static void ring(Vec3 c, double r, int parts, double rot, int color, float width) {
+    static void ring(Vec3 c, double r, int parts, double rot, int color, float width) {
         Vec3 prev = at(c, r, rot, 0);
         for (int i = 1; i <= parts; i++) {
             Vec3 next = at(c, r, rot + i * Math.PI * 2 / parts, 0);
@@ -326,7 +327,7 @@ public final class Fx {
         return new float[] {(q.x / q.w + 1) / 2 * sw, (1 - q.y / q.w) / 2 * sh, q.w};
     }
 
-    private static void line(Vec3 a, Vec3 b, int color, float width) {
+    static void line(Vec3 a, Vec3 b, int color, float width) {
         float[] p = project(a), q = project(b);
         if (p == null || q == null) return;
         float w = width * scale / 3f * Opt.THICKNESS.range(0.5f, 2f) * widthK;
@@ -365,7 +366,7 @@ public final class Fx {
         g.pose().popMatrix();
     }
 
-    private static void star(Vec3 v, float size, int color) {
+    static void star(Vec3 v, float size, int color) {
         float[] p = project(v);
         if (p == null) return;
         float s = size * scale / 1.5f;

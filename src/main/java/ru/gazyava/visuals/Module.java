@@ -27,6 +27,9 @@ public enum Module {
     HIT_COLOR("Бой", "Цвет урона", "ПКМ: цвет вспышки", "Тема", "Белый", "Зелёный", "Синий"),
     TARGET_RING("Бой", "Кольцо на цели", "Вокруг того, на кого смотришь", "Скользящее", "Двойное", "Уголки"),
 
+    DAMAGE_NUMBERS("Бой", "Цифры урона", "Вылетают из того, кого бьёшь"),
+    KILL_EFFECT("Бой", "Эффект убийства", "ПКМ: виды и настройки", "Молния", "Ударная волна", "Вихрь душ"),
+
     HIT_SOUND("Бой", "Звук удара", "ПКМ: виды", "Колокольчик", "Опыт", "Щелчок"),
 
     PAUSE_MENU("Экран", "Меню паузы", "Своё меню по Esc"),
@@ -52,7 +55,7 @@ public enum Module {
 
     boolean styled() {
         return this == HAT3D || this == CAPE || this == PET || this == SCARF || this == HALO || this == JUMP_CIRCLE || this == WINGS || this == AURA
-            || this == TRAIL || this == SKYFALL || this == TARGET_RING || this == HIT_PARTICLES;
+            || this == TRAIL || this == SKYFALL || this == KILL_EFFECT || this == TARGET_RING || this == HIT_PARTICLES;
     }
 
     Module(String category, String title, String description, String... modes) {
