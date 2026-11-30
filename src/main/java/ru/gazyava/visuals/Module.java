@@ -33,6 +33,7 @@ public enum Module {
     ZOOM("Экран", "Зум", "Держи C. ПКМ: сила", "x3", "x5", "x8"),
     FREELOOK("Экран", "Обзор 360", "Держи левый Alt. O — кинокамера"),
     WEATHER("Экран", "Своя погода", "Только у тебя. ПКМ: вид", "Ясно", "Дождь", "Гроза"),
+    SKYFALL("Экран", "Свой дождь и снег", "Только у тебя. ПКМ: вид и настройки", "Дождь", "Снег", "Неоновый дождь"),
     FULLBRIGHT("Экран", "Full Bright", "Видно в темноте (проверь правила сервера)"),
     ASPECT("Экран", "Растяг", "ПКМ: пропорции", "4:3", "5:4", "16:10", "21:9"),
     HAND("Экран", "Своя рука", "ПКМ: положение", "Дальше", "Ближе", "Ниже", "Выше", "Правее"),
@@ -51,7 +52,7 @@ public enum Module {
 
     boolean styled() {
         return this == HAT3D || this == CAPE || this == PET || this == SCARF || this == HALO || this == JUMP_CIRCLE || this == WINGS || this == AURA
-            || this == TRAIL || this == TARGET_RING || this == HIT_PARTICLES;
+            || this == TRAIL || this == SKYFALL || this == TARGET_RING || this == HIT_PARTICLES;
     }
 
     Module(String category, String title, String description, String... modes) {

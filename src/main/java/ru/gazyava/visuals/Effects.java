@@ -49,7 +49,7 @@ public final class Effects {
 
     /** Подменяет дождь и грозу только на клиенте; при выключении возвращает прежние. */
     private static void updateWeather(Minecraft mc) {
-        if (!Module.WEATHER.enabled) {
+        if (!Module.WEATHER.enabled && !Module.SKYFALL.enabled) {
             if (weatherLevel == mc.level) {
                 mc.level.setRainLevel(realRain);
                 mc.level.setThunderLevel(realThunder);
@@ -63,8 +63,10 @@ public final class Effects {
             realThunder = mc.level.getThunderLevel(1f);
         }
         int mode = Module.WEATHER.mode;
-        mc.level.setRainLevel(mode == 0 ? 0f : 1f);
-        mc.level.setThunderLevel(mode == 2 ? 1f : 0f);
+        // со своими осадками ванильные убираем, чтобы не накладывались
+        boolean own = Module.SKYFALL.enabled;
+        mc.level.setRainLevel(own || mode == 0 ? 0f : 1f);
+        mc.level.setThunderLevel(!own && mode == 2 ? 1f : 0f);
     }
 
     /** Ночное зрение только на клиенте; настоящий эффект не трогаем. */

@@ -227,11 +227,12 @@ public class MenuScreen extends Screen {
             if (popup.styled()) {
                 g.fill(popupX + 8, styleY(0) - 3, popupX + 122, styleY(0) - 2, 0x30FFFFFF);
                 miniSlider(g, popup == Module.TRAIL ? "Толщина" : popup == Module.CAPE || popup == Module.SCARF ? "Длина" : "Размер", styleY(0), popup.size);
-                miniSlider(g, "Высота", styleY(1), popup.height);
+                miniSlider(g, popup == Module.SKYFALL ? "Скорость" : "Высота", styleY(1), popup.height);
                 int cy = styleY(2);
                 Hud.round(g, popupX + 9, cy + 5, 6, 6,
-                    0xFF000000 | Config.rgb(popup.color < 0 ? Config.theme : popup.color));
-                text(g, popup.color < 0 ? "Цвет темы" : Config.THEMES[popup.color], popupX + 21, cy + 3, Hud.TEXT);
+                    0xFF000000 | popup == Module.SKYFALL && popup.color < 0 && popup.mode < 2
+                        ? (popup.mode == 1 ? 0xFFFFFF : 0xA8CCFF) : Config.rgb(popup.color < 0 ? Config.theme : popup.color));
+                text(g, popup.color < 0 ? (popup == Module.SKYFALL && popup.mode < 2 ? "Обычный" : "Цвет темы") : Config.THEMES[popup.color], popupX + 21, cy + 3, Hud.TEXT);
             }
             g.disableScissor();
         } else if (hint != null) {

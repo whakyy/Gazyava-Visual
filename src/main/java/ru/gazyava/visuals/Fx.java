@@ -90,6 +90,10 @@ public final class Fx {
             (float) (p.z - cam.z), 1f).mul(matrix);
         centerDepth = center.w;
 
+        Config.override = Module.SKYFALL.color;
+        Precip.render(g, mc, cam, scale);
+        Config.override = -1;
+
         for (Timed t : jumps) {
             style(Module.JUMP_CIRCLE, t.pos);
             drawJump(t, (now - t.time) / 800f);
@@ -314,7 +318,7 @@ public final class Fx {
     }
 
     /** Экранные пиксели точки или null, если она за камерой. */
-    private static float[] project(Vec3 v) {
+    static float[] project(Vec3 v) {
         if (origin != null) v = origin.add(v.subtract(origin).scale(sizeK));
         v = v.add(0, shiftY, 0);
         Vector4f q = new Vector4f((float) (v.x - cam.x), (float) (v.y - cam.y), (float) (v.z - cam.z), 1f).mul(matrix);
