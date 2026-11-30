@@ -90,6 +90,7 @@ public class GazyavaVisual implements ClientModInitializer {
                 if (client.gui.screen() == null) client.gui.setScreen(new MenuScreen());
             }
             Effects.tick(client);
+            Social.tick(client);
             CameraControl.tick(client);
         });
     }

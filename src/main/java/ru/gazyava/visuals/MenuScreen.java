@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import java.util.Arrays;
 import java.util.List;
@@ -59,7 +60,36 @@ public class MenuScreen extends Screen {
     @Override
     public void onClose() { minecraft.gui.setScreen(parent); }
 
-    private int left() { return (width - W) / 2 + offsetX; }
+    private final SidePanel side = new SidePanel();
+    private boolean sideOpen; // на узком экране панель открывается кнопкой поверх меню
+
+    private int sideWidth() { return Math.max(130, Math.min(170, width - W - 12)); }
+    private boolean docked() { return width >= W + sideWidth() + 8; }
+    private boolean sideShown() { return docked() || sideOpen; }
+
+    private void placeSide() {
+        side.place(docked() ? left() + W + 4 : Math.max(0, Math.min(width, left() + W) - sideWidth()),
+            top(), sideWidth(), H);
+        side.input.visible = sideShown();
+    }
+
+    @Override
+    protected void init() {
+        addWidget(side.create(font));
+        placeSide();
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (getFocused() == side.input && sideShown()
+                && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER)) {
+            side.submit();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    private int left() { return (width - W - (docked() ? sideWidth() + 4 : 0)) / 2 + offsetX; }
     private int top() { return (height - H) / 2 + offsetY; }
 
     private List<Module> shown() {
@@ -162,6 +192,7 @@ public class MenuScreen extends Screen {
         Hud.logo(g, x + 8, y + 3, 30, 18);
         text(g, "Gazyava Visual", x + 43, y + 7, Hud.TEXT);
         text(g, "✕", x + W - 16, y + 7, Hud.MUTED);
+        if (!docked()) text(g, "Вась AI", x + W - 70, y + 7, Config.accent(255));
 
         for (int i = 0; i < CATEGORIES.size(); i++) {
             String c = CATEGORIES.get(i);
@@ -208,6 +239,12 @@ public class MenuScreen extends Screen {
         Hud.round(g, x + 103, by + 5, 6, 6, Config.accent(255));
         text(g, "Цвет: " + Config.THEMES[Config.theme], x + 115, by + 3, Hud.MUTED);
         g.pose().popMatrix();
+
+        placeSide();
+        if (sideShown()) {
+            g.nextStratum();
+            side.draw(g, font, mouseX, mouseY, delta);
+        }
 
         if (popup != null) {
             g.nextStratum();
@@ -274,6 +311,21 @@ public class MenuScreen extends Screen {
             Config.save();
             return true;
         }
+        if (!docked() && inside(mx, my, x + W - 74, y, 50, 23)) {
+            sideOpen = !sideOpen;
+            if (!sideOpen) setFocused(null);
+            placeSide();
+            MainMenu.click(1.1f);
+            return true;
+        }
+        if (sideShown() && side.contains(mx, my)) {
+            if (side.input.isMouseOver(mx, my)) {
+                setFocused(side.input);
+                side.input.mouseClicked(event, doubleClick);
+            } else if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) side.click(mx, my);
+            return true;
+        }
+        setFocused(null);
         boolean right = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
         if (!right && event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
 
@@ -337,6 +389,10 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (sideShown() && side.contains(mouseX, mouseY)) {
+            side.scroll(vertical);
+            return true;
+        }
         if (popup != null) Config.save();
         popup = null;
         knob = -1;
