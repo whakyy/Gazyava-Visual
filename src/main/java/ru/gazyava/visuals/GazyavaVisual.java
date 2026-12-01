@@ -8,7 +8,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.player.PlayerModel;
-import net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemModelProperties;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -38,7 +37,6 @@ public class GazyavaVisual implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Config.load();
-        RangeSelectItemModelProperties.ID_MAPPER.put(id("totem_skin"), TotemSkin.CODEC);
         KeyMapping.Category category = KeyMapping.Category.register(id("main"));
         KeyMapping menu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.gazyavavisual.menu", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, category));
