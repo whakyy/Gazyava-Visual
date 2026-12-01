@@ -158,7 +158,7 @@ public class StoreScreen extends Screen {
 
     private void next() {
         if (page + perPage() < items.size()) page += perPage();
-        else if (items.size() == Modrinth.PAGE) load(offset + Modrinth.PAGE);
+        else if (Modrinth.more) load(offset + Modrinth.PAGE);
     }
 
     private void previous() {

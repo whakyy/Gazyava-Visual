@@ -21,7 +21,7 @@ final class Boost {
         if (applied == -2) {
             read();
             applied = Integer.parseInt(saved.getProperty("mode", "-1"));
-            if (want == applied) return;
+            if (want == applied && (want < 0 || saved.getProperty("vsync") != null)) return;
         }
         Options o = mc.options;
         step(o.renderDistance(), "render", want, 10, 6, 4);
@@ -31,6 +31,9 @@ final class Boost {
         step(o.entityShadows(), "shadows", want, false, false, false);
         step(o.cloudStatus(), "clouds", want, "FAST", "OFF", "OFF");
         step(o.particles(), "particles", want, "DECREASED", "MINIMAL", "MINIMAL");
+        step(o.ambientOcclusion(), "ao", want, true, false, false);
+        step(o.mipmapLevels(), "mipmap", want, 2, 0, 0);
+        step(o.enableVsync(), "vsync", want, false, false, false);
         o.save();
         applied = want;
         if (want < 0) saved.clear();
