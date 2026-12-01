@@ -165,10 +165,10 @@ public class MenuScreen extends Screen {
 
         for (int i = 0; i < CATEGORIES.size(); i++) {
             String c = CATEGORIES.get(i);
-            int cy = y + 32 + i * 24;
+            int cy = y + 30 + i * 21;
             boolean active = c.equals(selected);
-            if (active || inside(mouseX, mouseY, x + 6, cy, 78, 20))
-                Hud.round(g, x + 6, cy, 78, 20, active ? 0x22FFFFFF : 0x10FFFFFF);
+            if (active || inside(mouseX, mouseY, x + 6, cy, 78, 19))
+                Hud.round(g, x + 6, cy, 78, 19, active ? 0x22FFFFFF : 0x10FFFFFF);
             if (active) g.fill(x + 9, cy + 6, x + 11, cy + 14, Config.accent(255));
             text(g, c, x + 16, cy + 5, active ? Hud.TEXT : Hud.MUTED);
         }
@@ -313,7 +313,7 @@ public class MenuScreen extends Screen {
             return true;
         }
         for (int i = 0; i < CATEGORIES.size(); i++) {
-            if (inside(mx, my, x + 6, y + 32 + i * 24, 78, 20)) {
+            if (inside(mx, my, x + 6, y + 30 + i * 21, 78, 19)) {
                 if (CATEGORIES.get(i).equals(CONFIGS)) {
                     MainMenu.click(1.1f);
                     minecraft.gui.setScreen(new ConfigScreen(this));

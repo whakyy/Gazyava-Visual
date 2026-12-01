@@ -96,7 +96,7 @@ public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
             int petMode = Module.PET.mode;
             draw(pose, collector, material(Cosmetics.petMaterial(petMode)), light,
                 mesh -> Cosmetics.pet(mesh, petMode, color, time));
-            if (Cosmetics.fluffy(petMode)) {
+            if (Cosmetics.fluffy(petMode) && !Module.LITE_FX.enabled) {
                 for (int i = 0; i < 6; i++) {
                     float distance = (i + 1) * 0.0045f;
                     draw(pose, collector, GazyavaVisual.id("textures/cosmetic/fur_" + i + ".png"), light,

@@ -64,6 +64,12 @@ public final class Fx {
     }
 
     static void render(GuiGraphicsExtractor graphics, Minecraft mc, float partial) {
+        boolean body = !mc.options.getCameraType().isFirstPerson()
+            && (Module.HALO.enabled || Module.AURA.enabled || Module.WINGS.enabled);
+        if (!body && !Module.TRAIL.enabled && !Module.TARGET_RING.enabled && jumps.isEmpty() && hits.isEmpty()) {
+            trail.clear();
+            return;
+        }
         g = graphics;
         Camera camera = mc.gameRenderer.mainCamera();
         cam = camera.position();
@@ -305,6 +311,7 @@ public final class Fx {
     }
 
     private static void ring(Vec3 c, double r, int parts, double rot, int color, float width) {
+        if (Module.LITE_FX.enabled && parts > 12) parts /= 2;
         Vec3 prev = at(c, r, rot, 0);
         for (int i = 1; i <= parts; i++) {
             Vec3 next = at(c, r, rot + i * Math.PI * 2 / parts, 0);
@@ -327,17 +334,17 @@ public final class Fx {
         if (p == null || q == null) return;
         float w = width * scale / 3f * Opt.THICKNESS.range(0.5f, 2f) * widthK;
         int alpha = color >>> 24, rgb = color & 0xFFFFFF;
-        if (Opt.DEPTH.on() && !mcFirstPerson) {
+        if (!Module.LITE_FX.enabled && Opt.DEPTH.on() && !mcFirstPerson) {
             // дальняя половина эффекта тусклее и тоньше
             float far = Math.max(0f, Math.min(1f, ((p[2] + q[2]) / 2 - centerDepth) * 1.6f + 0.35f));
             alpha = (int) (alpha * (1f - 0.65f * far));
             w *= 1.15f - 0.4f * far;
         }
-        if (Opt.GRADIENT.on()) {
+        if (!Module.LITE_FX.enabled && Opt.GRADIENT.on()) {
             float mix = (float) (Math.sin((a.y * 2.5 + a.x + a.z) * 1.8 - phase * 2) + 1) / 2;
             rgb = Hud.mix(rgb, Config.hsb(Opt.HUE2.value), mix);
         }
-        if (Opt.SHIMMER.on()) {
+        if (!Module.LITE_FX.enabled && Opt.SHIMMER.on()) {
             float wave = (float) Math.max(0, Math.sin((a.x + a.y * 2 + a.z) * 3.5 - phase * 4));
             rgb = Hud.mix(rgb, 0xFFFFFF, wave * wave * 0.65f);
         }
@@ -356,8 +363,10 @@ public final class Fx {
         g.pose().scale(len / (float) Math.ceil(len), 1f);
         int n = (int) Math.ceil(len), up = -(w / 2);
         g.fill(0, up, n, up + w, color);
-        g.fill(0, up - 1, n, up, soft);
-        g.fill(0, up + w, n, up + w + 1, soft);
+        if (!Module.LITE_FX.enabled) { // мягкие края — это ещё две заливки на каждую линию
+            g.fill(0, up - 1, n, up, soft);
+            g.fill(0, up + w, n, up + w + 1, soft);
+        }
         g.pose().popMatrix();
     }
 

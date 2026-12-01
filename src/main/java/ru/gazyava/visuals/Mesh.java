@@ -109,7 +109,7 @@ final class Mesh {
      * Гладкая поверхность вращения. profile — точки {радиус, y} от внешнего края к вершине.
      */
     void lathe(float cx, float cz, float[][] profile, int color, float sx, float sz, Warp warp) {
-        int n = 48, m = profile.length;
+        int n = Module.LITE_FX.enabled ? 24 : 48, m = profile.length;
         float[][] normals = new float[m][];
         for (int i = 0; i < m; i++) {
             float[] a = profile[Math.max(0, i - 1)], b = profile[Math.min(m - 1, i + 1)];
@@ -138,7 +138,8 @@ final class Mesh {
 
     void ball(float cx, float cy, float cz, float rx, float ry, float rz, Paint paint, boolean glow) {
         boolean tiny = Math.max(rx, Math.max(ry, rz)) < 0.04f;
-        int rows = tiny ? 8 : 16, cols = tiny ? 12 : 28;
+        boolean lite = Module.LITE_FX.enabled;
+        int rows = tiny || lite ? 8 : 16, cols = tiny || lite ? 12 : 28;
         for (int i = 0; i < rows; i++) {
             for (int j = 0; j < cols; j++) {
                 float[][] p = new float[4][], n = new float[4][];
@@ -166,7 +167,7 @@ final class Mesh {
 
     /** Труба вдоль точек с переменной толщиной: хвосты, дуги, канты. */
     void tube(float[][] path, float r0, float r1, int color, boolean glow) {
-        int sides = 12, m = path.length;
+        int sides = Module.LITE_FX.enabled ? 6 : 12, m = path.length;
         float[][][] rings = new float[m][sides][], normals = new float[m][sides][];
         for (int i = 0; i < m; i++) {
             float[] a = path[Math.max(0, i - 1)], b = path[Math.min(m - 1, i + 1)];

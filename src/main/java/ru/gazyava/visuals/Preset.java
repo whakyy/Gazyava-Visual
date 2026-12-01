@@ -19,7 +19,7 @@ public enum Preset {
     }
 
     void apply() {
-        for (Module m : Module.values()) m.enabled = modules.contains(m);
+        for (Module m : Module.values()) if (!m.category.equals("Оптимизация")) m.enabled = modules.contains(m);
         Hud.notify(title + " — применён");
     }
 }
