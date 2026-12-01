@@ -44,8 +44,9 @@ final class Modrinth {
     /** true, если у последнего поиска есть следующая страница. */
     static volatile boolean more;
 
-    // моды на FPS, которым не нужен Sodium — показываем первыми
+    // моды на FPS показываем первыми
     private static final List<Item> FPS_MODS = List.of(
+        new Item("AANobbMI", "FPS: Sodium", "Самый большой прирост FPS, на телефоне возможны баги", 0),
         new Item("gvQqBUqZ", "FPS: Lithium", "Ускоряет расчёты игры, меньше лагов", 0),
         new Item("uXXizFIs", "FPS: FerriteCore", "Меньше расход памяти", 0),
         new Item("NNAgCjsB", "FPS: Entity Culling", "Не рисует то, чего не видно", 0));
@@ -61,7 +62,7 @@ final class Modrinth {
         for (JsonElement e : json.getAsJsonArray("hits")) {
             JsonObject o = e.getAsJsonObject();
             String id = str(o, "project_id");
-            if (id.equals("AANobbMI") || pinned && FPS_MODS.stream().anyMatch(m -> m.id().equals(id))) continue;
+            if (pinned && FPS_MODS.stream().anyMatch(m -> m.id().equals(id))) continue;
             out.add(new Item(str(o, "project_id"), str(o, "title"), str(o, "description"), o.get("downloads").getAsLong()));
         }
         more = json.getAsJsonArray("hits").size() == PAGE;
@@ -70,10 +71,9 @@ final class Modrinth {
 
     /** Скачивает проект (для модов вместе с обязательными зависимостями). Возвращает имя главного файла. */
     static String install(Kind kind, String projectId) throws Exception {
-        // без Sodium не работает Iris, а значит и шейдеры
-        if (kind == Kind.SHADER && !FabricLoader.getInstance().isModLoaded("iris"))
-            throw new IOException("шейдерам нужен Sodium, а лаунчер его не поддерживает");
         String file = install(kind, projectId, null, new HashSet<>(), kind == Kind.MOD ? installedProjects() : Set.of());
+        // без Iris шейдеры не работают
+        if (kind == Kind.SHADER && !FabricLoader.getInstance().isModLoaded("iris")) install(Kind.MOD, "YL57xq9U");
         return file;
     }
 
@@ -90,8 +90,6 @@ final class Modrinth {
             version = versions.get(0).getAsJsonObject();
         }
         if (!seen.add(projectId) || installed.contains(projectId)) return null;
-        if (projectId.equals("AANobbMI") && !FabricLoader.getInstance().isModLoaded("sodium"))
-            throw new IOException("нужен Sodium, а лаунчер его не поддерживает");
 
         if (kind == Kind.MOD) {
             for (JsonElement e : version.getAsJsonArray("dependencies")) {
