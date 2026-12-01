@@ -20,7 +20,7 @@ public class MainMenu extends Screen {
     /** true, если игрок сам ушёл в ванильное меню. */
     static boolean vanilla;
     private static final String[] BUTTONS =
-        {"Одиночная игра", "Сетевая игра", "Gazyava Visual", "Настройки", "Ванильное меню", "Выйти"};
+        {"Одиночная игра", "Сетевая игра", "Моды, паки, шейдеры", "Gazyava Visual", "Настройки", "Ванильное меню", "Выйти"};
     private static final int BW = 190, BH = 22, GAP = 4;
     private final float[] hover = new float[BUTTONS.length];
     private final long openedAt = System.currentTimeMillis();
@@ -37,18 +37,18 @@ public class MainMenu extends Screen {
 
     // кнопки в две колонки, чтобы помещалось при любом масштабе
     private int bx(int i) {
-        if (i < 2) return (width - BW) / 2;
-        return width / 2 + (i % 2 == 0 ? -BW / 2 : 2);
+        if (i < 3) return (width - BW) / 2;
+        return width / 2 + (i % 2 == 1 ? -BW / 2 : 2);
     }
 
     private int by(int i) {
-        int top = Math.max(100, height / 2 - 12);
-        int row = i < 2 ? i : 2 + (i - 2) / 2;
+        int top = Math.max(94, height / 2 - 30);
+        int row = i < 3 ? i : 3 + (i - 3) / 2;
         return top + row * (BH + GAP);
     }
 
     private int bw(int i) {
-        return i < 2 ? BW : BW / 2 - 2;
+        return i < 3 ? BW : BW / 2 - 2;
     }
 
     private boolean over(int i, double mx, double my) {
@@ -116,9 +116,10 @@ public class MainMenu extends Screen {
                 switch (i) {
                     case 0 -> minecraft.gui.setScreen(new SelectWorldScreen(this));
                     case 1 -> minecraft.gui.setScreen(new JoinMultiplayerScreen(this));
-                    case 2 -> minecraft.gui.setScreen(new MenuScreen(this));
-                    case 3 -> minecraft.gui.setScreen(new OptionsScreen(this, minecraft.options));
-                    case 4 -> {
+                    case 2 -> minecraft.gui.setScreen(new StoreScreen(this));
+                    case 3 -> minecraft.gui.setScreen(new MenuScreen(this));
+                    case 4 -> minecraft.gui.setScreen(new OptionsScreen(this, minecraft.options));
+                    case 5 -> {
                         vanilla = true;
                         minecraft.gui.setScreen(new TitleScreen());
                     }
