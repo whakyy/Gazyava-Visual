@@ -87,7 +87,13 @@ final class Modrinth {
             JsonArray versions = get("project/" + enc(projectId) + "/version?game_versions=" + enc("[\"" + MC + "\"]")
                 + (kind == Kind.PACK ? "" : kind == Kind.MOD ? "&loaders=" + enc("[\"fabric\"]") : "")).getAsJsonArray();
             if (versions.isEmpty()) throw new IOException("нет версии под " + MC);
+            // сначала стабильные версии: беты часто не дружат с другими модами
             version = versions.get(0).getAsJsonObject();
+            for (JsonElement e : versions)
+                if (str(e.getAsJsonObject(), "version_type").equals("release")) {
+                    version = e.getAsJsonObject();
+                    break;
+                }
         }
         if (!seen.add(projectId) || installed.contains(projectId)) return null;
 
@@ -97,8 +103,9 @@ final class Modrinth {
                 if (!str(d, "dependency_type").equals("required")) continue;
                 String dep = str(d, "project_id"), pin = str(d, "version_id");
                 if (installed.contains(dep) || dep.equals("P7dR8mSH")) continue; // Fabric API уже стоит
-                if (!dep.isEmpty()) install(kind, dep, null, seen, installed);
-                else if (!pin.isEmpty()) install(kind, null, pin, seen, installed);
+                // если автор указал точную версию зависимости — берём именно её
+                if (!pin.isEmpty()) install(kind, null, pin, seen, installed);
+                else if (!dep.isEmpty()) install(kind, dep, null, seen, installed);
             }
         }
 
