@@ -159,6 +159,7 @@ public final class Hud {
             panel(g, at[0], at[1], cw, 18);
             g.text(mc.font, c, at[0] + 8, at[1] + 4, TEXT, false);
         }
+        Extras.hud(g, mc, edit);
         long sinceHit = System.currentTimeMillis() - Fx.lastHit;
         if (Module.HIT_MARKER.enabled && sinceHit < 260) {
             int s = scale();
@@ -274,6 +275,7 @@ public final class Hud {
 
     /** Текст нашим шрифтом. */
     static Component t(String text) {
+        if (shaped && Config.shape == 2) return Component.literal(text);
         return Component.literal(text).withStyle(FONTS[scale() - 1]);
     }
 
@@ -314,6 +316,9 @@ public final class Hud {
         }
     }
 
+    /** true, пока рисуется меню: тогда действует выбранная форма. */
+    static boolean shaped;
+
     static final int TEXT = 0xFFEDEDF0, MUTED = 0xFF9A9AA4;
 
     static int scale() {
@@ -322,6 +327,21 @@ public final class Hud {
 
     /** Скруглённый прямоугольник со сглаживанием: рисуется по настоящим пикселям экрана. */
     static void round(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+        if (shaped && Config.shape == 1) { // CS: прямые углы
+            g.fill(x, y, x + w, y + h, color);
+            if (w > 200 && h > 100 && (color >>> 24) > 200) g.fill(x, y, x + w, y + 2, Config.accent(255));
+            return;
+        }
+        if (shaped && Config.shape == 2) { // Майнкрафт: блоки с фаской
+            g.fill(x, y, x + w, y + h, color);
+            if ((color >>> 24) > 200 && w >= 6 && h >= 6) {
+                g.fill(x, y, x + w, y + 1, 0x70FFFFFF);
+                g.fill(x, y, x + 1, y + h, 0x70FFFFFF);
+                g.fill(x, y + h - 2, x + w, y + h, 0x90000000);
+                g.fill(x + w - 1, y, x + w, y + h, 0x90000000);
+            }
+            return;
+        }
         int s = Math.max(1, (int) Minecraft.getInstance().getWindow().getGuiScale());
         int px = x * s, py = y * s, pw = w * s, ph = h * s;
         int r = Math.min(6 * s, Math.min(pw, ph) / 2);

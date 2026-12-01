@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: gazyava-online
+    runtime: python
+    plan: free
+    buildCommand: "true"
+    startCommand: python server/online.py

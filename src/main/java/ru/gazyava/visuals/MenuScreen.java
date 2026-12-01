@@ -32,8 +32,14 @@ public class MenuScreen extends Screen {
     private int popupX, popupY;
     private int knob = -1; // 0 — размер, 1 — высота
 
+    private boolean binding;
+
+    private int bindY() {
+        return popupY + popupHeight(popup) - OPT - 4;
+    }
+
     private int popupHeight(Module m) {
-        return (m.modes.length + (m.styled() ? 3 : 0)) * OPT + (m.styled() ? 12 : 8);
+        return (m.modes.length + (m.styled() ? 3 : 0) + 1) * OPT + (m.styled() ? 12 : 8);
     }
 
     private int styleY(int row) {
@@ -93,6 +99,15 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (binding && popup != null) {
+            int key = event.key();
+            popup.bind = key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_DELETE
+                || key == InputConstants.KEY_BACKSPACE ? -1 : key;
+            popup.held = true;
+            binding = false;
+            Config.save();
+            return true;
+        }
         if (getFocused() instanceof EditBox box && side.owns(box) && sideShown()
                 && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER)) {
             side.submit();
@@ -200,6 +215,15 @@ public class MenuScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        Hud.shaped = true;
+        try {
+            drawMenu(g, mouseX, mouseY, delta);
+        } finally {
+            Hud.shaped = false;
+        }
+    }
+
+    private void drawMenu(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
         long now = System.currentTimeMillis();
         float step = Math.min(1f, (now - lastFrame) / 90f);
@@ -264,7 +288,7 @@ public class MenuScreen extends Screen {
                 g.fillGradient(rx + 6, ry + 1, rx + W - 110, ry + ROW - 5, Config.accent((int) (34 * m.anim)), Config.accent(0));
                 g.fill(rx + 2, ry + 5, rx + 4, ry + ROW - 9, Config.accent((int) (255 * m.anim)));
             }
-            text(g, m.title, rx + 9, ry + 6, Hud.mix(0xFFB4B4BE, 0xFFFFFFFF, m.anim));
+            text(g, m.bind < 0 ? m.title : m.title + " [" + Extras.keyName(m.bind) + "]", rx + 9, ry + 6, Hud.mix(0xFFB4B4BE, 0xFFFFFFFF, m.anim));
             if (m.modes.length > 0) {
                 String mode = m.modes[m.mode] + (popup == m ? "  ▴" : "  ▾");
                 text(g, mode, x + W - 46 - font.width(Hud.t(mode)), ry + 6, Hud.MUTED);
@@ -288,6 +312,8 @@ public class MenuScreen extends Screen {
         Hud.round(g, x + 96, by, W - 104, 16, 0xFF191920);
         Hud.round(g, x + 103, by + 5, 6, 6, Config.accent(255));
         text(g, "Цвет: " + Config.THEMES[Config.theme], x + 115, by + 3, Hud.MUTED);
+        String shapeName = "Форма: " + Config.SHAPES[Config.shape];
+        text(g, shapeName, x + W - 14 - font.width(Hud.t(shapeName)), by + 3, Hud.TEXT);
         g.pose().popMatrix();
 
         placeSearch();
@@ -326,6 +352,8 @@ public class MenuScreen extends Screen {
                         : Config.rgb(popup.color < 0 ? Config.theme : popup.color)));
                 text(g, popup.color < 0 ? (popup == Module.FRIEND_TAGS ? "Зелёный (обычный)" : popup == Module.SKYFALL && popup.mode < 2 ? "Обычный" : "Цвет темы") : Config.THEMES[popup.color], popupX + 21, cy + 3, Hud.TEXT);
             }
+            text(g, binding ? "Жми клавишу (Esc — убрать)" : "Бинд: " + Extras.keyName(popup.bind),
+                popupX + 9, bindY() + 3, binding ? Config.accent(255) : Hud.TEXT);
             g.disableScissor();
         } else if (hint != null) {
             Component c = Hud.t(hint);
@@ -341,7 +369,13 @@ public class MenuScreen extends Screen {
         if (popup != null) {
             if (!inside(mx, my, popupX, popupY, 130, popupHeight(popup))) {
                 popup = null; // клик мимо закрывает список
+                binding = false;
                 Config.save();
+                return true;
+            }
+            if (inside(mx, my, popupX, bindY(), 130, OPT)) {
+                binding = true;
+                MainMenu.click(1.3f);
                 return true;
             }
             for (int i = 0; i < popup.modes.length; i++) {
@@ -398,7 +432,7 @@ public class MenuScreen extends Screen {
                 if (!inside(mx, my, x + 96, ry, W - 104, ROW - 4)) continue;
                 Module m = list.get(i);
                 if (right) {
-                    if (m.modes.length == 0) return true;
+                    binding = false;
                     popup = m;
                     popupAt = System.currentTimeMillis();
                     int full = popupHeight(m);
@@ -442,6 +476,12 @@ public class MenuScreen extends Screen {
                 return true;
             }
         }
+        if (inside(mx, my, x + 222, y + H - 22, W - 230, 16)) {
+            Config.shape = (Config.shape + 1) % Config.SHAPES.length;
+            MainMenu.click(1.3f);
+            Config.save();
+            return true;
+        }
         if (inside(mx, my, x + 96, y + H - 22, W - 104, 16)) {
             Config.theme = (Config.theme + 1) % Config.THEMES.length;
             MainMenu.click(1.1f);
@@ -459,6 +499,7 @@ public class MenuScreen extends Screen {
         }
         if (popup != null) Config.save();
         popup = null;
+        binding = false;
         knob = -1;
         scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget - (float) vertical * ROW));
         return true;

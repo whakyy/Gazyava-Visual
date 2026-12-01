@@ -134,6 +134,7 @@ public final class Fx {
                 drawWings(p, mc.player.getPreciseBodyRotation(partial), now);
             }
         }
+        Extras.blockOutline(mc);
         Combat.render(g, mc, now);
         Waypoints.friendShapes(mc, partial, now);
         noStyle();

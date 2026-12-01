@@ -56,6 +56,20 @@ public class GazyavaVisual implements ClientModInitializer {
             else original.extractRenderState(graphics, delta);
         });
 
+        HudElementRegistry.replaceElement(VanillaHudElements.HOTBAR, original -> (graphics, delta) -> {
+            var mc = Minecraft.getInstance();
+            if (Module.HOTBAR.enabled && mc.player != null && !mc.player.isSpectator()) Extras.hotbar(graphics, mc);
+            else original.extractRenderState(graphics, delta);
+        });
+        HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, original -> (graphics, delta) -> {
+            if (Module.SCOREBOARD.enabled) Extras.scoreboard(graphics, Minecraft.getInstance());
+            else original.extractRenderState(graphics, delta);
+        });
+        HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, original -> (graphics, delta) -> {
+            if (Module.BOSSBAR.enabled) Extras.bossBars(graphics, Minecraft.getInstance());
+            else original.extractRenderState(graphics, delta);
+        });
+
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
             if (level.isClientSide()) Effects.hit(entity);
             return InteractionResult.PASS;
@@ -89,6 +103,8 @@ public class GazyavaVisual implements ClientModInitializer {
             while (menu.consumeClick()) {
                 if (client.gui.screen() == null) client.gui.setScreen(new MenuScreen());
             }
+            Extras.binds(client);
+            Online.tick();
             Effects.tick(client);
             Social.tick(client);
             CameraControl.tick(client);

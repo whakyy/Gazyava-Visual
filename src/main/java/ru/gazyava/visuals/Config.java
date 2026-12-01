@@ -9,6 +9,8 @@ public final class Config {
     public static final String[] THEMES = {"Белый", "Голубой", "Мята", "Лаванда", "Персик", "Красный", "Золото", "Фиолет", "Свой"};
     private static final int[] COLORS = {0xE8E8EC, 0x8AB4F8, 0x8FD8B8, 0xB9A7F0, 0xF2B391, 0xFF5A6A, 0xF5C451, 0x9D6BFF};
     public static int theme = 0;
+    public static final String[] SHAPES = {"Gazyava", "CS", "Майнкрафт"};
+    public static int shape = 0;
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("gazyavavisual-v2.properties");
 
     /** Акцент темы, alpha 0..255. */
@@ -58,6 +60,9 @@ public final class Config {
                 int c = Integer.parseInt(p.getProperty(m.name() + ".color", "-1"));
                 m.color = c >= -1 && c < THEMES.length ? c : -1;
             }
+            for (Module m : Module.values())
+                m.bind = Integer.parseInt(p.getProperty(m.name() + ".bind", "-1"));
+            shape = Math.floorMod(Integer.parseInt(p.getProperty("shape", "0")), SHAPES.length);
             theme = Math.floorMod(Integer.parseInt(p.getProperty("theme", "0")), THEMES.length);
     }
 
@@ -85,6 +90,8 @@ public final class Config {
             p.setProperty(m.name() + ".height", String.valueOf(m.height));
             p.setProperty(m.name() + ".color", String.valueOf(m.color));
         }
+        for (Module m : Module.values()) p.setProperty(m.name() + ".bind", String.valueOf(m.bind));
+        p.setProperty("shape", String.valueOf(shape));
         p.setProperty("theme", String.valueOf(theme));
         return p;
     }

@@ -12,6 +12,16 @@ public enum Module {
     TOTEMS("HUD", "Тотемы", "Сколько тотемов в инвентаре"),
     COMBO("HUD", "Комбо", "Серия ударов без получения урона"),
 
+    BLOCK_OUTLINE("Визуалы", "Обводка блока", "Плавная рамка. ПКМ: цвет и вид", "Рамка", "Свечение"),
+    KEYS("HUD", "Клавиши и CPS", "WASD, прыжок и клики. Двигается в чате"),
+    HOTBAR("HUD", "Свой хотбар", "В стиле меню, плавный выбор"),
+    SCOREBOARD("HUD", "Свой скорборд", "Прозрачный, в цвете темы"),
+    BOSSBAR("HUD", "Свой босс-бар", "Прозрачный, в цвете темы"),
+    ONLINE("HUD", "Онлайн мода", "Сколько игроков сейчас с модом (шлёт анонимный номер на сервер)"),
+    SKY("Экран", "Небо и туман", "Только у тебя. ПКМ: цвет", "Цвет темы", "Закат", "Розовое", "Изумруд", "Ночное"),
+    TIME("Экран", "Своё время", "Только у тебя. ПКМ: когда", "Закат", "Ночь", "День", "Рассвет"),
+    LOW_FIRE("Экран", "Низкий огонь", "Огонь меньше закрывает экран"),
+    LOW_SHIELD("Экран", "Низкий щит", "Щит меньше закрывает экран"),
     HALO("Визуалы", "Нимб", "Вид F5. ПКМ: виды", "Кольцо", "Двойной", "Корона", "Звёзды"),
     JUMP_CIRCLE("Визуалы", "Круги прыжка", "ПКМ: виды", "Кольцо", "Тройное", "Звезда", "Шестиугольник"),
     WINGS("Визуалы", "Крылья", "Вид F5. ПКМ: виды", "Ангел", "Демон", "Энергия"),
@@ -54,10 +64,12 @@ public enum Module {
     public boolean enabled; // по умолчанию включены только метки и друзья в мире
     public float anim;
     public float size = 0.5f, height = 0.5f; // 0.5 — как задумано
+    public int bind = -1;                    // клавиша вкл/выкл, -1 — нет
+    boolean held;
     public int color = -1;                   // -1 — цвет темы
 
     boolean styled() {
-        return this == HAT3D || this == CAPE || this == PET || this == SCARF || this == HALO || this == JUMP_CIRCLE || this == WINGS || this == AURA
+        return this == BLOCK_OUTLINE || this == HAT3D || this == CAPE || this == PET || this == SCARF || this == HALO || this == JUMP_CIRCLE || this == WINGS || this == AURA
             || this == TRAIL || this == SKYFALL || this == KILL_EFFECT || this == FRIEND_TAGS || this == TARGET_RING || this == HIT_PARTICLES;
     }
 
