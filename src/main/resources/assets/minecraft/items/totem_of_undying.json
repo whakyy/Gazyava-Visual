@@ -1,0 +1,40 @@
+{
+ "model": {
+  "type": "minecraft:range_dispatch",
+  "property": "gazyavavisual:totem_skin",
+  "entries": [
+   {
+    "threshold": 1,
+    "model": {
+     "type": "minecraft:model",
+     "model": "gazyavavisual:item/totem_heart"
+    }
+   },
+   {
+    "threshold": 2,
+    "model": {
+     "type": "minecraft:model",
+     "model": "gazyavavisual:item/totem_crown"
+    }
+   },
+   {
+    "threshold": 3,
+    "model": {
+     "type": "minecraft:model",
+     "model": "gazyavavisual:item/totem_gem"
+    }
+   },
+   {
+    "threshold": 4,
+    "model": {
+     "type": "minecraft:model",
+     "model": "gazyavavisual:item/totem_cat"
+    }
+   }
+  ],
+  "fallback": {
+   "type": "minecraft:model",
+   "model": "minecraft:item/totem_of_undying"
+  }
+ }
+}
