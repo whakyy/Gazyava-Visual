@@ -27,7 +27,7 @@ public final class Extras {
     static void binds(Minecraft mc) {
         for (Module m : Module.values()) {
             if (m.bind < 0) continue;
-            boolean down = InputConstants.isKeyDown(mc.getWindow(), m.bind);
+            boolean down = InputConstants.isKeyDown(m.bind);
             if (down && !m.held && mc.gui.screen() == null && mc.player != null) {
                 m.enabled = !m.enabled;
                 Hud.notify(m.title + (m.enabled ? " — включено" : " — выключено"));
