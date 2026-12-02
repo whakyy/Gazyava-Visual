@@ -281,12 +281,15 @@ public final class Hud {
     static void crosshair(GuiGraphicsExtractor g) {
         int x = g.guiWidth() / 2, y = g.guiHeight() / 2, c = Config.accent(255);
         int mode = Module.CROSSHAIR.mode;
+        // после удара крест на миг разъезжается
+        long since = System.currentTimeMillis() - Fx.lastHit;
+        int gap = since < 180 ? Math.round(4 * (1 - since / 180f)) : 0;
         if (mode <= 1) {
             int len = mode == 0 ? 4 : 7;
-            g.fill(x - len - 2, y, x - 2, y + 1, c);
-            g.fill(x + 3, y, x + len + 3, y + 1, c);
-            g.fill(x, y - len - 2, x + 1, y - 2, c);
-            g.fill(x, y + 3, x + 1, y + len + 3, c);
+            g.fill(x - len - 2 - gap, y, x - 2 - gap, y + 1, c);
+            g.fill(x + 3 + gap, y, x + len + 3 + gap, y + 1, c);
+            g.fill(x, y - len - 2 - gap, x + 1, y - 2 - gap, c);
+            g.fill(x, y + 3 + gap, x + 1, y + len + 3 + gap, c);
         } else if (mode == 2) {
             g.fill(x - 1, y - 1, x + 2, y + 2, c);
         } else if (mode >= 4) {

@@ -119,5 +119,6 @@ public final class Effects {
             }
         }
         Fx.hit(target.position().add(0, target.getBbHeight() * 0.6, 0));
+        if (Module.DAMAGE_NUMBERS.enabled && target instanceof net.minecraft.world.entity.LivingEntity living) Fx.damage(living);
     }
 }

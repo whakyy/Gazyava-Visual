@@ -19,6 +19,10 @@ public final class Fx {
     private static final ArrayDeque<Timed> jumps = new ArrayDeque<>();
     private static final ArrayDeque<Timed> hits = new ArrayDeque<>();
     private static final ArrayDeque<Timed> trail = new ArrayDeque<>();
+    private record Pending(LivingEntity entity, float hp, long time) {}
+    private record Number(Vec3 pos, String text, long time, float damage) {}
+    private static final ArrayList<Pending> pending = new ArrayList<>();
+    private static final ArrayList<Number> numbers = new ArrayList<>();
     private static final Matrix4f matrix = new Matrix4f();
     private static GuiGraphicsExtractor g;
     private static Vec3 cam;
@@ -57,7 +61,14 @@ public final class Fx {
         hits.add(new Timed(pos, lastHit));
     }
 
+    /** Запоминает здоровье цели; через пару тиков разница станет цифрой урона. */
+    static void damage(LivingEntity e) {
+        if (pending.size() < 16) pending.add(new Pending(e, e.getHealth(), System.currentTimeMillis()));
+    }
+
     static void clear() {
+        pending.clear();
+        numbers.clear();
         jumps.clear();
         hits.clear();
         trail.clear();
@@ -66,7 +77,8 @@ public final class Fx {
     static void render(GuiGraphicsExtractor graphics, Minecraft mc, float partial) {
         boolean body = !mc.options.getCameraType().isFirstPerson()
             && (Module.HALO.enabled || Module.AURA.enabled || Module.WINGS.enabled);
-        if (!body && !Module.TRAIL.enabled && !Module.TARGET_RING.enabled && jumps.isEmpty() && hits.isEmpty()) {
+        if (!body && !Module.TRAIL.enabled && !Module.TARGET_RING.enabled && !Module.ESP.enabled
+            && jumps.isEmpty() && hits.isEmpty() && pending.isEmpty() && numbers.isEmpty()) {
             trail.clear();
             return;
         }
@@ -82,6 +94,17 @@ public final class Fx {
         jumps.removeIf(t -> now - t.time > 800);
         hits.removeIf(t -> now - t.time > 600);
         trail.removeIf(t -> now - t.time > 900);
+        numbers.removeIf(n -> now - n.time > 1000);
+        pending.removeIf(pe -> {
+            if (now - pe.time < 150) return false;
+            float lost = pe.hp - pe.entity.getHealth();
+            if (lost > 0.05f && Module.DAMAGE_NUMBERS.enabled) {
+                String text = lost == Math.rint(lost) ? String.valueOf((int) lost) : String.format(java.util.Locale.ROOT, "%.1f", lost);
+                Vec3 at = pe.entity.position().add((Math.random() - 0.5) * 0.5, pe.entity.getBbHeight() + 0.2, (Math.random() - 0.5) * 0.5);
+                numbers.add(new Number(at, text, now, lost));
+            }
+            return true;
+        });
 
         g.pose().pushMatrix();
         g.pose().scale(1f / scale, 1f / scale);
@@ -110,6 +133,9 @@ public final class Fx {
             style(Module.TARGET_RING, feet);
             drawTarget(target, feet, now);
         }
+
+        if (Module.ESP.enabled) drawEsp(mc, partial);
+        if (!numbers.isEmpty()) drawNumbers(mc, now);
 
         if (Module.TRAIL.enabled) {
             Timed last = trail.peekLast();
@@ -271,6 +297,23 @@ public final class Fx {
             ring(t.pos, 0.2 + k, 48, 0, c, 3);
             return;
         }
+        if (mode == 4) {
+            int a = (int) (255 * Math.max(0f, 1 - k * 1.6f));
+            if (a < 8) return;
+            java.util.Random r = new java.util.Random(t.time);
+            int steps = 9;
+            Vec3 prev = t.pos.add(0, 3.5, 0);
+            for (int i = 1; i <= steps; i++) {
+                double f = 1 - i / (double) steps;
+                Vec3 next = i == steps ? t.pos
+                    : new Vec3(t.pos.x + (r.nextDouble() - 0.5) * 0.9 * (f + 0.2), t.pos.y + 3.5 * f, t.pos.z + (r.nextDouble() - 0.5) * 0.9 * (f + 0.2));
+                line(prev, next, Config.accent(a / 2), 7);
+                line(prev, next, (a << 24) | 0xFFFFFF, 2.5f);
+                prev = next;
+            }
+            ring(t.pos, 0.15 + k * 0.8, 24, 0, Config.accent(a), 2.5f);
+            return;
+        }
         for (int i = 0; i < 14; i++) {
             double a = i * 2.4 + t.time % 100, lift = Math.sin(i * 1.7);
             Vec3 dir = new Vec3(Math.cos(a), lift, Math.sin(a));
@@ -278,6 +321,56 @@ public final class Fx {
             if (mode == 0) line(now, now.add(dir.scale(0.2 * (1 - k))), c, 2.5f);
             else if (mode == 1) star(now, 6, c);
             else heart(now, c);
+        }
+    }
+
+    /** Контуры и линии к видимым целям. Сквозь стены не показываем. */
+    private static void drawEsp(Minecraft mc, float partial) {
+        style(Module.ESP, null);
+        int mode = Module.ESP.mode;
+        int shown = 0;
+        double maxDist = Module.LITE_FX.enabled ? 24 : 40;
+        for (LivingEntity e : mc.level.getEntitiesOfClass(LivingEntity.class, mc.player.getBoundingBox().inflate(maxDist))) {
+            if (e == mc.player || e.isInvisible() || !e.isAlive() || !mc.player.hasLineOfSight(e)) continue;
+            if (++shown > 24) break;
+            Vec3 pos = e.getPosition(partial);
+            double dist = pos.distanceTo(mc.player.position());
+            int alpha = (int) (235 * Math.max(0.25, 1 - dist / maxDist));
+            int color = e.hurtTime > 0 ? (alpha << 24) | 0xFFFFFF : Config.accent(alpha);
+            if (mode != 1) {
+                var box = e.getBoundingBox().move(pos.subtract(e.position()));
+                double[] xs = {box.minX, box.maxX}, ys = {box.minY, box.maxY}, zs = {box.minZ, box.maxZ};
+                for (int i = 0; i < 2; i++) {
+                    for (int j = 0; j < 2; j++) {
+                        line(new Vec3(xs[0], ys[i], zs[j]), new Vec3(xs[1], ys[i], zs[j]), color, 2f);
+                        line(new Vec3(xs[j], ys[i], zs[0]), new Vec3(xs[j], ys[i], zs[1]), color, 2f);
+                        line(new Vec3(xs[i], ys[0], zs[j]), new Vec3(xs[i], ys[1], zs[j]), color, 2f);
+                    }
+                }
+            }
+            if (mode != 0) {
+                float[] q = project(pos.add(0, e.getBbHeight() / 2, 0));
+                if (q != null) segment(g, sw / 2f, sh * 0.92f, q[0], q[1], color, 2f * scale / 3f * widthK);
+            }
+        }
+        noStyle();
+    }
+
+    /** Цифры урона всплывают над целью и тают. */
+    private static void drawNumbers(Minecraft mc, long now) {
+        for (Number n : numbers) {
+            float k = (now - n.time) / 1000f;
+            float[] p = project(n.pos.add(0, k * 0.9, 0));
+            if (p == null) continue;
+            int alpha = Math.max(8, (int) (255 * Math.min(1f, (1 - k) * 2.2f)));
+            int rgb = n.damage >= 8 ? 0xFF4A4A : n.damage >= 4 ? 0xFFC947 : 0xFFFFFF;
+            float s = scale * Math.max(0.9f, Math.min(2.4f, 7f / p[2]));
+            var text = net.minecraft.network.chat.Component.literal(n.text);
+            g.pose().pushMatrix();
+            g.pose().translate(p[0], p[1]);
+            g.pose().scale(s, s);
+            g.text(mc.font, text, -mc.font.width(text) / 2, -4, (alpha << 24) | rgb, true);
+            g.pose().popMatrix();
         }
     }
 
