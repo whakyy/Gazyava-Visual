@@ -14,6 +14,8 @@ import net.minecraft.world.phys.Vec3;
 
 public final class Effects {
     static int combo;
+    public static long swingStart;
+    private static boolean wasAttack;
     private static boolean wasOnGround = true;
     static boolean brightAdded;
     private static int hitColorKey = -1;
@@ -30,6 +32,9 @@ public final class Effects {
             return;
         }
         if (mc.isPaused()) return;
+        boolean attack = mc.options.keyAttack.isDown() && mc.gui.screen() == null;
+        if (attack && !wasAttack) swingStart = System.currentTimeMillis();
+        wasAttack = attack;
         updateWeather(mc);
         updateBright(mc);
         Vec3 pos = mc.player.position();

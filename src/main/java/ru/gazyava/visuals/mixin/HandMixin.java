@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import ru.gazyava.visuals.Effects;
 import ru.gazyava.visuals.Module;
 
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
@@ -24,7 +25,7 @@ public class HandMixin {
         if (!Module.SWORD_ANIM.enabled) return;
         var mc = Minecraft.getInstance();
         if (mc.player == null) return;
-        float p = mc.player.swinging ? (mc.player.swingTime + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)) / mc.player.getCurrentSwingDuration() : 0f;
+        float p = (System.currentTimeMillis() - Effects.swingStart) / 300f;
         if (p <= 0f || p >= 1f) return;
         float s = (float) Math.sin(p * Math.PI);
         switch (Module.SWORD_ANIM.mode) {
