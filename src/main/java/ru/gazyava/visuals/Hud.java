@@ -149,7 +149,17 @@ public final class Hud {
             }
             int[] at = Layout.TOTEMS.place(g, 44, 20);
             panel(g, at[0], at[1], 44, 20);
-            g.item(new ItemStack(Items.TOTEM_OF_UNDYING), at[0] + 3, at[1] + 2);
+            if (Module.TOTEMS.mode == 0) g.item(new ItemStack(Items.TOTEM_OF_UNDYING), at[0] + 3, at[1] + 2);
+            else {
+                int s = scale(), px = 16 * s;
+                String skin = Module.TOTEMS.mode == 1 ? "hrumki" : Module.TOTEMS.mode == 2 ? "kiriki" : "gazyava";
+                g.pose().pushMatrix();
+                g.pose().translate(at[0] + 3, at[1] + 2);
+                g.pose().scale(1f / s, 1f / s);
+                g.blit(RenderPipelines.GUI_TEXTURED, GazyavaVisual.id("textures/gui/totem_" + skin + "_" + px + ".png"),
+                    0, 0, 0f, 0f, px, px, px, px);
+                g.pose().popMatrix();
+            }
             g.text(mc.font, t("x" + count), at[0] + 23, at[1] + 5, TEXT, false);
         }
         if (Module.COMBO.enabled && (Effects.combo > 0 || edit)) {

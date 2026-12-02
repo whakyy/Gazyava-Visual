@@ -37,6 +37,12 @@ public class GazyavaVisual implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Config.load();
+        // наборы текстур: настоящий тотем бессмертия выглядит как выбранная упаковка (Настройки → Наборы ресурсов)
+        var container = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("gazyavavisual").orElseThrow();
+        for (String[] pack : new String[][] {{"hrumki", "Газява: тотем Хрумки"}, {"kiriki", "Газява: тотем Кирики"}, {"gazyava", "Газява: тотем Газява"}})
+            net.fabricmc.fabric.api.resource.v1.ResourceLoader.registerBuiltinPack(id(pack[0]), container,
+                net.minecraft.network.chat.Component.literal(pack[1]),
+                net.fabricmc.fabric.api.resource.v1.pack.PackActivationType.NORMAL);
         KeyMapping.Category category = KeyMapping.Category.register(id("main"));
         KeyMapping menu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.gazyavavisual.menu", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, category));
