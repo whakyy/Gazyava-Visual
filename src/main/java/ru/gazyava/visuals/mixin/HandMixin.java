@@ -24,7 +24,7 @@ public class HandMixin {
         if (!Module.SWORD_ANIM.enabled) return;
         var mc = Minecraft.getInstance();
         if (mc.player == null) return;
-        float p = net.minecraft.util.Mth.lerp(mc.getDeltaTracker().getGameTimeDeltaPartialTick(false), mc.player.oAttackAnim, mc.player.attackAnim);
+        float p = mc.player.swinging ? (mc.player.swingTime + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)) / mc.player.getCurrentSwingDuration() : 0f;
         if (p <= 0f || p >= 1f) return;
         float s = (float) Math.sin(p * Math.PI);
         switch (Module.SWORD_ANIM.mode) {
