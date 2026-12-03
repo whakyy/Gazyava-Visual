@@ -35,6 +35,7 @@ public final class Effects {
         boolean attack = mc.options.keyAttack.isDown() && mc.gui.screen() == null;
         if (attack && !wasAttack) swingStart = System.currentTimeMillis();
         wasAttack = attack;
+        Extras.tick(mc);
         updateWeather(mc);
         updateBright(mc);
         Vec3 pos = mc.player.position();
@@ -124,6 +125,6 @@ public final class Effects {
             }
         }
         Fx.hit(target.position().add(0, target.getBbHeight() * 0.6, 0));
-        if (Module.DAMAGE_NUMBERS.enabled && target instanceof net.minecraft.world.entity.LivingEntity living) Fx.damage(living);
+        if ((Module.DAMAGE_NUMBERS.enabled || Module.KILL_FX.enabled || Module.KILLFEED.enabled) && target instanceof net.minecraft.world.entity.LivingEntity living) Fx.damage(living);
     }
 }

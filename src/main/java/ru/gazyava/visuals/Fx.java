@@ -23,6 +23,9 @@ public final class Fx {
     private record Number(Vec3 pos, String text, long time, float damage) {}
     private static final ArrayList<Pending> pending = new ArrayList<>();
     private static final ArrayList<Number> numbers = new ArrayList<>();
+    private record Burst(Vec3 pos, long time, int kind) {}
+    private static final ArrayList<Burst> bursts = new ArrayList<>();
+    private static final java.util.HashSet<Integer> popped = new java.util.HashSet<>();
     private static final Matrix4f matrix = new Matrix4f();
     private static GuiGraphicsExtractor g;
     private static Vec3 cam;
@@ -69,6 +72,8 @@ public final class Fx {
     static void clear() {
         pending.clear();
         numbers.clear();
+        bursts.clear();
+        popped.clear();
         jumps.clear();
         hits.clear();
         trail.clear();
@@ -78,7 +83,8 @@ public final class Fx {
         boolean body = !mc.options.getCameraType().isFirstPerson()
             && (Module.HALO.enabled || Module.AURA.enabled || Module.WINGS.enabled);
         if (!body && !Module.TRAIL.enabled && !Module.TARGET_RING.enabled && !Module.ESP.enabled
-            && jumps.isEmpty() && hits.isEmpty() && pending.isEmpty() && numbers.isEmpty()) {
+            && !Module.NAMETAGS.enabled && !Module.TOTEM_POP.enabled
+            && jumps.isEmpty() && hits.isEmpty() && pending.isEmpty() && numbers.isEmpty() && bursts.isEmpty()) {
             trail.clear();
             return;
         }
@@ -95,9 +101,19 @@ public final class Fx {
         hits.removeIf(t -> now - t.time > 600);
         trail.removeIf(t -> now - t.time > 900);
         numbers.removeIf(n -> now - n.time > 1000);
+        bursts.removeIf(b -> now - b.time > 900);
         pending.removeIf(pe -> {
             if (now - pe.time < 150) return false;
             float lost = pe.hp - pe.entity.getHealth();
+            String victim = pe.entity.getName().getString();
+            if (lost > 0.05f) Extras.log("−" + String.format(java.util.Locale.ROOT, "%.1f", lost) + "  " + victim, 0xFFC947);
+            if (!pe.entity.isAlive() || pe.entity.getHealth() <= 0f) {
+                if (Module.KILL_FX.enabled) {
+                    bursts.add(new Burst(pe.entity.position().add(0, pe.entity.getBbHeight() * 0.5, 0), now, 0));
+                    mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 1.3f));
+                }
+                Extras.log("☠ " + victim, 0xFF5566);
+            }
             if (lost > 0.05f && Module.DAMAGE_NUMBERS.enabled) {
                 String text = lost == Math.rint(lost) ? String.valueOf((int) lost) : String.format(java.util.Locale.ROOT, "%.1f", lost);
                 Vec3 at = pe.entity.position().add((Math.random() - 0.5) * 0.5, pe.entity.getBbHeight() + 0.2, (Math.random() - 0.5) * 0.5);
@@ -134,6 +150,9 @@ public final class Fx {
             drawTarget(target, feet, now);
         }
 
+        if (Module.TOTEM_POP.enabled) detectPops(mc);
+        for (Burst b : bursts) drawBurst(b, (now - b.time) / 900f);
+        if (Module.NAMETAGS.enabled) drawNametags(mc, partial);
         if (Module.ESP.enabled) drawEsp(mc, partial);
         if (!numbers.isEmpty()) drawNumbers(mc, now);
 
@@ -370,6 +389,84 @@ public final class Fx {
             g.pose().translate(p[0], p[1]);
             g.pose().scale(s, s);
             g.text(mc.font, text, -mc.font.width(text) / 2, -4, (alpha << 24) | rgb, true);
+            g.pose().popMatrix();
+        }
+    }
+
+    /** Тотем срабатывает: регенерация II и поглощение появляются сразу, по ним и узнаём. */
+    private static void detectPops(Minecraft mc) {
+        for (var pl : mc.level.players()) {
+            var regen = pl.getEffect(net.minecraft.world.effect.MobEffects.REGENERATION);
+            boolean has = regen != null && regen.getAmplifier() >= 1 && regen.getDuration() > 700
+                && pl.getEffect(net.minecraft.world.effect.MobEffects.ABSORPTION) != null;
+            if (has && popped.add(pl.getId())) {
+                bursts.add(new Burst(pl.position().add(0, pl.getBbHeight() * 0.6, 0), System.currentTimeMillis(), 1));
+                if (pl == mc.player) Extras.selfPop();
+            } else if (!has) popped.remove(pl.getId());
+        }
+    }
+
+    private static void drawBurst(Burst b, float k) {
+        int a = (int) (255 * Math.max(0f, 1 - k));
+        if (a < 8) return;
+        if (b.kind == 1) {
+            style(Module.TOTEM_POP, null);
+            int gold = (a << 24) | 0xFFD84A;
+            ring(b.pos, 0.3 + k * 1.6, 32, 0, gold, 3);
+            for (int i = 0; i < 10; i++)
+                star(at(b.pos, 0.4 + k * 1.8, i * Math.PI * 2 / 10 + k * 2, 0.2 + k * 1.2 + Math.sin(i) * 0.2), 1.6f, gold);
+            noStyle();
+            return;
+        }
+        style(Module.KILL_FX, b.pos);
+        int mode = Module.KILL_FX.mode;
+        if (mode == 0) {
+            java.util.Random r = new java.util.Random(b.time);
+            Vec3 ground = b.pos.add(0, -0.8, 0), prev = ground.add(0, 4.5, 0);
+            for (int i = 1; i <= 10; i++) {
+                double f = 1 - i / 10.0;
+                Vec3 next = i == 10 ? ground : new Vec3(ground.x + (r.nextDouble() - 0.5) * 1.1 * (f + 0.2), ground.y + 4.5 * f, ground.z + (r.nextDouble() - 0.5) * 1.1 * (f + 0.2));
+                line(prev, next, Config.accent(a / 2), 8);
+                line(prev, next, (a << 24) | 0xFFFFFF, 3f);
+                prev = next;
+            }
+            ring(ground, 0.2 + k * 1.4, 28, 0, Config.accent(a), 3);
+        } else if (mode == 1) {
+            for (int i = 0; i < 14; i++) {
+                double ang = i * Math.PI * 2 / 14 + i * 0.7;
+                star(at(b.pos, 0.3 + k * (1.2 + (i % 3) * 0.5), ang, k * (0.6 + (i % 4) * 0.4) - k * k * 0.5), 1.8f, Config.accent(a));
+            }
+        } else {
+            for (int i = 0; i < 3; i++) {
+                float kk = k - i * 0.15f;
+                if (kk > 0) ring(b.pos, 0.2 + kk * 2.2, 36, i, Config.accent((int) (a * 0.9)), 3);
+            }
+        }
+        noStyle();
+    }
+
+    /** Имя, здоровье и броня над игроками. */
+    private static void drawNametags(Minecraft mc, float partial) {
+        int shown = 0;
+        for (var pl : mc.level.players()) {
+            if (pl == mc.player || pl.isInvisible() || !pl.isAlive()) continue;
+            Vec3 pos = pl.getPosition(partial);
+            double dist = pos.distanceTo(mc.player.position());
+            if (dist > 48 || ++shown > 16) continue;
+            float[] q = project(pos.add(0, pl.getBbHeight() + 0.95, 0));
+            if (q == null) continue;
+            float s = scale * Math.max(0.8f, Math.min(1.6f, 9f / q[2]));
+            float hp = Math.max(0f, Math.min(1f, pl.getHealth() / Math.max(1f, pl.getMaxHealth())));
+            var name = net.minecraft.network.chat.Component.literal(pl.getName().getString());
+            var info = net.minecraft.network.chat.Component.literal(String.format(java.util.Locale.ROOT, "%.1f HP   %d AP", pl.getHealth(), pl.getArmorValue()));
+            int w = Math.max(mc.font.width(name), mc.font.width(info)) + 10;
+            g.pose().pushMatrix();
+            g.pose().translate(q[0], q[1]);
+            g.pose().scale(s, s);
+            g.fill(-w / 2, -22, w / 2, 0, 0x99101018);
+            g.fill(-w / 2, -2, -w / 2 + Math.round((w) * hp), 0, Config.accent(255));
+            g.text(mc.font, name, -mc.font.width(name) / 2, -20, 0xFFFFFFFF, true);
+            g.text(mc.font, info, -mc.font.width(info) / 2, -10, 0xFFCCCCDD, false);
             g.pose().popMatrix();
         }
     }

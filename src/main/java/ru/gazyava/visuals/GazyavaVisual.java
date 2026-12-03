@@ -84,6 +84,9 @@ public class GazyavaVisual implements ClientModInitializer {
         LivingEntityFeatureRenderEvents.ALLOW_CAPE_RENDER.register(
             state -> !(Module.CAPE.enabled && CosmeticLayer.isSelf(state)));
 
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (!overlay) Extras.message(message);
+        });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.level != null) MainMenu.vanilla = false;
             else if (!MainMenu.vanilla && client.gui.screen() instanceof TitleScreen)

@@ -169,6 +169,30 @@ public final class Hud {
             panel(g, at[0], at[1], cw, 18);
             g.text(mc.font, c, at[0] + 8, at[1] + 4, TEXT, false);
         }
+        if (Module.KILLFEED.enabled && (!Extras.feed.isEmpty() || edit)) {
+            List<Extras.Line> lines = Extras.feed.isEmpty() ? List.of(new Extras.Line("−4.5  Игрок", 0xFFC947, 0), new Extras.Line("☠ Игрок", 0xFF5566, 0)) : Extras.feed;
+            int fw = 90;
+            for (Extras.Line l : lines) fw = Math.max(fw, mc.font.width(l.text()) + 14);
+            int[] at = Layout.FEED.place(g, fw, lines.size() * 13 + 2);
+            for (int i = 0; i < lines.size(); i++) {
+                Extras.Line l = lines.get(i);
+                panel(g, at[0], at[1] + i * 13, fw, 12);
+                g.text(mc.font, t(l.text()), at[0] + 6, at[1] + i * 13 + 2, 0xFF000000 | l.color(), false);
+            }
+        }
+        long popAge = System.currentTimeMillis() - Extras.popStart;
+        if (Module.TOTEM_POP.enabled && popAge < 900) {
+            float k = popAge / 900f;
+            String skin = new String[] {"hrumki", "kiriki", "gazyava"}[Extras.popSkin - 1];
+            float sc = 0.7f + 1.1f * (float) Math.sin(Math.min(1f, k * 1.3f) * Math.PI / 2);
+            g.pose().pushMatrix();
+            g.pose().translate(w / 2f, h / 2f - 10 - k * 18);
+            float fit = 0.5f * sc * (1f - Math.max(0f, k - 0.7f) * 3f);
+            g.pose().scale(fit, fit);
+            g.blit(RenderPipelines.GUI_TEXTURED, GazyavaVisual.id("textures/gui/totem_" + skin + "_96.png"),
+                -48, -48, 0f, 0f, 96, 96, 96, 96);
+            g.pose().popMatrix();
+        }
         long sinceHit = System.currentTimeMillis() - Fx.lastHit;
         if (Module.HIT_MARKER.enabled && sinceHit < 260) {
             int s = scale();
