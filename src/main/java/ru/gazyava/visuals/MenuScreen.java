@@ -10,9 +10,9 @@ import java.util.List;
 
 public class MenuScreen extends Screen {
     private static final int W = 350, H = 230, ROW = 28, LIST_H = 170, OPT = 16;
-    private static final String OPTIONS = "Опции", CONFIGS = "Конфиги";
+    private static final String OPTIONS = "Опции", CONFIGS = "Конфиги", FRIENDS = "Друзья", MARKS = "Метки";
     private static final List<String> CATEGORIES = java.util.stream.Stream.concat(
-        Arrays.stream(Module.values()).map(m -> m.category).distinct(), java.util.stream.Stream.of(OPTIONS, CONFIGS)).toList();
+        Arrays.stream(Module.values()).map(m -> m.category).distinct(), java.util.stream.Stream.of(OPTIONS, FRIENDS, MARKS, CONFIGS)).toList();
     private static final String[] ACTIONS = {"Набор: Красота", "Набор: Бой", "Набор: Минимум",
         "Выключить всё", "Сбросить позиции"};
     private Opt sliding;
@@ -165,12 +165,12 @@ public class MenuScreen extends Screen {
 
         for (int i = 0; i < CATEGORIES.size(); i++) {
             String c = CATEGORIES.get(i);
-            int cy = y + 30 + i * 21;
+            int cy = y + 30 + i * 17;
             boolean active = c.equals(selected);
-            if (active || inside(mouseX, mouseY, x + 6, cy, 78, 19))
-                Hud.round(g, x + 6, cy, 78, 19, active ? 0x22FFFFFF : 0x10FFFFFF);
-            if (active) g.fill(x + 9, cy + 6, x + 11, cy + 14, Config.accent(255));
-            text(g, c, x + 16, cy + 5, active ? Hud.TEXT : Hud.MUTED);
+            if (active || inside(mouseX, mouseY, x + 6, cy, 78, 16))
+                Hud.round(g, x + 6, cy, 78, 16, active ? 0x22FFFFFF : 0x10FFFFFF);
+            if (active) g.fill(x + 9, cy + 4, x + 11, cy + 12, Config.accent(255));
+            text(g, c, x + 16, cy + 4, active ? Hud.TEXT : Hud.MUTED);
         }
         long on = Arrays.stream(Module.values()).filter(m -> m.enabled).count();
         text(g, "Активно: " + on, x + 12, y + H - 18, Hud.MUTED);
@@ -313,7 +313,12 @@ public class MenuScreen extends Screen {
             return true;
         }
         for (int i = 0; i < CATEGORIES.size(); i++) {
-            if (inside(mx, my, x + 6, y + 30 + i * 21, 78, 19)) {
+            if (inside(mx, my, x + 6, y + 30 + i * 17, 78, 16)) {
+                if (CATEGORIES.get(i).equals(FRIENDS) || CATEGORIES.get(i).equals(MARKS)) {
+                    MainMenu.click(1.1f);
+                    minecraft.gui.setScreen(new SocialScreen(this, CATEGORIES.get(i).equals(MARKS)));
+                    return true;
+                }
                 if (CATEGORIES.get(i).equals(CONFIGS)) {
                     MainMenu.click(1.1f);
                     minecraft.gui.setScreen(new ConfigScreen(this));

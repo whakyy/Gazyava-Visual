@@ -83,7 +83,7 @@ public final class Fx {
         boolean body = !mc.options.getCameraType().isFirstPerson()
             && (Module.HALO.enabled || Module.AURA.enabled || Module.WINGS.enabled);
         if (!body && !Module.TRAIL.enabled && !Module.TARGET_RING.enabled && !Module.ESP.enabled
-            && !Module.NAMETAGS.enabled && !Module.TOTEM_POP.enabled
+            && !Module.NAMETAGS.enabled && !Module.TOTEM_POP.enabled && !Module.MARKS.enabled
             && jumps.isEmpty() && hits.isEmpty() && pending.isEmpty() && numbers.isEmpty() && bursts.isEmpty()) {
             trail.clear();
             return;
@@ -152,6 +152,7 @@ public final class Fx {
 
         if (Module.TOTEM_POP.enabled) detectPops(mc);
         for (Burst b : bursts) drawBurst(b, (now - b.time) / 900f);
+        if (Module.MARKS.enabled && !Social.marks.isEmpty()) drawMarks(mc);
         if (Module.NAMETAGS.enabled) drawNametags(mc, partial);
         if (Module.ESP.enabled) drawEsp(mc, partial);
         if (!numbers.isEmpty()) drawNumbers(mc, now);
@@ -355,7 +356,8 @@ public final class Fx {
             Vec3 pos = e.getPosition(partial);
             double dist = pos.distanceTo(mc.player.position());
             int alpha = (int) (235 * Math.max(0.25, 1 - dist / maxDist));
-            int color = e.hurtTime > 0 ? (alpha << 24) | 0xFFFFFF : Config.accent(alpha);
+            int color = e.hurtTime > 0 ? (alpha << 24) | 0xFFFFFF
+                : e instanceof net.minecraft.world.entity.player.Player fp && Social.isFriend(fp.getName().getString()) ? (alpha << 24) | 0x55FF77 : Config.accent(alpha);
             if (mode != 1) {
                 var box = e.getBoundingBox().move(pos.subtract(e.position()));
                 double[] xs = {box.minX, box.maxX}, ys = {box.minY, box.maxY}, zs = {box.minZ, box.maxZ};
@@ -445,6 +447,32 @@ public final class Fx {
         noStyle();
     }
 
+    /** Метки по координатам: луч, предмет, название и расстояние. */
+    private static void drawMarks(Minecraft mc) {
+        String dim = mc.level.dimension().toString();
+        noStyle();
+        for (Social.Mark m : Social.marks) {
+            if (!m.dim().equals(dim)) continue;
+            Vec3 pos = new Vec3(m.x(), m.y(), m.z());
+            line(pos, pos.add(0, 3, 0), Config.accent(190), 3);
+            ring(pos, 0.4, 16, 0, Config.accent(150), 2);
+            float[] q = project(pos.add(0, 3.5, 0));
+            if (q == null) continue;
+            float s = scale * Math.max(0.9f, Math.min(1.8f, 12f / q[2]));
+            var name = net.minecraft.network.chat.Component.literal(m.name());
+            var far = net.minecraft.network.chat.Component.literal(Math.round(pos.distanceTo(mc.player.position())) + " м");
+            int w = Math.max(mc.font.width(name), mc.font.width(far)) + 8;
+            g.pose().pushMatrix();
+            g.pose().translate(q[0], q[1]);
+            g.pose().scale(s, s);
+            g.item(Social.stack(m.item()), -8, -40);
+            g.fill(-w / 2, -22, w / 2, 0, 0x99101018);
+            g.text(mc.font, name, -mc.font.width(name) / 2, -20, 0xFFFFFFFF, true);
+            g.text(mc.font, far, -mc.font.width(far) / 2, -10, Config.accent(255), false);
+            g.pose().popMatrix();
+        }
+    }
+
     /** Имя, здоровье и броня над игроками. */
     private static void drawNametags(Minecraft mc, float partial) {
         int shown = 0;
@@ -457,7 +485,8 @@ public final class Fx {
             if (q == null) continue;
             float s = scale * Math.max(0.8f, Math.min(1.6f, 9f / q[2]));
             float hp = Math.max(0f, Math.min(1f, pl.getHealth() / Math.max(1f, pl.getMaxHealth())));
-            var name = net.minecraft.network.chat.Component.literal(pl.getName().getString());
+            boolean friend = Social.isFriend(pl.getName().getString());
+            var name = net.minecraft.network.chat.Component.literal((friend ? "★ " : "") + pl.getName().getString());
             var info = net.minecraft.network.chat.Component.literal(String.format(java.util.Locale.ROOT, "%.1f HP   %d AP", pl.getHealth(), pl.getArmorValue()));
             int w = Math.max(mc.font.width(name), mc.font.width(info)) + 10;
             g.pose().pushMatrix();
@@ -465,7 +494,7 @@ public final class Fx {
             g.pose().scale(s, s);
             g.fill(-w / 2, -22, w / 2, 0, 0x99101018);
             g.fill(-w / 2, -2, -w / 2 + Math.round((w) * hp), 0, Config.accent(255));
-            g.text(mc.font, name, -mc.font.width(name) / 2, -20, 0xFFFFFFFF, true);
+            g.text(mc.font, name, -mc.font.width(name) / 2, -20, friend ? 0xFF55FF77 : 0xFFFFFFFF, true);
             g.text(mc.font, info, -mc.font.width(info) / 2, -10, 0xFFCCCCDD, false);
             g.pose().popMatrix();
         }

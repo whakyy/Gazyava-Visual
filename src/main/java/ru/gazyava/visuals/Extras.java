@@ -34,7 +34,10 @@ public final class Extras {
         popSkin = Module.TOTEMS.mode > 0 ? Module.TOTEMS.mode : 1 + (int) (Math.random() * 3);
     }
 
+    private static int ticks;
+
     static void tick(Minecraft mc) {
+        Social.tick(mc, ++ticks);
         feed.removeIf(l -> System.currentTimeMillis() - l.time > 6000);
         // чат: прозрачный фон, пока модуль включён
         var bg = mc.options.textBackgroundOpacity();

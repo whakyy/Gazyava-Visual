@@ -37,6 +37,7 @@ public class GazyavaVisual implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Config.load();
+        Social.load();
         // наборы текстур: настоящий тотем бессмертия выглядит как выбранная упаковка (Настройки → Наборы ресурсов)
         var container = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("gazyavavisual").orElseThrow();
         for (String[] pack : new String[][] {{"hrumki", "Газява: тотем Хрумки"}, {"kiriki", "Газява: тотем Кирики"}, {"gazyava", "Газява: тотем Газява"}})
