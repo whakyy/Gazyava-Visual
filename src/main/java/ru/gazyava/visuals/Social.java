@@ -19,7 +19,7 @@ public final class Social {
     static final List<String> friends = new ArrayList<>();
     static final List<Mark> marks = new ArrayList<>();
     static final Set<String> online = new HashSet<>();
-    static final String[] ITEMS = {"diamond", "emerald", "gold", "redstone", "pearl", "bed", "chest", "compass",
+    static final String[] ITEMS = {"diamond", "emerald", "gold", "redstone", "pearl", "book", "chest", "compass",
         "clock", "torch", "sword", "apple", "tnt", "obsidian", "crystal", "pickaxe"};
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("gazyavavisual-social.txt");
     private static boolean firstScan = true;
@@ -31,7 +31,7 @@ public final class Social {
             case "gold" -> Items.GOLD_INGOT;
             case "redstone" -> Items.REDSTONE;
             case "pearl" -> Items.ENDER_PEARL;
-            case "bed" -> Items.RED_BED;
+            case "book" -> Items.BOOK;
             case "chest" -> Items.CHEST;
             case "compass" -> Items.COMPASS;
             case "clock" -> Items.CLOCK;

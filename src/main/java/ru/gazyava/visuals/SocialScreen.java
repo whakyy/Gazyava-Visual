@@ -39,7 +39,6 @@ public class SocialScreen extends Screen {
         EditBox b = new EditBox(font, x, y, w, h, Component.literal(hint));
         b.setMaxLength(max);
         b.setHint(Component.literal(hint));
-        if (numeric) b.setFilter(s -> s.matches("-?\\d*\\.?\\d*"));
         addRenderableWidget(b);
         return b;
     }
