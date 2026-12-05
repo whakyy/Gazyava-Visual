@@ -47,6 +47,7 @@ public final class Hud {
         toasts(g, mc);
         boolean edit = Layout.editing();
         if (Module.WATERMARK.enabled) watermark(g, mc);
+        if (Module.MUSIC.enabled) Music.render(g, mc);
 
         LivingEntity target = mc.crosshairPickEntity instanceof LivingEntity living ? living : null;
         if (target == null && edit) target = mc.player;

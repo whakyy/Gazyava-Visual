@@ -55,6 +55,16 @@ public class GazyavaVisual implements ClientModInitializer {
         CameraControl.cinemaKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.gazyavavisual.cinema", InputConstants.Type.KEYBOARD, InputConstants.KEY_O, category));
 
+        KeyMapping musicPause = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.gazyavavisual.music_pause", InputConstants.Type.KEYBOARD, InputConstants.KEY_LBRACKET, category));
+        KeyMapping musicNext = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.gazyavavisual.music_next", InputConstants.Type.KEYBOARD, InputConstants.KEY_RBRACKET, category));
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (musicPause.consumeClick()) if (Module.MUSIC.enabled) Music.toggle();
+            while (musicNext.consumeClick()) if (Module.MUSIC.enabled) Music.next();
+            Music.tick();
+        });
+
         HudElementRegistry.addLast(id("hud"), Hud::render);
 
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (graphics, delta) -> {
