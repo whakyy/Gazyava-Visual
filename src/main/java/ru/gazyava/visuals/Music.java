@@ -9,15 +9,19 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import javax.sound.sampled.AudioFormat;
 
-/** Плеер своих .ogg треков и островок с анимированным названием. */
+/** Плеер музыки игры и своих .ogg и островок с анимированным названием. */
 public final class Music {
+    private interface Source { InputStream open() throws java.io.IOException; }
+    private record Track(String name, Source source) {}
     private record Pcm(ByteBuffer data, AudioFormat format) {}
 
     private static final Path DIR = FabricLoader.getInstance().getConfigDir().resolve("gazyavavisual-music");
-    private static List<Path> tracks = List.of();
+    private static List<Track> tracks = List.of();
     private static int index, source, buffer;
     private static volatile Pcm ready;
     private static volatile int request;
@@ -25,12 +29,25 @@ public final class Music {
     private static String title = "";
     private static float open;
 
+    /** Сначала свои .ogg из папки, потом пластинки и фоновая музыка самой игры. */
     private static void scan() {
+        var list = new ArrayList<Track>();
         try (var files = Files.list(Files.createDirectories(DIR))) {
-            tracks = files.filter(p -> p.toString().toLowerCase().endsWith(".ogg")).sorted().toList();
-        } catch (Exception e) {
-            tracks = List.of();
-        }
+            files.filter(p -> p.toString().toLowerCase().endsWith(".ogg")).sorted().forEach(p -> {
+                String file = p.getFileName().toString();
+                list.add(new Track(file.substring(0, file.length() - 4), () -> Files.newInputStream(p)));
+            });
+        } catch (Exception ignored) {}
+        var resources = Minecraft.getInstance().getResourceManager();
+        for (String folder : new String[] {"sounds/records", "sounds/music/game"})
+            resources.listResources(folder, id -> id.getPath().endsWith(".ogg")).entrySet().stream()
+                .sorted(Comparator.comparing(e -> e.getKey().toString()))
+                .forEach(e -> {
+                    String path = e.getKey().getPath();
+                    String name = path.substring(path.lastIndexOf('/') + 1, path.length() - 4).replace('_', ' ');
+                    list.add(new Track("Minecraft: " + name, () -> e.getValue().open()));
+                });
+        tracks = list;
     }
 
     static void toggle() {
@@ -55,14 +72,13 @@ public final class Music {
             return;
         }
         index = Math.floorMod(i, tracks.size());
-        Path file = tracks.get(index);
-        String name = file.getFileName().toString();
-        title = name.substring(0, name.length() - 4);
+        Track track = tracks.get(index);
+        title = track.name();
         loading = true;
         int id = ++request;
         Thread thread = new Thread(() -> {
             Pcm pcm;
-            try (InputStream in = Files.newInputStream(file); JOrbisAudioStream ogg = new JOrbisAudioStream(in)) {
+            try (InputStream in = track.source().open(); JOrbisAudioStream ogg = new JOrbisAudioStream(in)) {
                 pcm = new Pcm(ogg.readAll(), ogg.getFormat());
             } catch (Exception e) {
                 pcm = new Pcm(null, null);
