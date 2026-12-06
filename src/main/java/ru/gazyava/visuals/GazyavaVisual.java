@@ -59,6 +59,7 @@ public class GazyavaVisual implements ClientModInitializer {
         FtHelper.init(category);
         ClientTickEvents.END_CLIENT_TICK.register(FtHelper::tick);
         ClientTickEvents.END_CLIENT_TICK.register(CombatAssist::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(Movement::tick);
 
         HudElementRegistry.addLast(id("hud"), Hud::render);
 
