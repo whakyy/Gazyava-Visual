@@ -82,7 +82,7 @@ public final class Fx {
     static void render(GuiGraphicsExtractor graphics, Minecraft mc, float partial) {
         boolean body = !mc.options.getCameraType().isFirstPerson()
             && (Module.HALO.enabled || Module.AURA.enabled || Module.WINGS.enabled);
-        if (!body && !Module.TRAIL.enabled && !Module.TARGET_RING.enabled && !Module.ESP.enabled && !Module.HITBOX_SHOW.enabled
+        if (!body && !Module.TRAIL.enabled && !Module.TARGET_RING.enabled && !Module.ESP.enabled && !Module.HITBOX_SHOW.enabled && !Module.PLAYER_ESP.enabled
             && !Module.NAMETAGS.enabled && !Module.TOTEM_POP.enabled && !Module.MARKS.enabled
             && jumps.isEmpty() && hits.isEmpty() && pending.isEmpty() && numbers.isEmpty() && bursts.isEmpty()) {
             trail.clear();
@@ -156,6 +156,7 @@ public final class Fx {
         if (Module.NAMETAGS.enabled) drawNametags(mc, partial);
         if (Module.ESP.enabled) drawEsp(mc, partial);
         if (Module.HITBOX_SHOW.enabled) drawHitboxes(mc, partial);
+        if (Module.PLAYER_ESP.enabled) drawPlayerEsp(mc, partial);
         if (!numbers.isEmpty()) drawNumbers(mc, now);
 
         if (Module.TRAIL.enabled) {
@@ -374,6 +375,40 @@ public final class Fx {
                 float[] q = project(pos.add(0, e.getBbHeight() / 2, 0));
                 if (q != null) segment(g, sw / 2f, sh * 0.92f, q[0], q[1], color, 2f * scale / 3f * widthK);
             }
+        }
+        noStyle();
+    }
+
+    /** ESP игроков: рамка, имя и дистанция сквозь стены, друзья зелёные. */
+    private static void drawPlayerEsp(Minecraft mc, float partial) {
+        style(Module.PLAYER_ESP, null);
+        int shown = 0;
+        for (var e : mc.level.players()) {
+            if (e == mc.player || !e.isAlive() || e.isSpectator() || e.distanceTo(mc.player) > 64) continue;
+            if (++shown > 32) break;
+            Vec3 pos = e.getPosition(partial);
+            double dist = pos.distanceTo(mc.player.position());
+            int alpha = (int) (235 * Math.max(0.35, 1 - dist / 64));
+            String name = e.getName().getString();
+            int color = Social.isFriend(name) ? (alpha << 24) | 0x55FF77 : Config.accent(alpha);
+            var box = e.getBoundingBox().move(pos.subtract(e.position()));
+            double[] xs = {box.minX, box.maxX}, ys = {box.minY, box.maxY}, zs = {box.minZ, box.maxZ};
+            for (int i = 0; i < 2; i++) {
+                for (int j = 0; j < 2; j++) {
+                    line(new Vec3(xs[0], ys[i], zs[j]), new Vec3(xs[1], ys[i], zs[j]), color, 2f);
+                    line(new Vec3(xs[j], ys[i], zs[0]), new Vec3(xs[j], ys[i], zs[1]), color, 2f);
+                    line(new Vec3(xs[i], ys[0], zs[j]), new Vec3(xs[i], ys[1], zs[j]), color, 2f);
+                }
+            }
+            float[] q = project(pos.add(0, e.getBbHeight() + 0.35, 0));
+            if (q == null) continue;
+            var label = net.minecraft.network.chat.Component.literal(name + "  " + Math.round(dist) + " м");
+            float s = scale * Math.max(0.8f, Math.min(1.6f, 7f / q[2]));
+            g.pose().pushMatrix();
+            g.pose().translate(q[0], q[1]);
+            g.pose().scale(s, s);
+            g.text(mc.font, label, -mc.font.width(label) / 2, -4, (alpha << 24) | 0xFFFFFF, true);
+            g.pose().popMatrix();
         }
         noStyle();
     }
