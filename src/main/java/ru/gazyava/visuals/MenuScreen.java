@@ -127,6 +127,8 @@ public class MenuScreen extends Screen {
         }
     }
 
+    private static int tint(int alpha) { return (alpha << 24) | (Config.accent(255) & 0xFFFFFF); }
+
     private static boolean inside(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
@@ -137,7 +139,13 @@ public class MenuScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        g.fill(0, 0, width, height, minecraft.level == null ? 0xFF0B0B0E : 0x80000000);
+        if (minecraft.level == null) {
+            g.fillGradient(0, 0, width, height, 0xFF0B0B0F, 0xFF120F1A);
+            g.fillGradient(0, 0, width, height / 2, tint(0x26), 0x00000000);
+        } else {
+            g.fillGradient(0, 0, width, height, 0x90000000, 0xC8000000);
+            g.fillGradient(0, height / 2, width, height, 0x00000000, tint(0x28));
+        }
     }
 
     @Override
@@ -156,9 +164,11 @@ public class MenuScreen extends Screen {
         g.pose().scale(zoom, zoom);
         g.pose().translate(-(x + W / 2f), -(y + H / 2f));
 
-        Hud.round(g, x - 1, y - 1, W + 2, H + 2, 0x30FFFFFF);
-        Hud.round(g, x, y, W, H, 0xF6101015);
-        g.fill(x + 8, y + 24, x + W - 8, y + 25, 0x20FFFFFF);
+        for (int i = 6; i >= 2; i--) Hud.round(g, x - i, y - i, W + 2 * i, H + 2 * i, tint(0x0A));
+        Hud.round(g, x - 1, y - 1, W + 2, H + 2, tint(0x50));
+        Hud.round(g, x, y, W, H, 0xF70F0F14);
+        g.fillGradient(x + 4, y + 1, x + W - 4, y + 36, tint(0x22), 0x00000000);
+        g.fill(x + 8, y + 24, x + W - 8, y + 25, tint(0x60));
         Hud.logo(g, x + 8, y + 3, 30, 18);
         text(g, "Gazyava Visual", x + 43, y + 7, Hud.TEXT);
         text(g, "✕", x + W - 16, y + 7, Hud.MUTED);
@@ -168,7 +178,7 @@ public class MenuScreen extends Screen {
             int cy = y + 30 + i * 17;
             boolean active = c.equals(selected);
             if (active || inside(mouseX, mouseY, x + 6, cy, 78, 16))
-                Hud.round(g, x + 6, cy, 78, 16, active ? 0x22FFFFFF : 0x10FFFFFF);
+                Hud.round(g, x + 6, cy, 78, 16, active ? tint(0x34) : 0x14FFFFFF);
             if (active) g.fill(x + 9, cy + 4, x + 11, cy + 12, Config.accent(255));
             text(g, c, x + 16, cy + 4, active ? Hud.TEXT : Hud.MUTED);
         }
@@ -184,13 +194,16 @@ public class MenuScreen extends Screen {
             boolean hover = popup == null && inside(mouseX, mouseY, rx, ry, W - 104, ROW - 4)
                 && inside(mouseX, mouseY, rx, y + 30, W - 104, LIST_H);
             m.anim += ((m.enabled ? 1f : 0f) - m.anim) * step;
-            Hud.round(g, rx, ry, W - 104, ROW - 4, hover || popup == m ? 0xFF23232C : 0xFF191920);
-            text(g, m.title, rx + 9, ry + 6, Hud.TEXT);
+            Hud.round(g, rx, ry, W - 104, ROW - 4,
+                Hud.mix(hover || popup == m ? 0xFF23232C : 0xFF191920, Config.accent(255), m.anim * 0.12f));
+            if (m.anim > 0.02f) g.fill(rx + 1, ry + 5, rx + 3, ry + ROW - 9, Config.accent(Math.round(255 * m.anim)));
+            text(g, m.title, rx + 9, ry + 6, Hud.mix(Hud.MUTED, Hud.TEXT, hover ? 1f : Math.max(0.55f, m.anim)));
             if (m.modes.length > 0) {
                 String mode = m.modes[m.mode] + (popup == m ? "  ▴" : "  ▾");
                 text(g, mode, x + W - 46 - font.width(Hud.t(mode)), ry + 6, Hud.MUTED);
             }
             int sx = x + W - 40, sy = ry + 6;
+            if (m.anim > 0.02f) Hud.round(g, sx - 2, sy - 2, 28, 16, Config.accent(Math.round(60 * m.anim)));
             Hud.round(g, sx, sy, 24, 12, Hud.mix(0xFF3A3A44, Config.accent(255), m.anim));
             Hud.round(g, sx + 2 + Math.round(m.anim * 12), sy + 2, 8, 8, Hud.mix(0xFFEDEDF0, 0xFF111117, m.anim));
             if (hover) hint = m.description;
