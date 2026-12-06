@@ -57,6 +57,7 @@ public class GazyavaVisual implements ClientModInitializer {
 
 
         FtHelper.init(category);
+        YandexMusic.load();
         ClientTickEvents.END_CLIENT_TICK.register(FtHelper::tick);
         ClientTickEvents.END_CLIENT_TICK.register(Movement::tick);
 

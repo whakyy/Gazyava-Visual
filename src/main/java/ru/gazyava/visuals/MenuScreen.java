@@ -10,9 +10,9 @@ import java.util.List;
 
 public class MenuScreen extends Screen {
     private static final int W = 350, H = 230, ROW = 28, LIST_H = 170, OPT = 16;
-    private static final String OPTIONS = "Опции", CONFIGS = "Конфиги", FRIENDS = "Друзья", MARKS = "Метки";
+    private static final String OPTIONS = "Опции", CONFIGS = "Конфиги", MUSIC = "Музыка", FRIENDS = "Друзья", MARKS = "Метки";
     private static final List<String> CATEGORIES = java.util.stream.Stream.concat(
-        Arrays.stream(Module.values()).map(m -> m.category).distinct(), java.util.stream.Stream.of(OPTIONS, FRIENDS, MARKS, CONFIGS)).toList();
+        Arrays.stream(Module.values()).map(m -> m.category).distinct(), java.util.stream.Stream.of(OPTIONS, FRIENDS, MARKS, MUSIC, CONFIGS)).toList();
     private static final String[] ACTIONS = {"Набор: Красота", "Набор: Бой", "Набор: Минимум",
         "Выключить всё", "Сбросить позиции"};
     private Opt sliding;
@@ -330,6 +330,11 @@ public class MenuScreen extends Screen {
                 if (CATEGORIES.get(i).equals(FRIENDS) || CATEGORIES.get(i).equals(MARKS)) {
                     MainMenu.click(1.1f);
                     Compat.setScreen(minecraft, new SocialScreen(this, CATEGORIES.get(i).equals(MARKS)));
+                    return true;
+                }
+                if (CATEGORIES.get(i).equals(MUSIC)) {
+                    MainMenu.click(1.1f);
+                    Compat.setScreen(minecraft, new MusicScreen(this));
                     return true;
                 }
                 if (CATEGORIES.get(i).equals(CONFIGS)) {
