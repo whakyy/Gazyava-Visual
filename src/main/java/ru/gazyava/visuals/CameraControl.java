@@ -21,7 +21,7 @@ public final class CameraControl {
 
     /** Во сколько раз сузить обзор в этом кадре (плавно). */
     public static float zoomFactor() {
-        boolean held = Module.ZOOM.enabled && zoomKey.isDown() && Minecraft.getInstance().gui.screen() == null;
+        boolean held = Module.ZOOM.enabled && zoomKey.isDown() && Compat.screen(Minecraft.getInstance()) == null;
         float target = held ? ZOOMS[Module.ZOOM.mode] : 1f;
         long now = System.currentTimeMillis();
         zoom += (target - zoom) * Math.min(1f, (now - zoomTime) / 80f);
@@ -57,7 +57,7 @@ public final class CameraControl {
             return;
         }
         if (!Module.FREELOOK.enabled) cinema = false;
-        looking = Module.FREELOOK.enabled && lookKey.isDown() && mc.gui.screen() == null;
+        looking = Module.FREELOOK.enabled && lookKey.isDown() && Compat.screen(mc) == null;
         if (active()) {
             if (before == null) {
                 before = mc.options.getCameraType();

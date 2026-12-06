@@ -61,7 +61,7 @@ public final class FtHelper {
             p.getInventory().setSelectedSlot(backSlot);
             backSlot = -1;
         }
-        if (mc.gui.screen() != null) return;
+        if (Compat.screen(mc) != null) return;
         if (Module.FT_HELPER.mode != 2) {
             for (int i = 0; i < ITEMS.length; i++) {
                 while (keys[i].consumeClick()) useItem(mc, p, ITEMS[i]);

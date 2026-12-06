@@ -215,7 +215,7 @@ public class ConfigScreen extends Screen {
     }
 
     @Override
-    public void onClose() { minecraft.gui.setScreen(parent); }
+    public void onClose() { Compat.setScreen(minecraft, parent); }
 
     @Override
     public boolean isPauseScreen() { return false; }

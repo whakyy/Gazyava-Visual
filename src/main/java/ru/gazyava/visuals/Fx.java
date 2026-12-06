@@ -89,7 +89,7 @@ public final class Fx {
             return;
         }
         g = graphics;
-        Camera camera = mc.gameRenderer.mainCamera();
+        Camera camera = Compat.camera(mc);
         cam = camera.position();
         mcFirstPerson = mc.options.getCameraType().isFirstPerson();
         camera.getViewRotationProjectionMatrix(matrix);

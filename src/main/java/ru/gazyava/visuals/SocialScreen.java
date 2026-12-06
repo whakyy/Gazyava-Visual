@@ -50,7 +50,7 @@ public class SocialScreen extends Screen {
     }
 
     @Override
-    public void onClose() { minecraft.gui.setScreen(parent); }
+    public void onClose() { Compat.setScreen(minecraft, parent); }
 
     private static boolean in(double px, double py, int x, int y, int w, int h) {
         return px >= x && px < x + w && py >= y && py < y + h;

@@ -114,14 +114,14 @@ public class MainMenu extends Screen {
                 if (!over(i, event.x(), event.y())) continue;
                 click(1f);
                 switch (i) {
-                    case 0 -> minecraft.gui.setScreen(new SelectWorldScreen(this));
-                    case 1 -> minecraft.gui.setScreen(new JoinMultiplayerScreen(this));
-                    case 2 -> minecraft.gui.setScreen(new StoreScreen(this));
-                    case 3 -> minecraft.gui.setScreen(new MenuScreen(this));
-                    case 4 -> minecraft.gui.setScreen(new OptionsScreen(this, minecraft.options));
+                    case 0 -> Compat.setScreen(minecraft, new SelectWorldScreen(this));
+                    case 1 -> Compat.setScreen(minecraft, new JoinMultiplayerScreen(this));
+                    case 2 -> Compat.setScreen(minecraft, new StoreScreen(this));
+                    case 3 -> Compat.setScreen(minecraft, new MenuScreen(this));
+                    case 4 -> Compat.setScreen(minecraft, Compat.options(this, minecraft, false));
                     case 5 -> {
                         vanilla = true;
-                        minecraft.gui.setScreen(new TitleScreen());
+                        Compat.setScreen(minecraft, new TitleScreen());
                     }
                     default -> minecraft.stop();
                 }

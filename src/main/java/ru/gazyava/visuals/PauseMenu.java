@@ -70,11 +70,11 @@ public class PauseMenu extends Screen {
                 MainMenu.click(1f);
                 switch (i) {
                     case 0 -> onClose();
-                    case 1 -> minecraft.gui.setScreen(new MenuScreen(this));
-                    case 2 -> minecraft.gui.setScreen(new OptionsScreen(this, minecraft.options));
+                    case 1 -> Compat.setScreen(minecraft, new MenuScreen(this));
+                    case 2 -> Compat.setScreen(minecraft, Compat.options(this, minecraft, true));
                     case 3 -> {
                         vanilla = true;
-                        minecraft.gui.setScreen(new PauseScreen(true));
+                        Compat.setScreen(minecraft, new PauseScreen(true));
                     }
                     default -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
                 }
@@ -86,6 +86,6 @@ public class PauseMenu extends Screen {
 
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(null);
+        Compat.setScreen(minecraft, null);
     }
 }

@@ -221,5 +221,5 @@ public class StoreScreen extends Screen {
     }
 
     @Override
-    public void onClose() { minecraft.gui.setScreen(parent); }
+    public void onClose() { Compat.setScreen(minecraft, parent); }
 }

@@ -32,7 +32,7 @@ public enum Layout {
     }
 
     static boolean editing() {
-        return Minecraft.getInstance().gui.screen() instanceof ChatScreen;
+        return Compat.screen(Minecraft.getInstance()) instanceof ChatScreen;
     }
 
     /** Возвращает левый верхний угол элемента размером ew x eh. */

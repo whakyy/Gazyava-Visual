@@ -32,7 +32,7 @@ public final class Effects {
             return;
         }
         if (mc.isPaused()) return;
-        boolean attack = mc.options.keyAttack.isDown() && mc.gui.screen() == null;
+        boolean attack = mc.options.keyAttack.isDown() && Compat.screen(mc) == null;
         if (attack && !wasAttack) swingStart = System.currentTimeMillis();
         wasAttack = attack;
         Extras.tick(mc);

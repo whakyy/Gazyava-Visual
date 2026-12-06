@@ -46,14 +46,14 @@ public class GazyavaVisual implements ClientModInitializer {
                 net.fabricmc.fabric.api.resource.v1.pack.PackActivationType.NORMAL);
         KeyMapping.Category category = KeyMapping.Category.register(id("main"));
         KeyMapping menu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-            "key.gazyavavisual.menu", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, category));
+            "key.gazyavavisual.menu", Compat.keyType(), InputConstants.KEY_RSHIFT, category));
 
         CameraControl.zoomKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-            "key.gazyavavisual.zoom", InputConstants.Type.KEYBOARD, InputConstants.KEY_C, category));
+            "key.gazyavavisual.zoom", Compat.keyType(), InputConstants.KEY_C, category));
         CameraControl.lookKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-            "key.gazyavavisual.freelook", InputConstants.Type.KEYBOARD, InputConstants.KEY_LALT, category));
+            "key.gazyavavisual.freelook", Compat.keyType(), InputConstants.KEY_LALT, category));
         CameraControl.cinemaKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-            "key.gazyavavisual.cinema", InputConstants.Type.KEYBOARD, InputConstants.KEY_O, category));
+            "key.gazyavavisual.cinema", Compat.keyType(), InputConstants.KEY_O, category));
 
 
         FtHelper.init(category);
@@ -95,14 +95,14 @@ public class GazyavaVisual implements ClientModInitializer {
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.level != null) MainMenu.vanilla = false;
-            else if (!MainMenu.vanilla && client.gui.screen() instanceof TitleScreen)
-                client.gui.setScreen(new MainMenu());
-            if (client.gui.screen() == null) PauseMenu.vanilla = false;
+            else if (!MainMenu.vanilla && Compat.screen(client) instanceof TitleScreen)
+                Compat.setScreen(client, new MainMenu());
+            if (Compat.screen(client) == null) PauseMenu.vanilla = false;
             else if (Module.PAUSE_MENU.enabled && !PauseMenu.vanilla && client.level != null
-                    && client.gui.screen() instanceof PauseScreen pause && pause.showsPauseMenu())
-                client.gui.setScreen(new PauseMenu());
+                    && Compat.screen(client) instanceof PauseScreen pause && pause.showsPauseMenu())
+                Compat.setScreen(client, new PauseMenu());
             while (menu.consumeClick()) {
-                if (client.gui.screen() == null) client.gui.setScreen(new MenuScreen());
+                if (Compat.screen(client) == null) Compat.setScreen(client, new MenuScreen());
             }
             Boost.tick(client);
             Effects.tick(client);

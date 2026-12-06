@@ -57,7 +57,7 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public void onClose() { minecraft.gui.setScreen(parent); }
+    public void onClose() { Compat.setScreen(minecraft, parent); }
 
     private int left() { return (width - W) / 2 + offsetX; }
     private int top() { return (height - H) / 2 + offsetY; }
@@ -329,12 +329,12 @@ public class MenuScreen extends Screen {
             if (inside(mx, my, x + 6, y + 30 + i * 17, 78, 16)) {
                 if (CATEGORIES.get(i).equals(FRIENDS) || CATEGORIES.get(i).equals(MARKS)) {
                     MainMenu.click(1.1f);
-                    minecraft.gui.setScreen(new SocialScreen(this, CATEGORIES.get(i).equals(MARKS)));
+                    Compat.setScreen(minecraft, new SocialScreen(this, CATEGORIES.get(i).equals(MARKS)));
                     return true;
                 }
                 if (CATEGORIES.get(i).equals(CONFIGS)) {
                     MainMenu.click(1.1f);
-                    minecraft.gui.setScreen(new ConfigScreen(this));
+                    Compat.setScreen(minecraft, new ConfigScreen(this));
                     return true;
                 }
                 selected = CATEGORIES.get(i);
