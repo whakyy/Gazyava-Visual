@@ -57,6 +57,10 @@ public class MusicScreen extends Screen {
         return s + "…";
     }
 
+    private void button(GuiGraphicsExtractor g, int x, int y, int w, int mx, int my, String s) {
+        button(g, s, x, y, w, mx, my);
+    }
+
     private void button(GuiGraphicsExtractor g, String s, int x, int y, int w, int mx, int my) {
         boolean hover = in(mx, my, x, y, w, 16);
         Hud.round(g, x, y, w, 16, hover ? Config.accent(255) : Config.accent(150));
@@ -156,7 +160,7 @@ public class MusicScreen extends Screen {
                 return true;
             }
             if (in(px, py, x + 14, y + 76, 74, 16)) {
-                net.minecraft.util.Util.getPlatform().openUri(YandexMusic.LOGIN_URL);
+                net.minecraft.util.Util.getPlatform().openUri(java.net.URI.create(YandexMusic.LOGIN_URL));
                 info = "Страница открыта";
                 MainMenu.click(1.2f);
                 return true;
