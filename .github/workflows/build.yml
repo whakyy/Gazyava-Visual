@@ -15,4 +15,6 @@ jobs:
         with: { gradle-version: '9.6.0' }
       - run: gradle build --stacktrace -Pmc=${{ matrix.mc }}
       - uses: actions/upload-artifact@v4
-        with: { name: mod-${{ matrix.mc }}, path: build/libs/*.jar }
+        with:
+          name: mod-${{ matrix.mc }}
+          path: build/libs/*.jar
