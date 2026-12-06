@@ -14,7 +14,7 @@ import java.util.function.Consumer;
 
 /** Косметика на своём персонаже: шляпы, плащи, питомцы. Видна только у себя. */
 public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
-    private static final String[] CAPES = {"gazyava", "sunset", "night", "fire", "hypergamy"};
+    private static final String[] CAPES = {"misery", "crimson", "ocean", "violet", "gold"};
 
     private final Cloth cape = new Cloth(18, 12);
     private final Cloth scarf = new Cloth(14, 3);
