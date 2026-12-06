@@ -81,10 +81,10 @@ public class MusicScreen extends Screen {
 
         boolean logged = !YandexMusic.token.isEmpty();
         if (!logged) {
-            text(g, "1) «Войти» откроет страницу Яндекса. 2) Разреши доступ, скопируй ссылку из адресной строки", x + 14, y + 32, Hud.MUTED);
+            text(g, "1) «Копир. ссылку» и открой её в браузере, войди в Яндекс. 2) Скопируй адрес страницы после входа и вставь сюда", x + 14, y + 32, Hud.MUTED);
             button(g, x + 260, y + 52, 74, mouseX, mouseY, "Сохранить");
-            button(g, x + 14, y + 76, 74, mouseX, mouseY, "Войти");
-            text(g, info, x + 96, y + 80, Hud.MUTED);
+            button(g, x + 14, y + 76, 90, mouseX, mouseY, "Копир. ссылку");
+            text(g, info, x + 112, y + 80, Hud.MUTED);
             return;
         }
         text(g, "Найди трек или открой свои лайки", x + 14, y + 32, Hud.MUTED);
@@ -159,9 +159,9 @@ public class MusicScreen extends Screen {
                 MainMenu.click(1.2f);
                 return true;
             }
-            if (in(px, py, x + 14, y + 76, 74, 16)) {
-                net.minecraft.util.Util.getPlatform().openUri(java.net.URI.create(YandexMusic.LOGIN_URL));
-                info = "Страница открыта";
+            if (in(px, py, x + 14, y + 76, 90, 16)) {
+                minecraft.keyboardHandler.setClipboard(YandexMusic.LOGIN_URL);
+                info = "Ссылка скопирована: открой её в браузере";
                 MainMenu.click(1.2f);
                 return true;
             }
