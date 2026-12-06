@@ -11,14 +11,9 @@ jobs:
         with: { gradle-version: '9.6.0' }
       - run: gradle compileJava -q || true
       - run: |
-          J=$(find ~/.gradle /home/runner -name '*.jar' -path '*minecraft*' 2>/dev/null | grep -iE 'merged|named|mapped|minecraft-common|client' | head -20)
-          echo "$J"
-          for f in $J; do
-            if unzip -l "$f" 2>/dev/null | grep -q 'net/minecraft/world/entity/LivingEntity.class'; then
-              echo "== $f"
-              unzip -l "$f" | grep -iE 'inventory/(ClickType|ContainerInput)|SwingAnimation' | head
-              javap -cp "$f" -public net.minecraft.world.entity.LivingEntity | grep -i swing
-              javap -cp "$f" -public net.minecraft.client.multiplayer.MultiPlayerGameMode | grep -iE 'handleInventoryMouseClick|handleContainer|attack'
-              break
-            fi
-          done
+          F=/home/runner/.gradle/caches/fabric-loom/26.3/minecraft-client.jar
+          javap -cp $F -public net.minecraft.world.inventory.ContainerInput | grep -E 'static final'
+          javap -cp $F -public net.minecraft.client.player.LocalPlayer | grep -i swing
+          javap -cp $F -public net.minecraft.world.entity.player.Player | grep -i swing
+          unzip -l $F | grep -iE 'ServerboundSwing'
+          javap -cp $F -public net.minecraft.client.Minecraft | grep -iE 'startAttack|Attack'
