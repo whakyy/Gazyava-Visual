@@ -82,7 +82,7 @@ public final class Fx {
     static void render(GuiGraphicsExtractor graphics, Minecraft mc, float partial) {
         boolean body = !mc.options.getCameraType().isFirstPerson()
             && (Module.HALO.enabled || Module.AURA.enabled || Module.WINGS.enabled);
-        if (!body && !Module.TRAIL.enabled && !Module.TARGET_RING.enabled && !Module.ESP.enabled
+        if (!body && !Module.TRAIL.enabled && !Module.TARGET_RING.enabled && !Module.ESP.enabled && !Module.HITBOX_SHOW.enabled
             && !Module.NAMETAGS.enabled && !Module.TOTEM_POP.enabled && !Module.MARKS.enabled
             && jumps.isEmpty() && hits.isEmpty() && pending.isEmpty() && numbers.isEmpty() && bursts.isEmpty()) {
             trail.clear();
@@ -155,6 +155,7 @@ public final class Fx {
         if (Module.MARKS.enabled && !Social.marks.isEmpty()) drawMarks(mc);
         if (Module.NAMETAGS.enabled) drawNametags(mc, partial);
         if (Module.ESP.enabled) drawEsp(mc, partial);
+        if (Module.HITBOX_SHOW.enabled) drawHitboxes(mc, partial);
         if (!numbers.isEmpty()) drawNumbers(mc, now);
 
         if (Module.TRAIL.enabled) {
@@ -372,6 +373,30 @@ public final class Fx {
             if (mode != 0) {
                 float[] q = project(pos.add(0, e.getBbHeight() / 2, 0));
                 if (q != null) segment(g, sw / 2f, sh * 0.92f, q[0], q[1], color, 2f * scale / 3f * widthK);
+            }
+        }
+        noStyle();
+    }
+
+    /** Рамки хитбоксов игроков вокруг с учётом выбранного размера. */
+    private static void drawHitboxes(Minecraft mc, float partial) {
+        style(Module.HITBOX_SHOW, null);
+        float margin = CombatAssist.hitboxMargin();
+        int shown = 0;
+        for (var e : mc.level.players()) {
+            if (e == mc.player || !e.isAlive() || e.isSpectator() || e.distanceTo(mc.player) > 32) continue;
+            if (++shown > 24) break;
+            Vec3 pos = e.getPosition(partial);
+            int alpha = (int) (220 * Math.max(0.25, 1 - pos.distanceTo(mc.player.position()) / 32));
+            int color = Config.accent(alpha);
+            var box = e.getBoundingBox().move(pos.subtract(e.position())).inflate(margin);
+            double[] xs = {box.minX, box.maxX}, ys = {box.minY, box.maxY}, zs = {box.minZ, box.maxZ};
+            for (int i = 0; i < 2; i++) {
+                for (int j = 0; j < 2; j++) {
+                    line(new Vec3(xs[0], ys[i], zs[j]), new Vec3(xs[1], ys[i], zs[j]), color, 2f);
+                    line(new Vec3(xs[j], ys[i], zs[0]), new Vec3(xs[j], ys[i], zs[1]), color, 2f);
+                    line(new Vec3(xs[i], ys[0], zs[j]), new Vec3(xs[i], ys[1], zs[j]), color, 2f);
+                }
             }
         }
         noStyle();

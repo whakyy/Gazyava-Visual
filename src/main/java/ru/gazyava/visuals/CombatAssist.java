@@ -14,7 +14,14 @@ public final class CombatAssist {
     private static final float[] AIM_POWER = {0.08f, 0.16f, 0.30f};
     private static final float AIM_FOV = 60f, AIM_RANGE = 5f;
 
+    private static final float[] HITBOX_MARGIN = {-0.1f, 0f, 0.15f, 0.3f, 0.6f};
+
     private CombatAssist() {}
+
+    /** На сколько блоков с каждой стороны меняется хитбокс игроков (0, если модуль выключен). */
+    public static float hitboxMargin() {
+        return Module.HITBOX.enabled ? HITBOX_MARGIN[Module.HITBOX.mode] : 0f;
+    }
 
     public static void tick(Minecraft mc) {
         Player p = mc.player;
