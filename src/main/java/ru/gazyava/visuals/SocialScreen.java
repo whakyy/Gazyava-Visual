@@ -19,7 +19,7 @@ public class SocialScreen extends Screen {
     private float scroll;
 
     public SocialScreen(Screen parent, boolean marksTab) {
-        super(Component.literal("Gazyava Visual"));
+        super(Component.literal("Misery Client"));
         this.parent = parent;
         this.marksTab = marksTab;
     }

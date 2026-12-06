@@ -64,7 +64,7 @@ public final class Config {
     public static void save() {
         Properties p = snapshot();
         try (OutputStream out = Files.newOutputStream(FILE)) {
-            p.store(out, "Gazyava Visual");
+            p.store(out, "Misery Client");
         } catch (IOException e) {
             System.err.println("[GazyavaVisual] config save: " + e);
         }

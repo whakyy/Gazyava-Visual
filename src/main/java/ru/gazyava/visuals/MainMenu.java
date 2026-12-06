@@ -20,14 +20,14 @@ public class MainMenu extends Screen {
     /** true, если игрок сам ушёл в ванильное меню. */
     static boolean vanilla;
     private static final String[] BUTTONS =
-        {"Одиночная игра", "Сетевая игра", "Моды, паки, шейдеры", "Gazyava Visual", "Настройки", "Ванильное меню", "Выйти"};
+        {"Одиночная игра", "Сетевая игра", "Моды, паки, шейдеры", "Misery Client", "Настройки", "Ванильное меню", "Выйти"};
     private static final int BW = 190, BH = 22, GAP = 4;
     private final float[] hover = new float[BUTTONS.length];
     private final long openedAt = System.currentTimeMillis();
     private long lastFrame = openedAt;
 
     public MainMenu() {
-        super(Component.literal("Gazyava Visual"));
+        super(Component.literal("Misery Client"));
     }
 
     static void click(float pitch) {

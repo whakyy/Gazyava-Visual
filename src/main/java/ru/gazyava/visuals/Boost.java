@@ -78,7 +78,7 @@ final class Boost {
 
     private static void write() {
         try (OutputStream out = Files.newOutputStream(FILE)) {
-            saved.store(out, "Gazyava Visual boost");
+            saved.store(out, "Misery Client boost");
         } catch (IOException e) {
             System.err.println("[GazyavaVisual] boost save: " + e);
         }

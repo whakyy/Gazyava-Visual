@@ -52,7 +52,7 @@ public class MenuScreen extends Screen {
     public MenuScreen() { this(null); }
 
     public MenuScreen(Screen parent) {
-        super(Component.literal("Gazyava Visual"));
+        super(Component.literal("Misery Client"));
         this.parent = parent;
     }
 
@@ -170,7 +170,7 @@ public class MenuScreen extends Screen {
         g.fillGradient(x + 4, y + 1, x + W - 4, y + 36, tint(0x22), 0x00000000);
         g.fill(x + 8, y + 24, x + W - 8, y + 25, tint(0x60));
         Hud.logo(g, x + 8, y + 3, 30, 18);
-        text(g, "Gazyava Visual", x + 43, y + 7, Hud.TEXT);
+        text(g, "Misery Client", x + 43, y + 7, Hud.TEXT);
         text(g, "✕", x + W - 16, y + 7, Hud.MUTED);
 
         for (int i = 0; i < CATEGORIES.size(); i++) {

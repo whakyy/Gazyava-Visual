@@ -23,7 +23,7 @@ public class ConfigScreen extends Screen {
     private long deleteAsked, overwriteAsked;
 
     public ConfigScreen(Screen parent) {
-        super(Component.literal("Gazyava Visual"));
+        super(Component.literal("Misery Client"));
         this.parent = parent;
     }
 

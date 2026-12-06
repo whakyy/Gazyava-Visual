@@ -14,14 +14,14 @@ public class PauseMenu extends Screen {
     /** true, пока игрок сам открыл ванильную паузу. */
     static boolean vanilla;
     private static final String[] BUTTONS =
-        {"Продолжить", "Gazyava Visual", "Настройки", "Ванильное меню", "Выйти из мира"};
+        {"Продолжить", "Misery Client", "Настройки", "Ванильное меню", "Выйти из мира"};
     private static final int BW = 170, BH = 22, STEP = 26, PW = 194, PH = 190;
     private final float[] hover = new float[BUTTONS.length];
     private final long openedAt = System.currentTimeMillis();
     private long lastFrame = openedAt;
 
     public PauseMenu() {
-        super(Component.literal("Gazyava Visual"));
+        super(Component.literal("Misery Client"));
     }
 
     private int by(int i) {

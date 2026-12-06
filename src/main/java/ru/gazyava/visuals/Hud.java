@@ -274,7 +274,7 @@ public final class Hud {
     private static void watermark(GuiGraphicsExtractor g, Minecraft mc) {
         var net = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(mc.player.getUUID());
         double dx = mc.player.getX() - mc.player.xo, dz = mc.player.getZ() - mc.player.zo;
-        Component top = t("Gazyava Visual   •   " + mc.player.getName().getString()
+        Component top = t("Misery Client   •   " + mc.player.getName().getString()
             + String.format(Locale.ROOT, "   •   %.0f hp", mc.player.getHealth()));
         String info = mc.getFps() + " fps" + (net == null ? "" : "   " + net.getLatency() + " ms")
             + "   " + LocalTime.now().format(CLOCK)

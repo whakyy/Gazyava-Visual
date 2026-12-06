@@ -64,7 +64,7 @@ final class Profiles {
         try {
             Files.createDirectories(DIR);
             try (Writer out = Files.newBufferedWriter(file(name), StandardCharsets.UTF_8)) {
-                p.store(out, "Gazyava Visual");
+                p.store(out, "Misery Client");
             }
             return true;
         } catch (IOException e) {
