@@ -78,7 +78,7 @@ public class MainMenu extends Screen {
 
         int logoY = Math.max(4, by(0) - 88 + (int) Math.round(Math.sin(now / 1100.0) * 2));
         Hud.logo(g, (width - 110) / 2, logoY, 110, 68);
-        center(g, "G A Z Y A V A   V I S U A L", Math.max(78, by(0) - 14), Hud.TEXT);
+        center(g, "M I S E R Y   C L I E N T", Math.max(78, by(0) - 14), Hud.TEXT);
 
         for (int i = 0; i < BUTTONS.length; i++) {
             float p = Math.max(0f, Math.min(1f, (now - openedAt - i * 60L) / 350f));
