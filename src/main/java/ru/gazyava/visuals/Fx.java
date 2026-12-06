@@ -235,11 +235,18 @@ public final class Fx {
                     prev = next;
                 }
             }
-            default -> {
+            case 3 -> {
                 ring(pos, r, 6, k * 2, c, 3);
                 ring(pos, r * 0.65, 6, -k * 2, c, 2);
             }
+            default -> { // волна: три кольца расходятся одно за другим
+                for (int i = 0; i < 3; i++) {
+                    double rr = r * (1 - i * 0.28);
+                    if (rr > 0.15) ring(pos, rr, 72, 0, Config.accent((int) ((255 - i * 70) * (1 - k))), 2.5f);
+                }
+            }
         }
+        for (int i = 0; i < 8; i++) star(at(pos, r * 0.95, i * Math.PI / 4 + k * 1.5, k * 0.45), 3, c); // искры
     }
 
     private static void drawAura(Vec3 p, double spin) {
@@ -249,7 +256,10 @@ public final class Fx {
                     Vec3 prev = null;
                     for (int i = 0; i <= 50; i++) {
                         Vec3 next = at(p, 0.7, spin * 2 + s * Math.PI + i * 0.2, i * 0.036);
-                        if (prev != null) line(prev, next, Config.accent(255 - i * 4), 2);
+                        if (prev != null) {
+                            line(prev, next, Config.accent((255 - i * 4) / 5), 6);
+                            line(prev, next, Config.accent(255 - i * 4), 2);
+                        }
                         prev = next;
                     }
                 }
@@ -257,6 +267,10 @@ public final class Fx {
             case 1 -> {
                 for (int i = 0; i < 3; i++)
                     ring(p.add(0, 0.9 + Math.sin(spin * 1.5 + i * 2.1) * 0.8, 0), 0.65, 48, 0, Config.accent(200), 2);
+            }
+            case 3 -> {
+                for (int i = 0; i < 3; i++)
+                    ghost(at(p, 0.95, spin * 1.2 + i * 2.09, 0.5 + Math.sin(spin * 2 + i) * 0.25), 1.0, Config.accent(220));
             }
             default -> {
                 for (int i = 0; i < 14; i++)
@@ -283,15 +297,24 @@ public final class Fx {
             for (int i = 0; i < pts.size(); i++) {
                 Vec3 a = pts.get(i), b = pts.get((i + 1) % pts.size());
                 if (mode == 2) line(a, b, Config.accent(60), 9);
+                else line(a, b, Config.accent(28), 7);
                 line(a, b, Config.accent(240), 2.5f);
                 if (i > 1) line(root, a, Config.accent(110), 1.5f);
+                line(root.add(a.subtract(root).scale(0.62)), root.add(b.subtract(root).scale(0.62)), Config.accent(120), 1.5f);
+                if (mode == 3) {
+                    double fall = (now / 600.0 + i * 0.37) % 1.0;
+                    star(a, 4, Config.accent(230));
+                    star(a.add(0, -fall * 0.5, 0), 3, Config.accent((int) (200 * (1 - fall))));
+                }
             }
         }
     }
 
     private static void drawTrail(long now) {
         Timed prev = null;
+        int idx = 0;
         for (Timed t : trail) {
+            idx++;
             if (prev != null) {
                 int a = (int) Math.max(0, 255 * (1 - (now - t.time) / 900f));
                 int c = Config.accent(a);
@@ -304,7 +327,15 @@ public final class Fx {
                         line(prev.pos.add(0, 0.15, 0), t.pos.add(0, 0.15, 0), c, 2.5f);
                         line(prev.pos.add(0, 1.3, 0), t.pos.add(0, 1.3, 0), c, 2.5f);
                     }
-                    default -> star(t.pos.add(0, 0.2 + (t.time % 7) * 0.1, 0), 4, c);
+                    case 2 -> star(t.pos.add(0, 0.2 + (t.time % 7) * 0.1, 0), 4, c);
+                    case 3 -> {
+                        if (idx % 7 == 0) ghost(t.pos.add(0, 0.2 + (now - t.time) / 900f * 0.7, 0), 0.9, c);
+                    }
+                    default -> {
+                        int rc = (a << 24) | (Config.hsb((t.time % 3000) / 3000f) & 0xFFFFFF);
+                        line(prev.pos.add(0, 0.5, 0), t.pos.add(0, 0.5, 0), (a / 4 << 24) | (rc & 0xFFFFFF), 12);
+                        line(prev.pos.add(0, 0.5, 0), t.pos.add(0, 0.5, 0), rc, 3);
+                    }
                 }
             }
             prev = t;
@@ -564,7 +595,13 @@ public final class Fx {
         double r = e.getBbWidth() * 0.9, h = e.getBbHeight();
         double wave = (Math.sin(now / 350.0) + 1) / 2;
         switch (Module.TARGET_RING.mode) {
+            case 3 -> {
+                ring(p, r, 56, 0, Config.accent(120), 2);
+                for (int i = 0; i < 3; i++)
+                    ghost(at(p, r * 1.3, now / 700.0 + i * 2.09, h * 0.45 + Math.sin(now / 400.0 + i) * 0.2), 1.1, Config.accent(230));
+            }
             case 0 -> {
+                ring(p.add(0, h * wave, 0), r, 56, 0, Config.accent(40), 9);
                 for (int i = 0; i < 5; i++)
                     ring(p.add(0, h * wave - i * 0.045 * Math.cos(now / 350.0), 0), r, 56, 0, Config.accent(230 - i * 48), 2.5f);
             }
@@ -582,6 +619,33 @@ public final class Fx {
                     }
                 }
             }
+        }
+    }
+
+    /** Маленький призрак лицом к камере: голова-полукруг, волнистый низ и глаза. */
+    private static void ghost(Vec3 base, double s, int color) {
+        if (cam == null) return;
+        Vec3 d = cam.subtract(base);
+        double len = Math.hypot(d.x, d.z);
+        if (len < 1e-3) return;
+        Vec3 right = new Vec3(-d.z / len, 0, d.x / len);
+        double[][] body = {{0.18, 0.35}, {0.18, 0}, {0.09, 0.08}, {0, 0}, {-0.09, 0.08}, {-0.18, 0}, {-0.18, 0.35}};
+        Vec3 prev = null;
+        for (double[] b : body) {
+            Vec3 now = base.add(right.scale(b[0] * s)).add(0, b[1] * s, 0);
+            if (prev != null) line(prev, now, color, 2f);
+            prev = now;
+        }
+        for (int i = 1; i <= 10; i++) { // голова
+            double a = i * Math.PI / 10;
+            Vec3 now = base.add(right.scale(Math.cos(a) * 0.18 * s)).add(0, (0.35 + Math.sin(a) * 0.18) * s, 0);
+            if (i == 1) prev = base.add(right.scale(0.18 * s)).add(0, 0.35 * s, 0);
+            line(prev, now, color, 2f);
+            prev = now;
+        }
+        for (int e = -1; e <= 1; e += 2) { // глаза
+            Vec3 eye = base.add(right.scale(e * 0.07 * s)).add(0, 0.38 * s, 0);
+            line(eye, eye.add(0, 0.05 * s, 0), color, 3f);
         }
     }
 
