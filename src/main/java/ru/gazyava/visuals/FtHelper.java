@@ -8,7 +8,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import java.util.Locale;
@@ -92,7 +92,7 @@ public final class FtHelper {
         var menu = p.inventoryMenu;
         for (int i = 9; i < 45; i++) {
             if (menu.getSlot(i).getItem().is(Items.TOTEM_OF_UNDYING)) {
-                mc.gameMode.handleInventoryMouseClick(menu.containerId, i, 40, ClickType.SWAP, p);
+                mc.gameMode.handleContainerInput(menu.containerId, i, 40, ContainerInput.SWAP, p);
                 totemWait = 6;
                 return;
             }
@@ -105,9 +105,9 @@ public final class FtHelper {
         for (int i = 9; i < 45; i++) {
             ItemStack s = menu.getSlot(i).getItem();
             if (wearingElytra ? s.is(ItemTags.CHEST_ARMOR) : s.is(Items.ELYTRA)) {
-                mc.gameMode.handleInventoryMouseClick(menu.containerId, i, 0, ClickType.PICKUP, p);
-                mc.gameMode.handleInventoryMouseClick(menu.containerId, 6, 0, ClickType.PICKUP, p);
-                mc.gameMode.handleInventoryMouseClick(menu.containerId, i, 0, ClickType.PICKUP, p);
+                mc.gameMode.handleContainerInput(menu.containerId, i, 0, ContainerInput.PICKUP, p);
+                mc.gameMode.handleContainerInput(menu.containerId, 6, 0, ContainerInput.PICKUP, p);
+                mc.gameMode.handleContainerInput(menu.containerId, i, 0, ContainerInput.PICKUP, p);
                 return;
             }
         }

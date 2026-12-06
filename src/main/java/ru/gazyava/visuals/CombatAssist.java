@@ -37,7 +37,6 @@ public final class CombatAssist {
 
     private static void hit(Minecraft mc, Player p, Entity e) {
         mc.gameMode.attack(p, e);
-        p.swing(InteractionHand.MAIN_HAND);
     }
 
     private static float[] angles(Player p, Entity e) {
