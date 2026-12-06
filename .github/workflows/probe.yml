@@ -1,0 +1,24 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 25 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '9.6.0' }
+      - run: gradle compileJava -q || true
+      - run: |
+          J=$(find ~/.gradle /home/runner -name '*.jar' -path '*minecraft*' 2>/dev/null | grep -iE 'merged|named|mapped|minecraft-common|client' | head -20)
+          echo "$J"
+          for f in $J; do
+            if unzip -l "$f" 2>/dev/null | grep -q 'net/minecraft/world/entity/LivingEntity.class'; then
+              echo "== $f"
+              unzip -l "$f" | grep -iE 'inventory/(ClickType|ContainerInput)|SwingAnimation' | head
+              javap -cp "$f" -public net.minecraft.world.entity.LivingEntity | grep -i swing
+              javap -cp "$f" -public net.minecraft.client.multiplayer.MultiPlayerGameMode | grep -iE 'handleInventoryMouseClick|handleContainer|attack'
+              break
+            fi
+          done
