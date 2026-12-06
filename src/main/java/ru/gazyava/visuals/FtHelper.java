@@ -38,10 +38,10 @@ public final class FtHelper {
     public static void init(KeyMapping.Category category) {
         for (int i = 0; i < ITEMS.length; i++) {
             keys[i] = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.gazyavavisual.ft_" + i, InputConstants.Type.KEYBOARD, -1, category));
+                "key.gazyavavisual.ft_" + i, InputConstants.UNKNOWN.getType(), InputConstants.UNKNOWN.getValue(), category));
         }
         elytraKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-            "key.gazyavavisual.ft_elytra", InputConstants.Type.KEYBOARD, -1, category));
+            "key.gazyavavisual.ft_elytra", InputConstants.UNKNOWN.getType(), InputConstants.UNKNOWN.getValue(), category));
     }
 
     private static boolean matches(ItemStack stack, Item item) {
