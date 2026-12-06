@@ -45,6 +45,7 @@ public final class Hud {
         }
         Fx.render(g, mc, delta.getGameTimeDeltaPartialTick(false));
         toasts(g, mc);
+        FtHelper.render(g, mc);
         boolean edit = Layout.editing();
         if (Module.WATERMARK.enabled) watermark(g, mc);
 

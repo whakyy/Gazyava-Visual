@@ -56,6 +56,9 @@ public class GazyavaVisual implements ClientModInitializer {
             "key.gazyavavisual.cinema", InputConstants.Type.KEYBOARD, InputConstants.KEY_O, category));
 
 
+        FtHelper.init(category);
+        ClientTickEvents.END_CLIENT_TICK.register(FtHelper::tick);
+
         HudElementRegistry.addLast(id("hud"), Hud::render);
 
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (graphics, delta) -> {
