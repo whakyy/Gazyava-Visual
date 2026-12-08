@@ -274,6 +274,10 @@ public class Casino implements ModInitializer {
         };
     }
 
+    // икс-рулетка: множители в десятых и их шансы из 10000 (возврат в среднем 92.5%)
+    static final int[] WHEEL = {1, 5, 10, 15, 20, 30, 50, 100, 250, 500, 1000};
+    static final int[] WEIGHTS = {3500, 2800, 1700, 900, 600, 300, 120, 50, 18, 8, 4};
+
     private static java.util.List<Item> rewards;
 
     /** Предметы, которые можно выиграть на колесе, от дешёвых к дорогим. */
@@ -349,6 +353,15 @@ public class Casino implements ModInitializer {
                     return "u;" + s.chips + ";" + (win ? "АПГРЕЙД УДАЛСЯ!" : "Сгорело...") + ";" + (int) (r * 100000);
                 }
                 return null;
+            }
+            case "w": {
+                int bet = Integer.parseInt(a[1]);
+                if (!pay(s, bet)) return "s;" + s.chips + ";Не хватает фишек";
+                int r = RND.nextInt(10000), i = 0;
+                while (r >= WEIGHTS[i]) r -= WEIGHTS[i++];
+                long win = Math.round(bet * WHEEL[i] / 10.0);
+                s.chips = add(s.chips, win);
+                return "w;" + s.chips + ";Получено " + win + ";" + i;
             }
             case "x": {
                 int bet = Integer.parseInt(a[1]);

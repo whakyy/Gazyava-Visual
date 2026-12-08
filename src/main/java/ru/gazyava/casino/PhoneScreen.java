@@ -29,7 +29,8 @@ public class PhoneScreen extends Screen {
     private static int debt, secs, limit = 500, level = 1;
     private static boolean jailed;
     private static int target = 20, roll = -1, selected = -1;
-    private static long guessStart;
+    private static long guessStart, wStart;
+    private static int wIndex = -1;
     private static int upSlot = -1, upIndex, upRoll = -1;
     private static long upStart, upStakeValue;
     private static ItemStack upTarget = ItemStack.EMPTY;
@@ -44,7 +45,7 @@ public class PhoneScreen extends Screen {
     }
 
     static void reset() {
-        page = 0; jailed = false; debt = 0; msg = " "; playing = false; opened = board = 0; number = -1; spinStart = 0; rocket = 0; roll = -1; guessStart = 0; selected = -1; upSlot = -1; upRoll = -1; upStart = 0;
+        page = 0; jailed = false; debt = 0; msg = " "; playing = false; opened = board = 0; number = -1; spinStart = 0; rocket = 0; roll = -1; guessStart = 0; selected = -1; upSlot = -1; upRoll = -1; upStart = 0; wIndex = -1; wStart = 0;
     }
 
     private static void send(String s) { ClientPlayNetworking.send(new Net.Req(s)); }
@@ -55,10 +56,10 @@ public class PhoneScreen extends Screen {
         switch (a[0]) {
             case "s" -> { chips = c; msg = a[2]; }
             case "k" -> {
-                if (spinStart == 0 && guessStart == 0) chips = c; if (!a[2].equals("-")) msg = a[2];
+                if (spinStart == 0 && guessStart == 0 && wStart == 0) chips = c; if (!a[2].equals("-")) msg = a[2];
                 debt = Integer.parseInt(a[3]); secs = Integer.parseInt(a[4]); limit = Integer.parseInt(a[5]); level = Integer.parseInt(a[6]);
                 boolean now = a[7].equals("1");
-                if (now) { page = 4; playing = false; rocket = 0; spinStart = 0; guessStart = 0; upStart = 0; upRoll = -1; }
+                if (now) { page = 4; playing = false; rocket = 0; spinStart = 0; guessStart = 0; upStart = 0; upRoll = -1; wStart = 0; }
                 jailed = now;
             }
             case "x" -> {
@@ -68,6 +69,10 @@ public class PhoneScreen extends Screen {
             case "u" -> {
                 upMsg = a[2]; upRoll = Integer.parseInt(a[3]);
                 msg = "Крутим..."; upStart = System.currentTimeMillis();
+            }
+            case "w" -> {
+                nextChips = c; nextMsg = a[2]; wIndex = Integer.parseInt(a[3]);
+                chips -= bet; msg = "Крутим..."; wStart = System.currentTimeMillis();
             }
             case "m" -> {
                 chips = c; msg = a[2]; playing = a[3].equals("1");
@@ -135,6 +140,9 @@ public class PhoneScreen extends Screen {
         if (upStart != 0 && System.currentTimeMillis() - upStart > 3500) {
             upStart = 0; msg = upMsg;
         }
+        if (wStart != 0 && System.currentTimeMillis() - wStart > 3000) {
+            wStart = 0; chips = nextChips; msg = nextMsg;
+        }
         if (spinStart != 0 && System.currentTimeMillis() - spinStart > 3000) {
             spinStart = 0; chips = nextChips; msg = nextMsg;
         }
@@ -152,22 +160,67 @@ public class PhoneScreen extends Screen {
         else if (page == 4) creditPage(g, x, y, cx);
         else if (page == 5) guessPage(g, x, y, cx);
         else if (page == 6) sellPage(g, x, y, cx);
-        else upgradePage(g, x, y, cx);
+        else if (page == 7) upgradePage(g, x, y, cx);
+        else wheelPage(g, x, y, cx);
     }
 
     private void menu(GuiGraphicsExtractor g, int x, int y) {
-        String[] names = {"МИНЫ", "РУЛЕТКА", "РАКЕТА", "КРЕДИТ", "УГАДАЙ X", "СКУПКА", "АПГРЕЙД", "АЛМАЗ 2000"};
-        int[] colors = {0xFFB03A48, 0xFF2E7D55, 0xFF3A5BB0, 0xFFB07A20, 0xFF7B3FB0, 0xFF2A7F8F, 0xFFB0447F, 0xFF33333F};
-        ItemStack[] icons = {new ItemStack(Items.TNT), new ItemStack(Items.COMPASS), new ItemStack(Items.FIREWORK_ROCKET),
+        String[] names = {"МИНЫ", "", "РАКЕТА", "КРЕДИТ", "УГАДАЙ X", "СКУПКА", "АПГРЕЙД", "ИКС-РУЛЕТКА"};
+        int[] colors = {0xFFB03A48, 0xFF2E5D45, 0xFF3A5BB0, 0xFFB07A20, 0xFF7B3FB0, 0xFF2A7F8F, 0xFFB0447F, 0xFF8A7414};
+        int[] pages = {1, 2, 3, 4, 5, 6, 7, 8};
+        ItemStack[] icons = {new ItemStack(Items.TNT), ItemStack.EMPTY, new ItemStack(Items.FIREWORK_ROCKET),
             new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.ENDER_EYE), new ItemStack(Items.CHEST),
-            new ItemStack(Items.NETHER_STAR), new ItemStack(Items.DIAMOND)};
+            new ItemStack(Items.NETHER_STAR), new ItemStack(Items.CLOCK)};
         for (int i = 0; i < 8; i++) {
-            int p = i == 6 ? 7 : i + 1, bx = x + 8 + i % 2 * 74, by = y + 24 + i / 2 * 47;
-            Runnable r = i == 7 ? () -> send("wd") : () -> { page = p; msg = " "; selected = -1; };
-            button(g, "", bx, by, 70, 44, colors[i], r);
-            g.item(icons[i], bx + 27, by + 8);
-            center(g, names[i], bx + 35, by + 30, 0xFFFFFFFF);
+            int p = pages[i], bx = x + 8 + i % 2 * 74, by = y + 23 + i / 2 * 38;
+            button(g, "", bx, by, 70, 36, colors[i], () -> { page = p; msg = " "; selected = -1; });
+            if (i == 1) {
+                center(g, "КРАСНОЕ", bx + 35, by + 4, 0xFFFF6070);
+                center(g, "ЧЁРНОЕ", bx + 35, by + 14, 0xFF101014);
+                center(g, "ЗЕРО", bx + 35, by + 24, 0xFF7CFFB0);
+            } else {
+                g.item(icons[i], bx + 27, by + 4);
+                center(g, names[i], bx + 35, by + 24, 0xFFFFFFFF);
+            }
         }
+        button(g, "Вывести: 2000 = алмаз", x + 8, y + 177, W - 16, 22, 0xFF33333F, () -> send("wd"));
+    }
+
+    private static int wheelColor(int i) {
+        return i < 2 ? 0xFF4A4A58 : i < 5 ? 0xFF2E7D55 : i < 7 ? 0xFF3A5BB0 : i < 9 ? 0xFF7B3FB0 : 0xFFD4A017;
+    }
+
+    private static String wheelName(int i) {
+        int v = Casino.WHEEL[i];
+        return v % 10 == 0 ? "x" + v / 10 : "x" + v / 10.0;
+    }
+
+    private void wheelPage(GuiGraphicsExtractor g, int x, int y, int cx) {
+        int n = Casino.WHEEL.length;
+        double pos = wIndex < 0 ? 0 : wIndex;
+        if (wStart != 0) {
+            double t = Math.min(1, (System.currentTimeMillis() - wStart) / 3000.0);
+            pos = wIndex - 55 * Math.pow(1 - t, 3);
+        }
+        g.enableScissor(x + 4, y + 34, x + W - 4, y + 72);
+        int base = (int) Math.floor(pos);
+        for (int i = base - 4; i <= base + 4; i++) {
+            int k = Math.floorMod(i, n), px = cx + (int) Math.round((i - pos) * 34) - 16;
+            round(g, px, y + 38, 32, 30, wheelColor(k));
+            center(g, wheelName(k), px + 16, y + 49, 0xFFFFFFFF);
+        }
+        g.disableScissor();
+        g.fill(cx - 1, y + 28, cx + 1, y + 40, 0xFFFFD24A);
+        for (int i = 0; i < n; i++) {
+            int px = x + 8 + i % 3 * 50, py = y + 82 + i / 3 * 15;
+            g.fill(px, py + 1, px + 5, py + 6, wheelColor(i));
+            double pct = Casino.WEIGHTS[i] / 100.0;
+            g.text(font, wheelName(i), px + 7, py, 0xFFFFFFFF, false);
+            g.text(font, (pct >= 1 ? "" + Math.round(pct) : "" + pct) + "%", px + 7, py + 7, 0xFF9090A8, false);
+        }
+        betRow(g, x, y + 158);
+        button(g, "КРУТИТЬ", x + 8, y + 180, W - 16, 24, 0xFF2E9E6B,
+            () -> { if (wStart == 0) send("w " + bet); });
     }
 
     private void upgradePage(GuiGraphicsExtractor g, int x, int y, int cx) {
