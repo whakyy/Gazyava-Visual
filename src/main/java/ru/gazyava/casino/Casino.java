@@ -79,7 +79,7 @@ public class Casino implements ModInitializer {
     }
 
     private static void give(Player p, ItemStack stack) {
-        if (!p.getInventory().add(stack)) p.drop(stack, false);
+        if (!p.getInventory().add(stack)) p.level().addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(p.level(), p.getX(), p.getY(), p.getZ(), stack));
     }
 
     private static boolean takeDiamond(Player p) {
