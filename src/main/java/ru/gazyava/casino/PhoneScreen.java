@@ -5,6 +5,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +28,8 @@ public class PhoneScreen extends Screen {
     private long lastPoll, lastInfo;
     private static int debt, secs, limit = 500, level = 1;
     private static boolean jailed;
+    private static int target = 20, roll = -1, selected = -1;
+    private static long guessStart;
     private final List<int[]> zones = new ArrayList<>();
     private final List<Runnable> actions = new ArrayList<>();
     private int mx, my;
@@ -36,7 +40,7 @@ public class PhoneScreen extends Screen {
     }
 
     static void reset() {
-        page = 0; jailed = false; debt = 0; msg = " "; playing = false; opened = board = 0; number = -1; spinStart = 0; rocket = 0;
+        page = 0; jailed = false; debt = 0; msg = " "; playing = false; opened = board = 0; number = -1; spinStart = 0; rocket = 0; roll = -1; guessStart = 0; selected = -1;
     }
 
     private static void send(String s) { ClientPlayNetworking.send(new Net.Req(s)); }
@@ -47,11 +51,15 @@ public class PhoneScreen extends Screen {
         switch (a[0]) {
             case "s" -> { chips = c; msg = a[2]; }
             case "k" -> {
-                chips = c; if (!a[2].equals("-")) msg = a[2];
+                if (spinStart == 0 && guessStart == 0) chips = c; if (!a[2].equals("-")) msg = a[2];
                 debt = Integer.parseInt(a[3]); secs = Integer.parseInt(a[4]); limit = Integer.parseInt(a[5]); level = Integer.parseInt(a[6]);
                 boolean now = a[7].equals("1");
-                if (now) { page = 4; playing = false; rocket = 0; spinStart = 0; }
+                if (now) { page = 4; playing = false; rocket = 0; spinStart = 0; guessStart = 0; }
                 jailed = now;
+            }
+            case "x" -> {
+                nextChips = c; nextMsg = a[2]; roll = Integer.parseInt(a[3]);
+                chips -= bet; msg = "Крутим..."; guessStart = System.currentTimeMillis();
             }
             case "m" -> {
                 chips = c; msg = a[2]; playing = a[3].equals("1");
@@ -77,10 +85,20 @@ public class PhoneScreen extends Screen {
         g.text(font, s, x - font.width(s) / 2, y, color, true);
     }
 
+    private static void round(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+        g.fill(x + 2, y, x + w - 2, y + h, color);
+        g.fill(x + 1, y + 1, x + 2, y + h - 1, color);
+        g.fill(x + w - 2, y + 1, x + w - 1, y + h - 1, color);
+        g.fill(x, y + 2, x + 1, y + h - 2, color);
+        g.fill(x + w - 1, y + 2, x + w, y + h - 2, color);
+    }
+
     private void button(GuiGraphicsExtractor g, String s, int x, int y, int w, int h, int color, Runnable r) {
         boolean hover = mx >= x && mx < x + w && my >= y && my < y + h;
-        g.fill(x, y, x + w, y + h, color);
-        if (hover) g.fill(x, y, x + w, y + h, 0x40FFFFFF);
+        round(g, x, y, w, h, color);
+        g.fill(x + 2, y + 1, x + w - 2, y + 2, 0x38FFFFFF);
+        g.fill(x + 2, y + h - 2, x + w - 2, y + h, 0x50000000);
+        if (hover) round(g, x, y, w, h, 0x30FFFFFF);
         center(g, s, x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
         zones.add(new int[]{x, y, w, h});
         actions.add(r);
@@ -99,33 +117,93 @@ public class PhoneScreen extends Screen {
         mx = mouseX; my = mouseY;
         zones.clear(); actions.clear();
         int x = left(), y = top(), cx = x + W / 2;
-        g.fill(x - 5, y - 5, x + W + 5, y + H + 5, 0xFF050507);
-        g.fill(x, y, x + W, y + H, 0xFF14141C);
+        round(g, x - 7, y - 7, W + 14, H + 14, 0xFF8A6A2A);
+        round(g, x - 5, y - 5, W + 10, H + 10, 0xFF050507);
+        g.fillGradient(x, y, x + W, y + H, 0xFF241A3C, 0xFF0C0C14);
         g.fill(cx - 20, y - 4, cx + 20, y - 1, 0xFF33333D);
+        if (guessStart != 0 && System.currentTimeMillis() - guessStart > 1500) {
+            guessStart = 0; chips = nextChips; msg = nextMsg;
+        }
         if (spinStart != 0 && System.currentTimeMillis() - spinStart > 3000) {
             spinStart = 0; chips = nextChips; msg = nextMsg;
         }
         if (System.currentTimeMillis() - lastInfo > 1000) { lastInfo = System.currentTimeMillis(); send("info"); }
-        g.text(font, "Фишки: " + chips, x + 8, y + 8, 0xFFFFD24A, true);
+        round(g, x + 4, y + 4, W - 30, 16, 0x80000000);
+        g.fill(x + 9, y + 9, x + 15, y + 15, 0xFFFFD24A);
+        g.fill(x + 11, y + 11, x + 13, y + 13, 0xFFB07A10);
+        g.text(font, "" + chips, x + 20, y + 8, 0xFFFFD24A, true);
         if (page != 0 && !jailed) button(g, "<", x + W - 22, y + 4, 18, 14, 0xFF2A2A36, () -> { page = 0; msg = " "; });
         center(g, msg, cx, y + H - 14, 0xFFFFFFFF);
         if (page == 0) menu(g, x, y);
         else if (page == 1) minesPage(g, x, y);
         else if (page == 2) roulette(g, x, y, cx);
         else if (page == 3) rocketPage(g, x, y, cx);
-        else creditPage(g, x, y, cx);
+        else if (page == 4) creditPage(g, x, y, cx);
+        else if (page == 5) guessPage(g, x, y, cx);
+        else sellPage(g, x, y, cx);
     }
 
     private void menu(GuiGraphicsExtractor g, int x, int y) {
-        String[] names = {"МИНЫ", "РУЛЕТКА", "РАКЕТА"};
-        int[] colors = {0xFFB03A48, 0xFF2E7D55, 0xFF3A5BB0};
-        for (int i = 0; i < 3; i++) {
-            int p = i + 1;
-            button(g, names[i], x + 14, y + 30 + i * 32, W - 28, 28, colors[i], () -> { page = p; msg = " "; });
+        String[] names = {"МИНЫ", "РУЛЕТКА", "РАКЕТА", "УГАДАЙ X", "КРЕДИТ", "СКУПКА"};
+        int[] colors = {0xFFB03A48, 0xFF2E7D55, 0xFF3A5BB0, 0xFF7B3FB0, 0xFFB07A20, 0xFF2A7F8F};
+        ItemStack[] icons = {new ItemStack(Items.TNT), new ItemStack(Items.COMPASS), new ItemStack(Items.FIREWORK_ROCKET),
+            new ItemStack(Items.ENDER_EYE), new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.CHEST)};
+        for (int i = 0; i < 6; i++) {
+            int p = i + 1, bx = x + 8 + i % 2 * 74, by = y + 26 + i / 2 * 56;
+            button(g, "", bx, by, 70, 52, colors[i], () -> { page = p; msg = " "; selected = -1; });
+            g.item(icons[i], bx + 27, by + 10);
+            center(g, names[i], bx + 35, by + 36, 0xFFFFFFFF);
         }
-        button(g, "КРЕДИТ", x + 14, y + 126, W - 28, 28, 0xFFC08A20, () -> { page = 4; msg = " "; });
-        button(g, "1 алмаз > 100", x + 14, y + 162, W - 28, 16, 0xFF2A2A36, () -> send("dep"));
-        button(g, "100 > 1 алмаз", x + 14, y + 182, W - 28, 16, 0xFF2A2A36, () -> send("wd"));
+        button(g, "Вывести: 100 = алмаз", x + 8, y + 196, W - 16, 15, 0xFF2A2A36, () -> send("wd"));
+    }
+
+    private void guessPage(GuiGraphicsExtractor g, int x, int y, int cx) {
+        round(g, x + 8, y + 26, W - 16, 48, 0xFF08080F);
+        String shown = "x?";
+        int color = 0xFFFFFFFF;
+        if (guessStart != 0) {
+            double t = Math.min(1, (System.currentTimeMillis() - guessStart) / 1500.0);
+            shown = "x" + fmt(roll / 100.0 * t * t);
+        } else if (roll >= 0) {
+            shown = "x" + fmt(roll / 100.0);
+            color = roll > target * 10 || roll >= 10000 ? 0xFF7CFFB0 : 0xFFFF5060;
+        }
+        center(g, "Выпало", cx, y + 34, 0xFF9090A8);
+        center(g, shown, cx, y + 52, color);
+        center(g, "Твой икс: x" + fmt(target / 10.0), cx, y + 84, 0xFFFFD24A);
+        int[] steps = {-100, -10, -1, 1, 10, 100};
+        String[] labels = {"-10", "-1", "-.1", "+.1", "+1", "+10"};
+        for (int i = 0; i < 6; i++) {
+            int d = steps[i];
+            button(g, labels[i], x + 5 + i * 25, y + 98, 24, 15, 0xFF2A2A36, () -> target = Math.max(1, Math.min(1000, target + d)));
+        }
+        int[] presets = {20, 50, 100, 1000};
+        for (int i = 0; i < 4; i++) {
+            int v = presets[i];
+            button(g, "x" + v / 10, x + 8 + i * 37, y + 118, 33, 15, v == target ? 0xFF7B3FB0 : 0xFF2A2A36, () -> target = v);
+        }
+        center(g, "Получишь: " + Math.round(bet * target / 10.0), cx, y + 142, 0xFFB0B0C0);
+        betRow(g, x, y + 158);
+        button(g, "СТАВИТЬ", x + 8, y + 180, W - 16, 24, 0xFF2E9E6B,
+            () -> { if (guessStart == 0) send("x " + bet + " " + target); });
+    }
+
+    private void sellPage(GuiGraphicsExtractor g, int x, int y, int cx) {
+        center(g, "Нажми на предмет", cx, y + 28, 0xFFB0B0C0);
+        for (int i = 0; i < 36; i++) {
+            int n = i, sx = x + 8 + i % 6 * 24, sy = y + 40 + i / 6 * 22;
+            ItemStack st = minecraft.player.getInventory().getItem(i);
+            button(g, "", sx, sy, 22, 20, i == selected ? 0xFF2A7F8F : 0xFF20202C, () -> selected = n);
+            if (!st.isEmpty()) {
+                g.item(st, sx + 3, sy + 2);
+                g.itemDecorations(font, st, sx + 3, sy + 2);
+            }
+        }
+        if (selected < 0) return;
+        ItemStack st = minecraft.player.getInventory().getItem(selected);
+        if (st.isEmpty() || st.getItem() == Casino.PHONE) return;
+        long sum = (long) Casino.price(st) * st.getCount();
+        button(g, "СДАТЬ ЗА " + sum, x + 8, y + 178, W - 16, 24, 0xFF2E9E6B, () -> { send("sell " + selected); selected = -1; });
     }
 
     private void creditPage(GuiGraphicsExtractor g, int x, int y, int cx) {

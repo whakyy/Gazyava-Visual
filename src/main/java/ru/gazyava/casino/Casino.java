@@ -205,13 +205,26 @@ public class Casino implements ModInitializer {
         if (!p.getInventory().add(stack)) p.level().addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(p.level(), p.getX(), p.getY(), p.getZ(), stack));
     }
 
-    private static boolean takeDiamond(Player p) {
-        Inventory inv = p.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); i++) {
-            ItemStack st = inv.getItem(i);
-            if (st.getItem() == Items.DIAMOND) { st.shrink(1); return true; }
-        }
-        return false;
+    static int price(ItemStack st) {
+        return switch (BuiltInRegistries.ITEM.getKey(st.getItem()).getPath()) {
+            case "nether_star", "elytra" -> 2000;
+            case "enchanted_golden_apple" -> 1000;
+            case "diamond_block" -> 900;
+            case "netherite_ingot" -> 800;
+            case "ancient_debris" -> 600;
+            case "totem_of_undying" -> 500;
+            case "emerald_block" -> 450;
+            case "gold_block" -> 225;
+            case "golden_apple" -> 200;
+            case "netherite_scrap" -> 150;
+            case "diamond" -> 100;
+            case "iron_block" -> 90;
+            case "emerald" -> 50;
+            case "gold_ingot" -> 25;
+            case "iron_ingot" -> 10;
+            case "coal", "copper_ingot", "redstone", "lapis_lazuli" -> 3;
+            default -> 1;
+        };
     }
 
     private static boolean pay(State s, int bet) {
@@ -244,10 +257,28 @@ public class Casino implements ModInitializer {
         if (a[0].equals("take") || a[0].equals("repay") || a[0].equals("work")) return loanAction(server, p, s, a[0]);
         if (a[0].equals("sync") || a[0].equals("info") || s.jailed) return credit(s, "-");
         switch (a[0]) {
-            case "dep":
-                if (!takeDiamond(p)) return "s;" + s.chips + ";Нет алмазов";
-                s.chips = add(s.chips, 100);
-                return "s;" + s.chips + ";+100 фишек";
+            case "sell": {
+                int slot = Integer.parseInt(a[1]);
+                if (slot < 0 || slot > 35) return null;
+                ItemStack st = p.getInventory().getItem(slot);
+                if (st.isEmpty() || st.getItem() == PHONE) return "s;" + s.chips + ";Это нельзя сдать";
+                long sum = (long) price(st) * st.getCount();
+                p.getInventory().setItem(slot, ItemStack.EMPTY);
+                s.chips = add(s.chips, sum);
+                return "s;" + s.chips + ";+" + sum + " фишек";
+            }
+            case "x": {
+                int bet = Integer.parseInt(a[1]);
+                double target = Math.max(1, Math.min(1000, Integer.parseInt(a[2]))) / 10.0;
+                if (!pay(s, bet)) return "s;" + s.chips + ";Не хватает фишек";
+                double roll = 0.97 / (1 - RND.nextDouble());
+                if (roll < 1) roll = 0.1 + RND.nextDouble() * 0.9;
+                roll = Math.floor(Math.min(100, roll) * 100) / 100;
+                // 100x тоже можно выиграть, поэтому на самом верху сравнение включительное
+                long win = roll > target || (target >= 100 && roll >= 100) ? Math.round(bet * target) : 0;
+                s.chips = add(s.chips, win);
+                return "x;" + s.chips + ";" + (win > 0 ? "Выигрыш " + win : "Мимо") + ";" + Math.round(roll * 100);
+            }
             case "wd":
                 if (s.debt > 0) return "s;" + s.chips + ";Сначала верни долг";
                 if (!pay(s, 100)) return "s;" + s.chips + ";Нужно 100 фишек";
