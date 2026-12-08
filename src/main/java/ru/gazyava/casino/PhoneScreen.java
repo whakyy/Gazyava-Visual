@@ -348,7 +348,7 @@ public class PhoneScreen extends Screen {
         }
     }
 
-    private static int color(int n) { return n == 0 ? 0xFF2E9E6B : n % 2 == 1 ? 0xFFB03A48 : 0xFF22222A; }
+    private static int color(int n) { return n == 15 ? 0xFFD4A017 : n == 0 ? 0xFF2E9E6B : n % 2 == 1 ? 0xFFB03A48 : 0xFF22222A; }
 
     private void roulette(GuiGraphicsExtractor g, int x, int y, int cx) {
         double pos = number < 0 ? 0 : number;
@@ -359,18 +359,18 @@ public class PhoneScreen extends Screen {
         g.enableScissor(x + 4, y + 50, x + W - 4, y + 84);
         int base = (int) Math.floor(pos);
         for (int i = base - 4; i <= base + 4; i++) {
-            int n = Math.floorMod(i, 15), px = cx + (int) Math.round((i - pos) * 30) - 14;
+            int n = Math.floorMod(i, 16), px = cx + (int) Math.round((i - pos) * 30) - 14;
             g.fill(px, y + 52, px + 28, y + 82, color(n));
-            center(g, "" + n, px + 14, y + 63, 0xFFFFFFFF);
+            center(g, n == 15 ? "x100" : "" + n, px + 14, y + 63, 0xFFFFFFFF);
         }
         g.disableScissor();
         g.fill(cx - 1, y + 44, cx + 1, y + 54, 0xFFFFD24A);
         betRow(g, x, y + 110);
-        String[] names = {"Красн x2", "Чёрн x2", "0 x14"};
-        int[] colors = {0xFFB03A48, 0xFF33333F, 0xFF2E9E6B};
-        for (int i = 0; i < 3; i++) {
+        String[] names = {"Кр x2", "Чр x2", "0 x14", "x100"};
+        int[] colors = {0xFFB03A48, 0xFF33333F, 0xFF2E9E6B, 0xFFD4A017};
+        for (int i = 0; i < 4; i++) {
             int c = i;
-            button(g, names[i], x + 6 + i * 50, y + 134, 48, 26, colors[i],
+            button(g, names[i], x + 6 + i * 37, y + 134, 36, 26, colors[i],
                 () -> { if (spinStart == 0) send("r " + bet + " " + c); });
         }
     }

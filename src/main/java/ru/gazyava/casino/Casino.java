@@ -393,9 +393,9 @@ public class Casino implements ModInitializer {
             case "r": {
                 int bet = Integer.parseInt(a[1]), color = Integer.parseInt(a[2]);
                 if (!pay(s, bet)) return "s;" + s.chips + ";Не хватает фишек";
-                int n = RND.nextInt(15); // 0 зелёное, нечётные красные, чётные чёрные
-                int got = n == 0 ? 2 : (n % 2 == 1 ? 0 : 1);
-                int win = got == color ? bet * (color == 2 ? 14 : 2) : 0;
+                int n = RND.nextInt(110) == 0 ? 15 : RND.nextInt(15); // 15 золотое x100 // 0 зелёное, нечётные красные, чётные чёрные
+                int got = n == 15 ? 3 : n == 0 ? 2 : (n % 2 == 1 ? 0 : 1);
+                int win = got == color ? bet * (color == 3 ? 100 : color == 2 ? 14 : 2) : 0;
                 s.chips = add(s.chips, win);
                 return "r;" + s.chips + ";" + (win > 0 ? "Выигрыш " + win : "Мимо") + ";" + n;
             }
