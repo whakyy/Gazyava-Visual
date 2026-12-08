@@ -242,7 +242,7 @@ public class Casino implements ModInitializer {
     private static String handle(Player p, State s, String[] a) {
         MinecraftServer server = ((ServerPlayer) p).level().getServer();
         if (a[0].equals("take") || a[0].equals("repay") || a[0].equals("work")) return loanAction(server, p, s, a[0]);
-        if (a[0].equals("sync") || s.jailed) return credit(s, "-");
+        if (a[0].equals("sync") || a[0].equals("info") || s.jailed) return credit(s, "-");
         switch (a[0]) {
             case "dep":
                 if (!takeDiamond(p)) return "s;" + s.chips + ";Нет алмазов";
