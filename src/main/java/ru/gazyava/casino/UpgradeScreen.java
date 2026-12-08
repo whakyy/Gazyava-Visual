@@ -88,9 +88,17 @@ public class UpgradeScreen extends Screen {
             return;
         }
         icon(g, st, x + 50, y + 26, 1.5f);
-        center(g, fit(st.getHoverName().getString(), 94), x + 50, y + 42, 0xFFFFFFFF);
-        center(g, value(st, n) + " E", x + 50, y + 54, color);
+        boolean chipStake = stake && slot == -2;
+        center(g, chipStake ? "Фишки" : fit(st.getHoverName().getString(), 94), x + 50, y + 42, 0xFFFFFFFF);
+        center(g, (chipStake ? n : value(st, n)) + " E", x + 50, y + 54, color);
         if (spinStart != 0) return;
+        if (chipStake) {
+            int all = Math.max(1, PhoneScreen.chips);
+            button(g, "/2", x + 6, y + 70, 20, 16, 0xFF3A4A6A, () -> set(true, n / 2, all));
+            button(g, "x2", x + 30, y + 70, 20, 16, 0xFF3A4A6A, () -> set(true, (int) Math.min(all, n * 2L), all));
+            button(g, "Всё", x + 66, y + 70, 28, 16, 0xFF3A4A6A, () -> set(true, all, all));
+            return;
+        }
         int max = stake ? st.getCount() : st.getMaxStackSize();
         button(g, "-", x + 6, y + 70, 16, 16, 0xFF3A4A6A, () -> set(stake, n - 1, max));
         center(g, "" + n, x + 34, y + 74, 0xFFFFFFFF);
@@ -115,14 +123,18 @@ public class UpgradeScreen extends Screen {
         button(g, "Назад", x + W - 46, y + 4, 40, 12, 0xFF3A4A6A, () -> minecraft.gui.setScreen(new PhoneScreen()));
 
         if (spinStart != 0 && !spinning() && !done) done = true;
-        ItemStack st = slot < 0 ? ItemStack.EMPTY : inv.getItem(slot);
+        boolean byChips = slot == -2;
+        ItemStack st = byChips ? new ItemStack(net.minecraft.world.item.Items.GOLD_NUGGET) : slot < 0 ? ItemStack.EMPTY : inv.getItem(slot);
         if (st.getItem() == Casino.PHONE) st = ItemStack.EMPTY;
         if (spinStart != 0) st = stakeShown;
-        else if (st.isEmpty()) slot = -1;
+        else if (byChips) {
+            count = Math.max(1, Math.min(count, PhoneScreen.chips));
+            if (PhoneScreen.chips <= 0) { slot = -1; st = ItemStack.EMPTY; byChips = false; }
+        } else if (st.isEmpty()) slot = -1;
         else count = Math.max(1, Math.min(count, st.getCount()));
         qty = target.isEmpty() ? 1 : Math.max(1, Math.min(qty, target.getMaxStackSize()));
 
-        long stake = value(st, count), reward = value(target, qty);
+        long stake = byChips ? count : value(st, count), reward = value(target, qty);
         boolean ready = stake > 0 && reward > stake;
         double chance = spinStart != 0 ? spinChance : ready ? Casino.chance(stake, reward) : 0;
 
@@ -189,6 +201,10 @@ public class UpgradeScreen extends Screen {
         search.visible = tab == 1;
         int gx = x + 14, gy = y + (tab == 1 ? 162 : 150);
         if (tab == 0) {
+            button(g, "ФИШКИ", x + 8, gy, 62, 18, byChips ? 0xFF4A8070 : 0xFF8A7414, () -> {
+                if (spinStart == 0 && PhoneScreen.chips > 0) { slot = -2; count = Math.min(100, PhoneScreen.chips); note = ""; }
+            });
+            center(g, "" + PhoneScreen.chips, x + 39, gy + 22, GOLD);
             for (int i = 0; i < 36; i++) {
                 int n = i;
                 ItemStack it = inv.getItem(i);

@@ -352,11 +352,14 @@ public class Casino implements ModInitializer {
             }
             case "up": {
                 int slot = Integer.parseInt(a[1]);
-                if (slot < 0 || slot > 35 || PENDING.containsKey(p.getUUID())) return null;
-                ItemStack st = p.getInventory().getItem(slot);
-                if (st.isEmpty() || st.getItem() == PHONE) return "s;" + s.chips + ";Это нельзя ставить";
-                int count = Math.max(1, Math.min(st.getCount(), Integer.parseInt(a[2])));
-                long stake = (long) price(st) * count;
+                boolean byChips = slot == -2;
+                if ((!byChips && (slot < 0 || slot > 35)) || PENDING.containsKey(p.getUUID())) return null;
+                ItemStack st = byChips ? ItemStack.EMPTY : p.getInventory().getItem(slot);
+                if (!byChips && (st.isEmpty() || st.getItem() == PHONE)) return "s;" + s.chips + ";Это нельзя ставить";
+                if (byChips && s.debt > 0) return "s;" + s.chips + ";Сначала верни долг";
+                int count = Math.max(1, Math.min(byChips ? Math.max(1, s.chips) : st.getCount(), Integer.parseInt(a[2])));
+                if (byChips && count > s.chips) return "s;" + s.chips + ";Не хватает фишек";
+                long stake = byChips ? count : (long) price(st) * count;
                 for (Item item : rewards()) {
                     if (!BuiltInRegistries.ITEM.getKey(item).toString().equals(a[3])) continue;
                     ItemStack prize = new ItemStack(item);
@@ -365,7 +368,7 @@ public class Casino implements ModInitializer {
                     if (value <= stake) return "s;" + s.chips + ";Выбери подороже";
                     double r = RND.nextDouble();
                     boolean win = r < chance(stake, value);
-                    st.shrink(count);
+                    if (byChips) s.chips -= count; else st.shrink(count);
                     if (win) PENDING.put(p.getUUID(), new Prize(prize, server.getTickCount() + 74));
                     return "u;" + s.chips + ";" + (win ? 1 : 0) + ";" + (int) (r * 100000);
                 }

@@ -16,7 +16,8 @@ import java.util.Locale;
 public class PhoneScreen extends Screen {
     private static final int W = 160, H = 230;
     private static final int[] BETS = {10, 100, 1000, 10000};
-    private static int page, chips, bet = 10, mines = 3;
+    static int chips;
+    private static int page, bet = 10, mines = 3;
     private static String msg = " ";
     private static boolean playing;
     private static int opened, board, mineMult = 100;
@@ -33,6 +34,9 @@ public class PhoneScreen extends Screen {
     private static int target = 20, roll = -1, selected = -1;
     private static long guessStart, wStart;
     private static int wIndex = -1;
+    private static double rOff, wOff;
+
+    private static double offset() { return (Math.random() - 0.5) * 0.86; }
     private final List<int[]> zones = new ArrayList<>();
     private final List<Runnable> actions = new ArrayList<>();
     private int mx, my;
@@ -66,10 +70,10 @@ public class PhoneScreen extends Screen {
                 nextChips = c; nextMsg = a[2]; roll = Integer.parseInt(a[3]);
                 chips -= bet; msg = "Крутим..."; guessStart = System.currentTimeMillis();
             }
-            case "u" -> UpgradeScreen.result(a[2].equals("1"), Integer.parseInt(a[3]));
+            case "u" -> { chips = c; UpgradeScreen.result(a[2].equals("1"), Integer.parseInt(a[3])); }
             case "w" -> {
                 nextChips = c; nextMsg = a[2]; wIndex = Integer.parseInt(a[3]);
-                chips -= bet; msg = "Крутим..."; wStart = System.currentTimeMillis();
+                chips -= bet; msg = "Крутим..."; wStart = System.currentTimeMillis(); wOff = offset();
             }
             case "m" -> {
                 chips = c; msg = a[2]; playing = a[3].equals("1");
@@ -77,7 +81,7 @@ public class PhoneScreen extends Screen {
             }
             case "r" -> {
                 nextChips = c; nextMsg = a[2]; number = Integer.parseInt(a[3]);
-                chips -= bet; msg = "Крутим..."; spinStart = System.currentTimeMillis();
+                chips -= bet; msg = "Крутим..."; spinStart = System.currentTimeMillis(); rOff = offset();
             }
             case "c" -> {
                 chips = c; msg = a[2]; rocket = Integer.parseInt(a[3]); rocketMult = Integer.parseInt(a[4]);
@@ -196,10 +200,10 @@ public class PhoneScreen extends Screen {
 
     private void wheelPage(GuiGraphicsExtractor g, int x, int y, int cx) {
         int n = Casino.WHEEL.length;
-        double pos = wIndex < 0 ? 0 : wIndex;
+        double pos = wIndex < 0 ? 0 : wIndex + wOff;
         if (wStart != 0) {
             double t = Math.min(1, (System.currentTimeMillis() - wStart) / 3000.0);
-            pos = wIndex - 55 * Math.pow(1 - t, 3);
+            pos = wIndex + wOff - 55 * Math.pow(1 - t, 3);
         }
         g.enableScissor(x + 4, y + 34, x + W - 4, y + 72);
         int base = (int) Math.floor(pos);
@@ -314,10 +318,10 @@ public class PhoneScreen extends Screen {
     private static int color(int n) { return n == 15 ? 0xFFD4A017 : n == 0 ? 0xFF2E9E6B : n % 2 == 1 ? 0xFFB03A48 : 0xFF22222A; }
 
     private void roulette(GuiGraphicsExtractor g, int x, int y, int cx) {
-        double pos = number < 0 ? 0 : number;
+        double pos = number < 0 ? 0 : number + rOff;
         if (spinStart != 0) {
             double t = Math.min(1, (System.currentTimeMillis() - spinStart) / 3000.0);
-            pos = number - 60 * Math.pow(1 - t, 3); // лента из 15 ячеек, останавливается на выпавшем числе
+            pos = number + rOff - 60 * Math.pow(1 - t, 3); // лента из 15 ячеек, останавливается на выпавшем числе
         }
         g.enableScissor(x + 4, y + 50, x + W - 4, y + 84);
         int base = (int) Math.floor(pos);
