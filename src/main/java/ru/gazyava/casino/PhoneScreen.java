@@ -187,7 +187,7 @@ public class PhoneScreen extends Screen {
     }
 
     private static int wheelColor(int i) {
-        return i < 2 ? 0xFF4A4A58 : i < 5 ? 0xFF2E7D55 : i < 7 ? 0xFF3A5BB0 : i < 9 ? 0xFF7B3FB0 : 0xFFD4A017;
+        return i < 1 ? 0xFF4A4A58 : i < 4 ? 0xFF2E7D55 : i < 6 ? 0xFF3A5BB0 : i < 8 ? 0xFF7B3FB0 : 0xFFD4A017;
     }
 
     private static String wheelName(int i) {
