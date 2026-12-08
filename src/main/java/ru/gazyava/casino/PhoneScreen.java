@@ -212,11 +212,10 @@ public class PhoneScreen extends Screen {
         g.disableScissor();
         g.fill(cx - 1, y + 28, cx + 1, y + 40, 0xFFFFD24A);
         for (int i = 0; i < n; i++) {
-            int px = x + 8 + i % 3 * 50, py = y + 82 + i / 3 * 15;
+            int px = x + 10 + i % 2 * 76, py = y + 80 + i / 2 * 12;
             g.fill(px, py + 1, px + 5, py + 6, wheelColor(i));
             double pct = Casino.WEIGHTS[i] / 100.0;
-            g.text(font, wheelName(i), px + 7, py, 0xFFFFFFFF, false);
-            g.text(font, (pct >= 1 ? "" + Math.round(pct) : "" + pct) + "%", px + 7, py + 7, 0xFF9090A8, false);
+            g.text(font, wheelName(i) + " - " + (pct >= 1 ? "" + Math.round(pct) : "" + pct) + "%", px + 8, py, 0xFFFFFFFF, false);
         }
         betRow(g, x, y + 158);
         button(g, "КРУТИТЬ", x + 8, y + 180, W - 16, 24, 0xFF2E9E6B,
