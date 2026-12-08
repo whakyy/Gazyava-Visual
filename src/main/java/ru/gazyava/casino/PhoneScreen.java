@@ -26,6 +26,8 @@ public class PhoneScreen extends Screen {
     private static int rocket, rocketMult = 100;
     private static long rocketStart;
     private long lastPoll, lastInfo;
+    private static long zeusStart;
+    private static int zeusStrikes;
     private static int debt, secs, limit = 500, level = 1;
     private static boolean jailed;
     private static int target = 20, roll = -1, selected = -1;
@@ -45,7 +47,7 @@ public class PhoneScreen extends Screen {
     }
 
     static void reset() {
-        page = 0; jailed = false; debt = 0; msg = " "; playing = false; opened = board = 0; number = -1; spinStart = 0; rocket = 0; roll = -1; guessStart = 0; selected = -1; upSlot = -1; upRoll = -1; upStart = 0; wIndex = -1; wStart = 0;
+        page = 0; jailed = false; debt = 0; msg = " "; playing = false; opened = board = 0; number = -1; spinStart = 0; rocket = 0; roll = -1; guessStart = 0; selected = -1; upSlot = -1; upRoll = -1; upStart = 0; wIndex = -1; wStart = 0; zeusStart = 0;
     }
 
     private static void send(String s) { ClientPlayNetworking.send(new Net.Req(s)); }
@@ -142,9 +144,11 @@ public class PhoneScreen extends Screen {
         }
         if (wStart != 0 && System.currentTimeMillis() - wStart > 3000) {
             wStart = 0; chips = nextChips; msg = nextMsg;
+            if (wIndex == Casino.WHEEL.length - 1) zeus();
         }
         if (spinStart != 0 && System.currentTimeMillis() - spinStart > 3000) {
             spinStart = 0; chips = nextChips; msg = nextMsg;
+            if (number == 15) zeus();
         }
         if (System.currentTimeMillis() - lastInfo > 1000) { lastInfo = System.currentTimeMillis(); send("info"); }
         round(g, x + 4, y + 4, W - 30, 16, 0x80000000);
@@ -162,6 +166,7 @@ public class PhoneScreen extends Screen {
         else if (page == 6) sellPage(g, x, y, cx);
         else if (page == 7) upgradePage(g, x, y, cx);
         else wheelPage(g, x, y, cx);
+        if (zeusStart != 0) zeusShow(g);
     }
 
     private void menu(GuiGraphicsExtractor g, int x, int y) {
@@ -462,8 +467,143 @@ public class PhoneScreen extends Screen {
 
     private static String fmt(double d) { return String.format(Locale.ROOT, "%.2f", d); }
 
+    private static void zeus() { zeusStart = System.currentTimeMillis(); zeusStrikes = 0; }
+
+    private static final String[] ZEUS = {
+        ".........Y..Y..Y..Y.........",
+        ".........YY.YY.YY.Y.........",
+        ".........YYYYYYYYYY.........",
+        "........WWWWWWWWWWWW.....LL.",
+        ".......WWWWWWWWWWWWWW...LL..",
+        ".......WWSSSSSSSSSSWW..LL...",
+        ".......WSWWSSSSSWWSSW.LL....",
+        ".......WSSCCSSSSCCSSWLLLLLL.",
+        ".......WSSSSSSSSSSSSW...LL..",
+        ".......WWSSSSDDSSSSWW..LL...",
+        ".......WWWWWWWWWWWWWW.LL....",
+        "......WWWWWDDDDDDWWWWWL.....",
+        "...SSSWWWWWWWWWWWWWWSSS.....",
+        "..SSSSSWWWWWWWWWWWWSSSSS....",
+        ".SSSSSSSWWWWWWWWWWSSSSSS....",
+        ".SSS.SSSSWWWWWWWWSSSS.......",
+        ".SSS.SSSSSWWWWWWSSSSS.......",
+        ".YYY..TTSSSWWWWSSSTT........",
+        ".SSS..TTTSSSWWSSSTTT........",
+        "......TTTTSSSSSSTTTT........",
+        "......YYYYYYYYYYYYYY........",
+        ".....TTTTTTTTTTTTTTTT.......",
+        ".....TTTGTTTTTTTTGTTT.......",
+        "....TTTTGTTTTTTTTGTTTT......",
+    };
+
+    /** Молния ломаной линией от верха экрана. */
+    private static void bolt(GuiGraphicsExtractor g, int bx, int toY, long seed) {
+        java.util.Random r = new java.util.Random(seed);
+        for (int by = 0; by < toY; by += 6) {
+            int nx = bx + r.nextInt(17) - 8;
+            int a = Math.min(bx, nx), b = Math.max(bx, nx);
+            g.fill(a - 1, by, b + 3, by + 7, 0x6060A0FF);
+            g.fill(a, by + 2, b + 2, by + 4, 0xFFFFFFFF);
+            g.fill(nx, by, nx + 2, by + 7, 0xFFFFF6A0);
+            bx = nx;
+        }
+    }
+
+    private void zeusShow(GuiGraphicsExtractor g) {
+        long ms = System.currentTimeMillis() - zeusStart;
+        if (ms > 7000) { zeusStart = 0; return; }
+        zones.clear(); actions.clear();
+        g.nextStratum();
+        int cx = width / 2, cy = height / 2;
+        g.fillGradient(0, 0, width, height, 0xF0050518, 0xF02A1050);
+
+        // удары грома: в начале, при падении x100, при падении Зевса и дважды после
+        long[] strikes = {0, 900, 2200, 3200, 4200};
+        if (zeusStrikes < strikes.length && ms >= strikes[zeusStrikes]) {
+            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER, 1f));
+            if (zeusStrikes == 2) minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                net.minecraft.sounds.SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1f));
+            zeusStrikes++;
+        }
+        long since = zeusStrikes > 0 ? ms - strikes[zeusStrikes - 1] : 0;
+
+        var pose = g.pose();
+        pose.pushMatrix();
+        if (since < 350) pose.translate((float) (Math.sin(ms * 0.9) * 5), (float) (Math.cos(ms * 1.3) * 5));
+
+        // лучи вокруг центра
+        if (ms > 2200) {
+            for (int i = 0; i < 16; i++) {
+                double ang = i * Math.PI / 8 + ms / 900.0;
+                for (int r = 30; r < Math.max(width, height) / 2 + 40; r += 7) {
+                    int px = cx + (int) (Math.cos(ang) * r), py = cy + (int) (Math.sin(ang) * r);
+                    g.fill(px, py, px + 4, py + 4, 0x50FFD24A);
+                }
+            }
+        }
+        if (since < 300) {
+            for (int i = 0; i < 4; i++) bolt(g, (int) ((i + 0.5) * width / 4), height, zeusStrikes * 31L + i + ms / 70);
+        }
+
+        // искры-монеты
+        for (int i = 0; i < 60 && ms > 2200; i++) {
+            int px = (i * 73) % Math.max(1, width), py = (int) ((i * 41 + (ms - 2200) / (3 + i % 4)) % Math.max(1, height));
+            g.fill(px, py, px + 3, py + 4, i % 3 == 0 ? 0xFFFFFFFF : 0xFFFFC830);
+        }
+
+        // Зевс падает следом и зависает сверху
+        if (ms > 1500) {
+            double t = Math.min(1, (ms - 1500) / 700.0);
+            float scale = Math.max(1, Math.min(width / 40f, height * 0.62f / ZEUS.length));
+            float h = ZEUS.length * scale;
+            float zy = (float) (-h + (h + height * 0.03f) * t * t) + (t >= 1 ? (float) Math.sin(ms / 250.0) * 3 : 0);
+            pose.pushMatrix();
+            pose.translate(cx - 13.5f * scale, zy);
+            pose.scale(scale, scale);
+            for (int row = 0; row < ZEUS.length; row++) {
+                for (int col = 0; col < ZEUS[row].length(); col++) {
+                    int color = switch (ZEUS[row].charAt(col)) {
+                        case 'Y' -> 0xFFFFC830;
+                        case 'W' -> 0xFFF4F4FF;
+                        case 'S' -> 0xFFE8B088;
+                        case 'D' -> 0xFF8A5A50;
+                        case 'C' -> since < 500 ? 0xFFFFFFFF : 0xFF40D8FF;
+                        case 'T' -> 0xFFD8D8F0;
+                        case 'G' -> 0xFFB89030;
+                        case 'L' -> (ms / 90) % 2 == 0 ? 0xFFFFFF80 : 0xFFFFFFFF;
+                        default -> 0;
+                    };
+                    if (color != 0) g.fill(col, row, col + 1, row + 1, color);
+                }
+            }
+            pose.popMatrix();
+        }
+
+        // огромный x100 с неба с отскоком
+        double t = Math.min(1, ms / 900.0);
+        double bounce = ms > 900 && ms < 1500 ? -Math.sin((ms - 900) / 600.0 * Math.PI) * height * 0.08 : 0;
+        float ty = (float) (-60 + (height * 0.78 + 60) * t * t + bounce);
+        for (int i = 1; i <= 6 && t < 1; i++) g.fill(cx - 40 + i * 12, (int) ty - 60 - i * 7, cx - 36 + i * 12, (int) ty - 20, 0x80FFD24A);
+        float size = Math.min(width / 40f, 7f) + (ms > 2200 ? (float) Math.sin(ms / 120.0) * 0.4f : 0);
+        pose.pushMatrix();
+        pose.translate(cx, ty);
+        pose.scale(size, size);
+        center(g, "x100", 1, -3, 0xFF7A2000);
+        center(g, "x100", 0, -4, (ms / 150) % 2 == 0 ? 0xFFFFE860 : 0xFFFFA020);
+        pose.popMatrix();
+        pose.popMatrix();
+
+        if (since < 120) g.fill(0, 0, width, height, 0xB0FFFFFF);
+        if (ms > 2500) center(g, "ЗЕВС БЛАГОСЛОВИЛ ТЕБЯ!", cx, height - 14, 0xFFFFFFFF);
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (zeusStart != 0) {
+            if (System.currentTimeMillis() - zeusStart > 2500) zeusStart = 0;
+            return true;
+        }
         for (int i = 0; i < zones.size(); i++) {
             int[] z = zones.get(i);
             if (event.x() >= z[0] && event.x() < z[0] + z[2] && event.y() >= z[1] && event.y() < z[1] + z[3]) {
