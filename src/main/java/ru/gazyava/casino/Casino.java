@@ -288,9 +288,9 @@ public class Casino implements ModInitializer {
         };
     }
 
-    // икс-рулетка: множители в десятых и их шансы из 10000 (возврат в среднем 96%)
+    // икс-рулетка: множители в десятых и их шансы из 10000 (возврат в среднем 114%)
     static final int[] WHEEL = {5, 10, 15, 20, 30, 50, 100, 250, 500, 1000};
-    static final int[] WEIGHTS = {6400, 1900, 900, 500, 170, 70, 38, 13, 6, 3};
+    static final int[] WEIGHTS = {4500, 2700, 1600, 800, 250, 90, 40, 12, 5, 3};
 
     private static java.util.List<Item> rewards;
 
