@@ -274,6 +274,24 @@ public class Casino implements ModInitializer {
         };
     }
 
+    private static java.util.List<Item> rewards;
+
+    /** Предметы, которые можно выиграть на колесе, от дешёвых к дорогим. */
+    static java.util.List<Item> rewards() {
+        if (rewards == null) {
+            java.util.List<Item> list = new java.util.ArrayList<>();
+            for (Item item : BuiltInRegistries.ITEM) {
+                String id = BuiltInRegistries.ITEM.getKey(item).toString();
+                if (item != PHONE && (PRICES.containsKey(id) || basePrice(id.substring(id.indexOf(':') + 1)) > 20)) list.add(item);
+            }
+            list.sort(java.util.Comparator.comparingInt(i -> price(new ItemStack(i))));
+            rewards = list;
+        }
+        return rewards;
+    }
+
+    static double chance(long stake, long reward) { return Math.min(0.95, 0.85 * stake / reward); }
+
     private static boolean pay(State s, int bet) {
         if (bet <= 0 || s.chips < bet) return false;
         s.chips -= bet;
@@ -313,6 +331,24 @@ public class Casino implements ModInitializer {
                 p.getInventory().setItem(slot, ItemStack.EMPTY);
                 s.chips = add(s.chips, sum);
                 return "s;" + s.chips + ";+" + sum + " фишек";
+            }
+            case "up": {
+                int slot = Integer.parseInt(a[1]);
+                if (slot < 0 || slot > 35) return null;
+                ItemStack st = p.getInventory().getItem(slot);
+                if (st.isEmpty() || st.getItem() == PHONE) return "s;" + s.chips + ";Это нельзя ставить";
+                long stake = (long) price(st) * st.getCount();
+                for (Item item : rewards()) {
+                    if (!BuiltInRegistries.ITEM.getKey(item).toString().equals(a[2])) continue;
+                    long value = price(new ItemStack(item));
+                    if (value <= stake) return "s;" + s.chips + ";Выбери подороже";
+                    double r = RND.nextDouble();
+                    boolean win = r < chance(stake, value);
+                    p.getInventory().setItem(slot, ItemStack.EMPTY);
+                    if (win) give(p, new ItemStack(item));
+                    return "u;" + s.chips + ";" + (win ? "АПГРЕЙД УДАЛСЯ!" : "Сгорело...") + ";" + (int) (r * 100000);
+                }
+                return null;
             }
             case "x": {
                 int bet = Integer.parseInt(a[1]);
