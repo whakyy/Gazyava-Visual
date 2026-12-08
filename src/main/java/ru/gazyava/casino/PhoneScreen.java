@@ -15,7 +15,7 @@ import java.util.Locale;
 /** Экран телефона: меню, мины, рулетка, ракета. */
 public class PhoneScreen extends Screen {
     private static final int W = 160, H = 230;
-    private static final int[] BETS = {10, 50, 100, 500};
+    private static final int[] BETS = {10, 100, 1000, 10000};
     private static int page, chips, bet = 10, mines = 3;
     private static String msg = " ";
     private static boolean playing;
@@ -154,7 +154,7 @@ public class PhoneScreen extends Screen {
             g.item(icons[i], bx + 27, by + 10);
             center(g, names[i], bx + 35, by + 36, 0xFFFFFFFF);
         }
-        button(g, "Вывести: 100 = алмаз", x + 8, y + 196, W - 16, 15, 0xFF2A2A36, () -> send("wd"));
+        button(g, "Вывести: 2000 = алмаз", x + 8, y + 196, W - 16, 15, 0xFF2A2A36, () -> send("wd"));
     }
 
     private void guessPage(GuiGraphicsExtractor g, int x, int y, int cx) {

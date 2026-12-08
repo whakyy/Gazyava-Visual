@@ -205,9 +205,23 @@ public class Casino implements ModInitializer {
         if (!p.getInventory().add(stack)) p.level().addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(p.level(), p.getX(), p.getY(), p.getZ(), stack));
     }
 
+    private static final Map<String, Double> PRICES = loadPrices();
+
+    private static Map<String, Double> loadPrices() {
+        Map<String, Double> map = new HashMap<>();
+        try (var in = Casino.class.getResourceAsStream("/casino_prices.json")) {
+            var json = com.google.gson.JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+            json.getAsJsonObject().entrySet().forEach(e -> map.put(e.getKey(), e.getValue().getAsDouble()));
+        } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+        return map;
+    }
+
     /** Цена одной штуки: по материалам крафта, изношенные вещи дешевле. */
     static int price(ItemStack st) {
-        int full = basePrice(BuiltInRegistries.ITEM.getKey(st.getItem()).getPath());
+        String id = BuiltInRegistries.ITEM.getKey(st.getItem()).toString();
+        Double known = PRICES.get(id);
+        int full = known != null ? (int) Math.max(1, Math.round(known))
+            : basePrice(id.substring(id.indexOf(':') + 1));
         if (st.getMaxDamage() <= 0) return full;
         return Math.max(1, (int) ((long) full * (st.getMaxDamage() - st.getDamageValue()) / st.getMaxDamage()));
     }
@@ -218,45 +232,45 @@ public class Casino implements ModInitializer {
         for (int i = 0; i < gear.length; i++) {
             if (!id.endsWith(gear[i])) continue;
             String m = id.substring(0, id.length() - gear[i].length());
-            if (m.equals("netherite")) return count[i] * 100 + 800;
+            if (m.equals("netherite")) return count[i] * 2000 + 24000;
             int unit = switch (m) {
-                case "diamond" -> 100;
-                case "golden" -> 25;
-                case "iron", "chainmail" -> 10;
-                case "copper" -> 3;
-                default -> 1;
+                case "diamond" -> 2000;
+                case "golden" -> 500;
+                case "iron", "chainmail" -> 120;
+                case "copper" -> 40;
+                default -> 20;
             };
             return count[i] * unit;
         }
         return switch (id) {
-            case "dragon_egg" -> 5000;
-            case "nether_star", "elytra", "heavy_core" -> 2000;
-            case "beacon" -> 2100;
-            case "mace" -> 2200;
-            case "netherite_block" -> 7200;
-            case "enchanted_golden_apple" -> 1000;
-            case "diamond_block" -> 900;
-            case "netherite_ingot" -> 800;
-            case "trident" -> 700;
-            case "netherite_upgrade_smithing_template", "ancient_debris" -> 600;
-            case "totem_of_undying" -> 500;
-            case "emerald_block" -> 450;
-            case "shulker_box" -> 410;
-            case "enchanting_table" -> 250;
-            case "gold_block" -> 225;
-            case "golden_apple", "shulker_shell", "wither_skeleton_skull" -> 200;
-            case "netherite_scrap" -> 150;
-            case "diamond" -> 100;
-            case "iron_block" -> 90;
-            case "anvil" -> 310;
-            case "emerald", "heart_of_the_sea" -> 50;
-            case "ender_chest", "ghast_tear" -> 40;
-            case "gold_ingot", "raw_gold", "ender_eye" -> 25;
-            case "ender_pearl", "blaze_rod" -> 15;
-            case "iron_ingot", "raw_iron" -> 10;
-            case "obsidian", "quartz", "slime_ball" -> 5;
-            case "coal", "copper_ingot", "raw_copper", "redstone", "lapis_lazuli", "gunpowder" -> 3;
-            default -> 1;
+            case "dragon_egg" -> 100000;
+            case "nether_star", "elytra", "heavy_core" -> 40000;
+            case "beacon" -> 42000;
+            case "mace" -> 44000;
+            case "netherite_block" -> 144000;
+            case "enchanted_golden_apple" -> 20000;
+            case "diamond_block" -> 18000;
+            case "netherite_ingot" -> 16000;
+            case "trident" -> 14000;
+            case "netherite_upgrade_smithing_template", "ancient_debris" -> 12000;
+            case "totem_of_undying" -> 10000;
+            case "emerald_block" -> 9000;
+            case "shulker_box" -> 8200;
+            case "enchanting_table" -> 5000;
+            case "gold_block" -> 4500;
+            case "golden_apple", "shulker_shell", "wither_skeleton_skull" -> 4000;
+            case "netherite_scrap" -> 3000;
+            case "diamond" -> 2000;
+            case "iron_block" -> 1800;
+            case "anvil" -> 6200;
+            case "emerald", "heart_of_the_sea" -> 1000;
+            case "ender_chest", "ghast_tear" -> 800;
+            case "gold_ingot", "raw_gold", "ender_eye" -> 500;
+            case "ender_pearl", "blaze_rod" -> 300;
+            case "iron_ingot", "raw_iron" -> 200;
+            case "obsidian", "quartz", "slime_ball" -> 100;
+            case "coal", "copper_ingot", "raw_copper", "redstone", "lapis_lazuli", "gunpowder" -> 60;
+            default -> 20;
         };
     }
 
@@ -314,7 +328,7 @@ public class Casino implements ModInitializer {
             }
             case "wd":
                 if (s.debt > 0) return "s;" + s.chips + ";Сначала верни долг";
-                if (!pay(s, 100)) return "s;" + s.chips + ";Нужно 100 фишек";
+                if (!pay(s, 2000)) return "s;" + s.chips + ";Нужно 2000 фишек";
                 give(p, new ItemStack(Items.DIAMOND));
                 return "s;" + s.chips + ";Получен алмаз";
             case "mstart": {
