@@ -156,10 +156,10 @@ public class PhoneScreen extends Screen {
     }
 
     private void menu(GuiGraphicsExtractor g, int x, int y) {
-        String[] names = {"МИНЫ", "РУЛЕТКА", "РАКЕТА", "УГАДАЙ X", "КРЕДИТ", "СКУПКА", "АПГРЕЙД", "АЛМАЗ 2000"};
-        int[] colors = {0xFFB03A48, 0xFF2E7D55, 0xFF3A5BB0, 0xFF7B3FB0, 0xFFB07A20, 0xFF2A7F8F, 0xFFB0447F, 0xFF33333F};
+        String[] names = {"МИНЫ", "РУЛЕТКА", "РАКЕТА", "КРЕДИТ", "УГАДАЙ X", "СКУПКА", "АПГРЕЙД", "АЛМАЗ 2000"};
+        int[] colors = {0xFFB03A48, 0xFF2E7D55, 0xFF3A5BB0, 0xFFB07A20, 0xFF7B3FB0, 0xFF2A7F8F, 0xFFB0447F, 0xFF33333F};
         ItemStack[] icons = {new ItemStack(Items.TNT), new ItemStack(Items.COMPASS), new ItemStack(Items.FIREWORK_ROCKET),
-            new ItemStack(Items.ENDER_EYE), new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.CHEST),
+            new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.ENDER_EYE), new ItemStack(Items.CHEST),
             new ItemStack(Items.NETHER_STAR), new ItemStack(Items.DIAMOND)};
         for (int i = 0; i < 8; i++) {
             int p = i == 6 ? 7 : i + 1, bx = x + 8 + i % 2 * 74, by = y + 24 + i / 2 * 47;
