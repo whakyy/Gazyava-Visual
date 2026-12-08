@@ -1,6 +1,10 @@
 package ru.gazyava.casino;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -47,6 +51,11 @@ public class Casino implements ModInitializer {
         boolean playing, flying;
         long start;
         double crash;
+        int level, debt, left, jx, jz;
+        boolean jailed;
+        String home = "minecraft:overworld";
+        double hx, hy, hz;
+        long worked;
     }
     private static final Map<UUID, State> STATES = new HashMap<>();
 
@@ -65,17 +74,131 @@ public class Casino implements ModInitializer {
         }));
 
         ServerPlayNetworking.registerGlobalReceiver(Net.Req.TYPE, (payload, ctx) -> {
-            Player p = ctx.player();
-            Path file = ctx.server().getWorldPath(LevelResource.ROOT).resolve("casino_" + p.getUUID() + ".txt");
-            // Состояние держится в памяти, фишки и текущая ставка пишутся в мир
-            State s = STATES.computeIfAbsent(p.getUUID(), id -> new State());
-            try {
-                s.chips = Files.exists(file) ? Integer.parseInt(Files.readString(file).trim()) : 1000;
-            } catch (IOException | NumberFormatException e) { s.chips = 1000; }
-            String res = handle(p, s, payload.s().split(" "));
-            try { Files.writeString(file, Integer.toString(s.chips)); } catch (IOException ignored) {}
+            State s = state(ctx.server(), ctx.player());
+            String res = handle(ctx.player(), s, payload.s().split(" "));
+            save(ctx.server(), ctx.player(), s);
             if (res != null) ServerPlayNetworking.send(ctx.player(), new Net.Res(res));
         });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> STATES.clear());
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (server.getTickCount() % 20 != 0) return;
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) tick(server, p);
+        });
+    }
+
+    private static Path file(MinecraftServer server, Player p) {
+        return server.getWorldPath(LevelResource.ROOT).resolve("casino_" + p.getUUID() + ".txt");
+    }
+
+    private static State state(MinecraftServer server, Player p) {
+        return STATES.computeIfAbsent(p.getUUID(), id -> {
+            State s = new State();
+            try {
+                String[] a = Files.readString(file(server, p)).trim().split(" ");
+                s.chips = Integer.parseInt(a[0]);
+                if (a.length > 10) {
+                    s.level = Integer.parseInt(a[1]); s.debt = Integer.parseInt(a[2]); s.left = Integer.parseInt(a[3]);
+                    s.jailed = a[4].equals("1"); s.jx = Integer.parseInt(a[5]); s.jz = Integer.parseInt(a[6]);
+                    s.home = a[7]; s.hx = Double.parseDouble(a[8]); s.hy = Double.parseDouble(a[9]); s.hz = Double.parseDouble(a[10]);
+                }
+            } catch (IOException | NumberFormatException ignored) {}
+            return s;
+        });
+    }
+
+    private static void save(MinecraftServer server, Player p, State s) {
+        try {
+            Files.writeString(file(server, p), s.chips + " " + s.level + " " + s.debt + " " + s.left + " "
+                + (s.jailed ? 1 : 0) + " " + s.jx + " " + s.jz + " " + s.home + " " + s.hx + " " + s.hy + " " + s.hz);
+        } catch (IOException ignored) {}
+    }
+
+    private static void run(MinecraftServer server, String dim, String cmd) {
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+            "execute in " + dim + " run " + cmd);
+    }
+
+    /** Раз в секунду: таймер долга, захват коллекторами и возврат сбежавших в подвал. */
+    private static void tick(MinecraftServer server, ServerPlayer p) {
+        State s = state(server, p);
+        if (s.debt <= 0 || !p.isAlive()) return;
+        String name = p.getScoreboardName();
+        String dim = p.level().dimension().identifier().toString();
+        if (!s.jailed) {
+            if (--s.left > 0) {
+                if (s.left == 60) run(server, dim, "title " + name + " actionbar {text:\"Коллекторы будут через минуту!\",color:\"red\"}");
+            } else {
+                s.jailed = true;
+                s.level = 0;
+                s.playing = false;
+                s.flying = false;
+                s.debt += s.debt / 2;
+                jail(server, p, s);
+            }
+            save(server, p, s);
+        } else if (!dim.equals(s.home) || p.distanceToSqr(s.jx + 0.5, 201, s.jz - 0.5) > 25) {
+            jail(server, p, s);
+            save(server, p, s);
+        }
+    }
+
+    private static void jail(MinecraftServer server, ServerPlayer p, State s) {
+        String name = p.getScoreboardName();
+        s.home = p.level().dimension().identifier().toString();
+        s.hx = p.getX(); s.hy = p.getY(); s.hz = p.getZ();
+        // Подвал строится над игроком: эти чанки точно загружены
+        int x = p.getBlockX(), z = p.getBlockZ();
+        s.jx = x; s.jz = z;
+        run(server, s.home, "fill " + (x - 3) + " 200 " + (z - 3) + " " + (x + 3) + " 205 " + (z + 3) + " bedrock hollow");
+        run(server, s.home, "fill " + (x - 2) + " 201 " + z + " " + (x + 2) + " 204 " + z + " barrier");
+        run(server, s.home, "setblock " + (x - 2) + " 200 " + (z - 1) + " glowstone");
+        run(server, s.home, "setblock " + (x + 2) + " 200 " + (z + 1) + " glowstone");
+        run(server, s.home, "tp " + name + " " + (x + 0.5) + " 201 " + (z - 0.5) + " 0 0");
+        removeCollectors(server, s);
+        for (int dx = -1; dx <= 1; dx += 2)
+            run(server, s.home, "summon vindicator " + (x + dx + 0.5) + " 201 " + (z + 1.5)
+                + " {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Silent:1b,Rotation:[180f,0f],CustomName:\"Коллектор\",CustomNameVisible:1b,Tags:[\"casino_col\"]}");
+        run(server, s.home, "title " + name + " title {text:\"КОЛЛЕКТОРЫ\",color:\"red\"}");
+        run(server, s.home, "playsound minecraft:entity.vindicator.celebrate master " + name);
+        run(server, s.home, "tellraw " + name + " {text:\"Ты в долговом подвале. Открой телефон и отрабатывай долг.\",color:\"red\"}");
+    }
+
+    private static void removeCollectors(MinecraftServer server, State s) {
+        run(server, s.home, "kill @e[tag=casino_col,x=" + s.jx + ",y=201,z=" + s.jz + ",distance=..8]");
+    }
+
+    private static int limit(State s) { return 500 << s.level; }
+
+    private static String credit(State s, String msg) {
+        return "k;" + s.chips + ";" + msg + ";" + s.debt + ";" + s.left + ";" + limit(s) + ";" + (s.level + 1) + ";" + (s.jailed ? 1 : 0);
+    }
+
+    private static String loanAction(MinecraftServer server, Player p, State s, String action) {
+        switch (action) {
+            case "take":
+                if (s.debt > 0) return credit(s, "Сначала верни долг");
+                s.chips = add(s.chips, limit(s));
+                s.debt = limit(s) * 6 / 5;
+                s.left = 600;
+                return credit(s, "Деньги выданы");
+            case "repay":
+                if (s.debt <= 0) return credit(s, "Долга нет");
+                if (!pay(s, s.debt)) return credit(s, "Не хватает фишек");
+                s.debt = 0;
+                s.level = Math.min(6, s.level + 1);
+                return credit(s, "Лимит повышен!");
+            case "work":
+                if (!s.jailed || System.currentTimeMillis() - s.worked < 400) return null;
+                s.worked = System.currentTimeMillis();
+                s.debt = Math.max(0, s.debt - 25);
+                if (s.debt > 0) return credit(s, "+25 в счёт долга");
+                s.jailed = false;
+                removeCollectors(server, s);
+                run(server, s.home, "tp " + p.getScoreboardName() + " " + s.hx + " " + s.hy + " " + s.hz);
+                return credit(s, "Долг отработан");
+            default:
+                return credit(s, "-");
+        }
     }
 
     private static void give(Player p, ItemStack stack) {
@@ -117,14 +240,16 @@ public class Casino implements ModInitializer {
     }
 
     private static String handle(Player p, State s, String[] a) {
+        MinecraftServer server = ((ServerPlayer) p).level().getServer();
+        if (a[0].equals("take") || a[0].equals("repay") || a[0].equals("work")) return loanAction(server, p, s, a[0]);
+        if (a[0].equals("sync") || s.jailed) return credit(s, "-");
         switch (a[0]) {
-            case "sync":
-                return "s;" + s.chips + "; ";
             case "dep":
                 if (!takeDiamond(p)) return "s;" + s.chips + ";Нет алмазов";
                 s.chips = add(s.chips, 100);
                 return "s;" + s.chips + ";+100 фишек";
             case "wd":
+                if (s.debt > 0) return "s;" + s.chips + ";Сначала верни долг";
                 if (!pay(s, 100)) return "s;" + s.chips + ";Нужно 100 фишек";
                 give(p, new ItemStack(Items.DIAMOND));
                 return "s;" + s.chips + ";Получен алмаз";

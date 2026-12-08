@@ -23,7 +23,9 @@ public class PhoneScreen extends Screen {
     private static long spinStart;
     private static int rocket, rocketMult = 100;
     private static long rocketStart;
-    private long lastPoll;
+    private long lastPoll, lastInfo;
+    private static int debt, secs, limit = 500, level = 1;
+    private static boolean jailed;
     private final List<int[]> zones = new ArrayList<>();
     private final List<Runnable> actions = new ArrayList<>();
     private int mx, my;
@@ -34,7 +36,7 @@ public class PhoneScreen extends Screen {
     }
 
     static void reset() {
-        page = 0; msg = " "; playing = false; opened = board = 0; number = -1; spinStart = 0; rocket = 0;
+        page = 0; jailed = false; debt = 0; msg = " "; playing = false; opened = board = 0; number = -1; spinStart = 0; rocket = 0;
     }
 
     private static void send(String s) { ClientPlayNetworking.send(new Net.Req(s)); }
@@ -44,6 +46,13 @@ public class PhoneScreen extends Screen {
         int c = Integer.parseInt(a[1]);
         switch (a[0]) {
             case "s" -> { chips = c; msg = a[2]; }
+            case "k" -> {
+                chips = c; if (!a[2].equals("-")) msg = a[2];
+                debt = Integer.parseInt(a[3]); secs = Integer.parseInt(a[4]); limit = Integer.parseInt(a[5]); level = Integer.parseInt(a[6]);
+                boolean now = a[7].equals("1");
+                if (now) { page = 4; playing = false; rocket = 0; spinStart = 0; }
+                jailed = now;
+            }
             case "m" -> {
                 chips = c; msg = a[2]; playing = a[3].equals("1");
                 opened = Integer.parseInt(a[4]); board = Integer.parseInt(a[5]); mineMult = Integer.parseInt(a[6]);
@@ -96,13 +105,15 @@ public class PhoneScreen extends Screen {
         if (spinStart != 0 && System.currentTimeMillis() - spinStart > 3000) {
             spinStart = 0; chips = nextChips; msg = nextMsg;
         }
+        if (System.currentTimeMillis() - lastInfo > 1000) { lastInfo = System.currentTimeMillis(); send("info"); }
         g.text(font, "Фишки: " + chips, x + 8, y + 8, 0xFFFFD24A, true);
-        if (page != 0) button(g, "<", x + W - 22, y + 4, 18, 14, 0xFF2A2A36, () -> { page = 0; msg = " "; });
+        if (page != 0 && !jailed) button(g, "<", x + W - 22, y + 4, 18, 14, 0xFF2A2A36, () -> { page = 0; msg = " "; });
         center(g, msg, cx, y + H - 14, 0xFFFFFFFF);
         if (page == 0) menu(g, x, y);
         else if (page == 1) minesPage(g, x, y);
         else if (page == 2) roulette(g, x, y, cx);
-        else rocketPage(g, x, y, cx);
+        else if (page == 3) rocketPage(g, x, y, cx);
+        else creditPage(g, x, y, cx);
     }
 
     private void menu(GuiGraphicsExtractor g, int x, int y) {
@@ -110,10 +121,31 @@ public class PhoneScreen extends Screen {
         int[] colors = {0xFFB03A48, 0xFF2E7D55, 0xFF3A5BB0};
         for (int i = 0; i < 3; i++) {
             int p = i + 1;
-            button(g, names[i], x + 14, y + 34 + i * 40, W - 28, 32, colors[i], () -> { page = p; msg = " "; });
+            button(g, names[i], x + 14, y + 30 + i * 32, W - 28, 28, colors[i], () -> { page = p; msg = " "; });
         }
+        button(g, "КРЕДИТ", x + 14, y + 126, W - 28, 28, 0xFFC08A20, () -> { page = 4; msg = " "; });
         button(g, "1 алмаз > 100", x + 14, y + 162, W - 28, 16, 0xFF2A2A36, () -> send("dep"));
         button(g, "100 > 1 алмаз", x + 14, y + 182, W - 28, 16, 0xFF2A2A36, () -> send("wd"));
+    }
+
+    private void creditPage(GuiGraphicsExtractor g, int x, int y, int cx) {
+        if (jailed) {
+            center(g, "ДОЛГОВОЙ ПОДВАЛ", cx, y + 40, 0xFFFF5060);
+            center(g, "Долг: " + debt, cx, y + 60, 0xFFFFFFFF);
+            button(g, "РАБОТАТЬ (+25)", x + 14, y + 90, W - 28, 60, 0xFF7A4A20, () -> send("work"));
+            return;
+        }
+        center(g, "Кредитный уровень " + level, cx, y + 34, 0xFFFFD24A);
+        center(g, "Лимит: " + limit, cx, y + 50, 0xFFFFFFFF);
+        if (debt > 0) {
+            center(g, "Вернуть: " + debt, cx, y + 80, 0xFFFF8080);
+            center(g, String.format(Locale.ROOT, "Осталось %d:%02d", secs / 60, secs % 60), cx, y + 96, 0xFFFFFFFF);
+            button(g, "ВЕРНУТЬ", x + 14, y + 120, W - 28, 32, 0xFF2E9E6B, () -> send("repay"));
+        } else {
+            center(g, "Отдать " + limit * 6 / 5 + " за 10 минут", cx, y + 80, 0xFFB0B0C0);
+            center(g, "Иначе придут коллекторы", cx, y + 96, 0xFFFF8080);
+            button(g, "ВЗЯТЬ " + limit, x + 14, y + 120, W - 28, 32, 0xFFC08A20, () -> send("take"));
+        }
     }
 
     private void minesPage(GuiGraphicsExtractor g, int x, int y) {
