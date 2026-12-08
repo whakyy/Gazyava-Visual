@@ -48,7 +48,7 @@ public class Casino implements ModInitializer {
     static class State {
         int chips = 1000;
         int bet, mines, board, opened;
-        boolean playing, flying;
+        boolean playing, flying, lastLow;
         long start;
         double crash;
         int level, debt, left, jx, jz;
@@ -288,9 +288,9 @@ public class Casino implements ModInitializer {
         };
     }
 
-    // икс-рулетка: множители в десятых и их шансы из 10000 (возврат в среднем 114%)
+    // икс-рулетка: множители в десятых и их шансы из 10000 (x0.5 два раза подряд не выпадает)
     static final int[] WHEEL = {5, 10, 15, 20, 30, 50, 100, 250, 500, 1000};
-    static final int[] WEIGHTS = {4500, 2700, 1600, 800, 250, 90, 40, 12, 5, 3};
+    static final int[] WEIGHTS = {2000, 3800, 2500, 1200, 300, 120, 50, 18, 7, 5};
 
     private static java.util.List<Item> rewards;
 
@@ -374,8 +374,12 @@ public class Casino implements ModInitializer {
             case "w": {
                 int bet = Integer.parseInt(a[1]);
                 if (!pay(s, bet)) return "s;" + s.chips + ";Не хватает фишек";
-                int r = RND.nextInt(10000), i = 0;
-                while (r >= WEIGHTS[i]) r -= WEIGHTS[i++];
+                int i;
+                do {
+                    int r = RND.nextInt(10000);
+                    for (i = 0; r >= WEIGHTS[i]; i++) r -= WEIGHTS[i];
+                } while (i == 0 && s.lastLow);
+                s.lastLow = i == 0;
                 long win = Math.round(bet * WHEEL[i] / 10.0);
                 s.chips = add(s.chips, win);
                 return "w;" + s.chips + ";Получено " + win + ";" + i;
