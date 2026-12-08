@@ -205,24 +205,57 @@ public class Casino implements ModInitializer {
         if (!p.getInventory().add(stack)) p.level().addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(p.level(), p.getX(), p.getY(), p.getZ(), stack));
     }
 
+    /** Цена одной штуки: по материалам крафта, изношенные вещи дешевле. */
     static int price(ItemStack st) {
-        return switch (BuiltInRegistries.ITEM.getKey(st.getItem()).getPath()) {
-            case "nether_star", "elytra" -> 2000;
+        int full = basePrice(BuiltInRegistries.ITEM.getKey(st.getItem()).getPath());
+        if (st.getMaxDamage() <= 0) return full;
+        return Math.max(1, (int) ((long) full * (st.getMaxDamage() - st.getDamageValue()) / st.getMaxDamage()));
+    }
+
+    private static int basePrice(String id) {
+        String[] gear = {"_sword", "_pickaxe", "_axe", "_shovel", "_hoe", "_helmet", "_chestplate", "_leggings", "_boots", "_spear"};
+        int[] count = {2, 3, 3, 1, 2, 5, 8, 7, 4, 1};
+        for (int i = 0; i < gear.length; i++) {
+            if (!id.endsWith(gear[i])) continue;
+            String m = id.substring(0, id.length() - gear[i].length());
+            if (m.equals("netherite")) return count[i] * 100 + 800;
+            int unit = switch (m) {
+                case "diamond" -> 100;
+                case "golden" -> 25;
+                case "iron", "chainmail" -> 10;
+                case "copper" -> 3;
+                default -> 1;
+            };
+            return count[i] * unit;
+        }
+        return switch (id) {
+            case "dragon_egg" -> 5000;
+            case "nether_star", "elytra", "heavy_core" -> 2000;
+            case "beacon" -> 2100;
+            case "mace" -> 2200;
+            case "netherite_block" -> 7200;
             case "enchanted_golden_apple" -> 1000;
             case "diamond_block" -> 900;
             case "netherite_ingot" -> 800;
-            case "ancient_debris" -> 600;
+            case "trident" -> 700;
+            case "netherite_upgrade_smithing_template", "ancient_debris" -> 600;
             case "totem_of_undying" -> 500;
             case "emerald_block" -> 450;
+            case "shulker_box" -> 410;
+            case "enchanting_table" -> 250;
             case "gold_block" -> 225;
-            case "golden_apple" -> 200;
+            case "golden_apple", "shulker_shell", "wither_skeleton_skull" -> 200;
             case "netherite_scrap" -> 150;
             case "diamond" -> 100;
             case "iron_block" -> 90;
-            case "emerald" -> 50;
-            case "gold_ingot" -> 25;
-            case "iron_ingot" -> 10;
-            case "coal", "copper_ingot", "redstone", "lapis_lazuli" -> 3;
+            case "anvil" -> 310;
+            case "emerald", "heart_of_the_sea" -> 50;
+            case "ender_chest", "ghast_tear" -> 40;
+            case "gold_ingot", "raw_gold", "ender_eye" -> 25;
+            case "ender_pearl", "blaze_rod" -> 15;
+            case "iron_ingot", "raw_iron" -> 10;
+            case "obsidian", "quartz", "slime_ball" -> 5;
+            case "coal", "copper_ingot", "raw_copper", "redstone", "lapis_lazuli", "gunpowder" -> 3;
             default -> 1;
         };
     }
