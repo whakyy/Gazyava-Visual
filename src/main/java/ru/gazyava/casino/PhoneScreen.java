@@ -33,10 +33,6 @@ public class PhoneScreen extends Screen {
     private static int target = 20, roll = -1, selected = -1;
     private static long guessStart, wStart;
     private static int wIndex = -1;
-    private static int upSlot = -1, upIndex, upRoll = -1;
-    private static long upStart, upStakeValue;
-    private static ItemStack upTarget = ItemStack.EMPTY;
-    private static String upMsg = " ";
     private final List<int[]> zones = new ArrayList<>();
     private final List<Runnable> actions = new ArrayList<>();
     private int mx, my;
@@ -47,31 +43,30 @@ public class PhoneScreen extends Screen {
     }
 
     static void reset() {
-        page = 0; jailed = false; debt = 0; msg = " "; playing = false; opened = board = 0; number = -1; spinStart = 0; rocket = 0; roll = -1; guessStart = 0; selected = -1; upSlot = -1; upRoll = -1; upStart = 0; wIndex = -1; wStart = 0; zeusStart = 0;
+        page = 0; jailed = false; debt = 0; msg = " "; playing = false; opened = board = 0; number = -1; spinStart = 0; rocket = 0; roll = -1; guessStart = 0; selected = -1; UpgradeScreen.reset(); wIndex = -1; wStart = 0; zeusStart = 0;
     }
 
-    private static void send(String s) { ClientPlayNetworking.send(new Net.Req(s)); }
+    static void send(String s) { ClientPlayNetworking.send(new Net.Req(s)); }
 
     static void receive(String s) {
         String[] a = s.split(";");
         int c = Integer.parseInt(a[1]);
         switch (a[0]) {
-            case "s" -> { chips = c; msg = a[2]; }
+            case "s" -> { chips = c; msg = a[2]; UpgradeScreen.error(a[2]); }
             case "k" -> {
                 if (spinStart == 0 && guessStart == 0 && wStart == 0) chips = c; if (!a[2].equals("-")) msg = a[2];
                 debt = Integer.parseInt(a[3]); secs = Integer.parseInt(a[4]); limit = Integer.parseInt(a[5]); level = Integer.parseInt(a[6]);
                 boolean now = a[7].equals("1");
-                if (now) { page = 4; playing = false; rocket = 0; spinStart = 0; guessStart = 0; upStart = 0; upRoll = -1; wStart = 0; }
+                if (now) { page = 4; playing = false; rocket = 0; spinStart = 0; guessStart = 0; wStart = 0; }
                 jailed = now;
+                var mc = net.minecraft.client.Minecraft.getInstance();
+                if (now && mc.gui.screen() instanceof UpgradeScreen) mc.gui.setScreen(new PhoneScreen());
             }
             case "x" -> {
                 nextChips = c; nextMsg = a[2]; roll = Integer.parseInt(a[3]);
                 chips -= bet; msg = "Крутим..."; guessStart = System.currentTimeMillis();
             }
-            case "u" -> {
-                upMsg = a[2]; upRoll = Integer.parseInt(a[3]);
-                msg = "Крутим..."; upStart = System.currentTimeMillis();
-            }
+            case "u" -> UpgradeScreen.result(a[2].equals("1"), Integer.parseInt(a[3]));
             case "w" -> {
                 nextChips = c; nextMsg = a[2]; wIndex = Integer.parseInt(a[3]);
                 chips -= bet; msg = "Крутим..."; wStart = System.currentTimeMillis();
@@ -100,7 +95,7 @@ public class PhoneScreen extends Screen {
         g.text(font, s, x - font.width(s) / 2, y, color, true);
     }
 
-    private static void round(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+    static void round(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
         g.fill(x + 2, y, x + w - 2, y + h, color);
         g.fill(x + 1, y + 1, x + 2, y + h - 1, color);
         g.fill(x + w - 2, y + 1, x + w - 1, y + h - 1, color);
@@ -139,9 +134,6 @@ public class PhoneScreen extends Screen {
         if (guessStart != 0 && System.currentTimeMillis() - guessStart > 1500) {
             guessStart = 0; chips = nextChips; msg = nextMsg;
         }
-        if (upStart != 0 && System.currentTimeMillis() - upStart > 3500) {
-            upStart = 0; msg = upMsg;
-        }
         if (wStart != 0 && System.currentTimeMillis() - wStart > 3000) {
             wStart = 0; chips = nextChips; msg = nextMsg;
             if (wIndex == Casino.WHEEL.length - 1) zeus();
@@ -164,8 +156,7 @@ public class PhoneScreen extends Screen {
         else if (page == 4) creditPage(g, x, y, cx);
         else if (page == 5) guessPage(g, x, y, cx);
         else if (page == 6) sellPage(g, x, y, cx);
-        else if (page == 7) upgradePage(g, x, y, cx);
-        else wheelPage(g, x, y, cx);
+        else if (page == 8) wheelPage(g, x, y, cx);
         if (zeusStart != 0) zeusShow(g);
     }
 
@@ -178,7 +169,10 @@ public class PhoneScreen extends Screen {
             new ItemStack(Items.NETHER_STAR), new ItemStack(Items.CLOCK)};
         for (int i = 0; i < 8; i++) {
             int p = pages[i], bx = x + 8 + i % 2 * 74, by = y + 23 + i / 2 * 38;
-            button(g, "", bx, by, 70, 36, colors[i], () -> { page = p; msg = " "; selected = -1; });
+            button(g, "", bx, by, 70, 36, colors[i], () -> {
+                if (p == 7) minecraft.gui.setScreen(new UpgradeScreen());
+                else { page = p; msg = " "; selected = -1; }
+            });
             if (i == 1) {
                 center(g, "КРАСНОЕ", bx + 35, by + 4, 0xFFFF6070);
                 center(g, "ЧЁРНОЕ", bx + 35, by + 14, 0xFF101014);
@@ -225,94 +219,6 @@ public class PhoneScreen extends Screen {
         betRow(g, x, y + 158);
         button(g, "КРУТИТЬ", x + 8, y + 180, W - 16, 24, 0xFF2E9E6B,
             () -> { if (wStart == 0) send("w " + bet); });
-    }
-
-    private void upgradePage(GuiGraphicsExtractor g, int x, int y, int cx) {
-        var inv = minecraft.player.getInventory();
-        boolean showing = upRoll >= 0;
-        if (!showing) {
-            ItemStack st = upSlot < 0 ? ItemStack.EMPTY : inv.getItem(upSlot);
-            if (st.isEmpty() || st.getItem() == Casino.PHONE) {
-                upSlot = -1;
-                center(g, "Что ставишь?", cx, y + 28, 0xFFB0B0C0);
-                for (int i = 0; i < 36; i++) {
-                    int n = i, sx = x + 8 + i % 6 * 24, sy = y + 40 + i / 6 * 22;
-                    ItemStack it = inv.getItem(i);
-                    button(g, "", sx, sy, 22, 20, 0xFF20202C, () -> { upSlot = n; upIndex = 0; msg = " "; });
-                    if (!it.isEmpty()) {
-                        g.item(it, sx + 3, sy + 2);
-                        g.itemDecorations(font, it, sx + 3, sy + 2);
-                    }
-                }
-                return;
-            }
-            upStakeValue = (long) Casino.price(st) * st.getCount();
-        }
-        List<ItemStack> list = new ArrayList<>();
-        if (!showing) {
-            for (var item : Casino.rewards()) {
-                ItemStack it = new ItemStack(item);
-                if (Casino.price(it) > upStakeValue) list.add(it);
-            }
-            if (list.isEmpty()) {
-                center(g, "Дороже ничего нет", cx, y + 80, 0xFFFF8080);
-                button(g, "ДРУГОЙ ПРЕДМЕТ", x + 8, y + 184, W - 16, 22, 0xFF2A2A36, () -> upSlot = -1);
-                return;
-            }
-            upIndex = Math.floorMod(upIndex, list.size());
-            upTarget = list.get(upIndex);
-        }
-        double chance = Casino.chance(upStakeValue, Casino.price(upTarget));
-
-        // колесо: зелёная дуга равна шансу, стрелка встаёт на выпавшее место
-        int wy = y + 78;
-        for (int i = 0; i < 120; i++) {
-            double ang = i / 120.0 * Math.PI * 2 - Math.PI / 2;
-            int px = cx + (int) Math.round(Math.cos(ang) * 44), py = wy + (int) Math.round(Math.sin(ang) * 44);
-            g.fill(px - 3, py - 3, px + 3, py + 3, i / 120.0 < chance ? 0xFF3FDF8A : 0xFF4A2A3A);
-        }
-        double pos = 0;
-        if (showing) {
-            double t = upStart == 0 ? 1 : Math.min(1, (System.currentTimeMillis() - upStart) / 3500.0);
-            pos = (upRoll / 100000.0 + 5) * (1 - Math.pow(1 - t, 3));
-        }
-        double ang = pos * Math.PI * 2 - Math.PI / 2;
-        for (int r = 28; r <= 50; r += 3) {
-            int px = cx + (int) Math.round(Math.cos(ang) * r), py = wy + (int) Math.round(Math.sin(ang) * r);
-            g.fill(px - 1, py - 1, px + 2, py + 2, 0xFFFFD24A);
-        }
-        g.item(upTarget, cx - 8, wy - 15);
-        center(g, String.format(Locale.ROOT, "%.2f%%", chance * 100), cx, wy + 6, 0xFFFFFFFF);
-
-        String name = upTarget.getHoverName().getString();
-        if (font.width(name) > W - 12) name = font.plainSubstrByWidth(name, W - 20) + "..";
-        center(g, name, cx, y + 130, 0xFFFFFFFF);
-        center(g, upStakeValue + " > " + Casino.price(upTarget), cx, y + 142, 0xFFFFD24A);
-        if (showing) {
-            if (upStart == 0) button(g, "ДАЛЬШЕ", x + 8, y + 184, W - 16, 22, 0xFF2E9E6B,
-                () -> { upRoll = -1; upSlot = -1; msg = " "; });
-            return;
-        }
-        int[] steps = {-10, -1, 1, 10};
-        String[] labels = {"<<", "<", ">", ">>"};
-        for (int i = 0; i < 4; i++) {
-            int d = steps[i];
-            button(g, labels[i], x + 8 + i * 37, y + 154, 33, 13, 0xFF2A2A36, () -> upIndex += d);
-        }
-        int[] mults = {2, 5, 10};
-        for (int i = 0; i < 3; i++) {
-            int m = mults[i];
-            button(g, "x" + m, x + 8 + i * 37, y + 169, 33, 13, 0xFF7B3FB0, () -> {
-                int k = 0;
-                while (k < list.size() - 1 && Casino.price(list.get(k)) < upStakeValue * m) k++;
-                upIndex = k;
-            });
-        }
-        button(g, "X", x + 119, y + 169, 33, 13, 0xFF6A2A30, () -> upSlot = -1);
-        ItemStack target = upTarget;
-        button(g, "КРУТИТЬ", x + 8, y + 186, W - 16, 22, 0xFF2E9E6B, () -> {
-            send("up " + upSlot + " " + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(target.getItem()));
-        });
     }
 
     private void guessPage(GuiGraphicsExtractor g, int x, int y, int cx) {

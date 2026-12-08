@@ -58,6 +58,8 @@ public class Casino implements ModInitializer {
         long worked;
     }
     private static final Map<UUID, State> STATES = new HashMap<>();
+    private record Prize(ItemStack stack, int tick) {}
+    private static final Map<UUID, Prize> PENDING = new HashMap<>();
 
     @Override
     public void onInitialize() {
@@ -79,8 +81,20 @@ public class Casino implements ModInitializer {
             save(ctx.server(), ctx.player(), s);
             if (res != null) ServerPlayNetworking.send(ctx.player(), new Net.Res(res));
         });
+        // вышел во время прокрутки: выигрыш отдаётся сразу, чтобы не пропал
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            Prize prize = PENDING.remove(handler.player.getUUID());
+            if (prize != null) give(handler.player, prize.stack());
+        });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> STATES.clear());
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                Prize prize = PENDING.get(p.getUUID());
+                if (prize != null && server.getTickCount() >= prize.tick() && p.isAlive()) {
+                    PENDING.remove(p.getUUID());
+                    give(p, prize.stack());
+                }
+            }
             if (server.getTickCount() % 20 != 0) return;
             for (ServerPlayer p : server.getPlayerList().getPlayers()) tick(server, p);
         });
@@ -338,19 +352,22 @@ public class Casino implements ModInitializer {
             }
             case "up": {
                 int slot = Integer.parseInt(a[1]);
-                if (slot < 0 || slot > 35) return null;
+                if (slot < 0 || slot > 35 || PENDING.containsKey(p.getUUID())) return null;
                 ItemStack st = p.getInventory().getItem(slot);
                 if (st.isEmpty() || st.getItem() == PHONE) return "s;" + s.chips + ";Это нельзя ставить";
-                long stake = (long) price(st) * st.getCount();
+                int count = Math.max(1, Math.min(st.getCount(), Integer.parseInt(a[2])));
+                long stake = (long) price(st) * count;
                 for (Item item : rewards()) {
-                    if (!BuiltInRegistries.ITEM.getKey(item).toString().equals(a[2])) continue;
-                    long value = price(new ItemStack(item));
+                    if (!BuiltInRegistries.ITEM.getKey(item).toString().equals(a[3])) continue;
+                    ItemStack prize = new ItemStack(item);
+                    prize.setCount(Math.max(1, Math.min(prize.getMaxStackSize(), Integer.parseInt(a[4]))));
+                    long value = (long) price(prize) * prize.getCount();
                     if (value <= stake) return "s;" + s.chips + ";Выбери подороже";
                     double r = RND.nextDouble();
                     boolean win = r < chance(stake, value);
-                    p.getInventory().setItem(slot, ItemStack.EMPTY);
-                    if (win) give(p, new ItemStack(item));
-                    return "u;" + s.chips + ";" + (win ? "АПГРЕЙД УДАЛСЯ!" : "Сгорело...") + ";" + (int) (r * 100000);
+                    st.shrink(count);
+                    if (win) PENDING.put(p.getUUID(), new Prize(prize, server.getTickCount() + 74));
+                    return "u;" + s.chips + ";" + (win ? 1 : 0) + ";" + (int) (r * 100000);
                 }
                 return null;
             }
