@@ -56,10 +56,6 @@ public class GazyavaVisual implements ClientModInitializer {
             "key.gazyavavisual.cinema", Compat.keyType(), InputConstants.KEY_O, category));
 
 
-        FtHelper.init(category);
-        YandexMusic.load();
-        SpotifyApi.load();
-        ClientTickEvents.END_CLIENT_TICK.register(FtHelper::tick);
         ClientTickEvents.END_CLIENT_TICK.register(Movement::tick);
 
         HudElementRegistry.addLast(id("hud"), Hud::render);

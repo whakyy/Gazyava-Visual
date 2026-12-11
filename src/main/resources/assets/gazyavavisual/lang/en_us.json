@@ -1,17 +1,7 @@
 {
-  "key.gazyavavisual.music_pause": "Misery Client: музыка пауза",
-  "key.gazyavavisual.music_next": "Misery Client: следующий трек",
   "key.gazyavavisual.menu": "Misery Client: меню",
   "key.category.gazyavavisual.main": "Misery Client",
   "key.gazyavavisual.zoom": "Misery Client: zoom",
   "key.gazyavavisual.freelook": "Misery Client: freelook",
-  "key.gazyavavisual.cinema": "Misery Client: cinematic camera",
-  "key.gazyavavisual.ft_0": "Misery Client: FT: Трапка",
-  "key.gazyavavisual.ft_1": "Misery Client: FT: Дезориентация",
-  "key.gazyavavisual.ft_2": "Misery Client: FT: Пласт",
-  "key.gazyavavisual.ft_3": "Misery Client: FT: Божья аура",
-  "key.gazyavavisual.ft_4": "Misery Client: FT: Явная пыль",
-  "key.gazyavavisual.ft_5": "Misery Client: FT: Огненный смерч",
-  "key.gazyavavisual.ft_6": "Misery Client: FT: Снежок",
-  "key.gazyavavisual.ft_elytra": "Misery Client: FT: свап элитры/нагрудника"
+  "key.gazyavavisual.cinema": "Misery Client: cinematic camera"
 }
