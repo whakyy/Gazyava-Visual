@@ -166,7 +166,10 @@ public class TikTokScreen extends Screen {
         double dt = Math.min(0.1, (now - lastFrameAt) / 1000.0);
         lastFrameAt = now;
         Playback p = playing;
-        if (p == null) return;
+        if (p == null) { // список догрузился, пока экран был закрыт
+            if (video() != null) start();
+            return;
+        }
         if (!started) {
             if (p.frames.isEmpty()) return;
             started = true;
