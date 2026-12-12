@@ -20,8 +20,10 @@ public class MainMenu extends Screen {
     /** true, если игрок сам ушёл в ванильное меню. */
     static boolean vanilla;
     private static final String[] BUTTONS =
-        {"Одиночная игра", "Сетевая игра", "Моды, паки, шейдеры", "Misery Client", "Настройки", "Ванильное меню", "Выйти"};
-    private static final int BW = 190, BH = 22, GAP = 4;
+        {"Одиночная игра", "Сетевая игра", "TikTok", "Misery Client", "Моды и паки", "Настройки", "Ванильное меню", "Выйти"};
+    private static final String[] ICONS = {"⚔", "☁", "♪", "✦", "▤", "⚙", "▣", "✕"};
+    private static final String[] HINTS = {"Твои миры", "Серверы с друзьями", "Лента роликов", "Моды клиента"};
+    private static final int BW = 270, GAP = 5;
     private final float[] hover = new float[BUTTONS.length];
     private final long openedAt = System.currentTimeMillis();
     private long lastFrame = openedAt;
@@ -35,24 +37,30 @@ public class MainMenu extends Screen {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch));
     }
 
-    // кнопки в две колонки, чтобы помещалось при любом масштабе
+    // две большие карточки, под ними две средние и ряд из четырёх маленьких
+    private int bw(int i) {
+        return i < 4 ? (BW - GAP) / 2 : (BW - 3 * GAP) / 4;
+    }
+
+    private int bh(int i) {
+        return i < 2 ? 40 : i < 4 ? 30 : 24;
+    }
+
     private int bx(int i) {
-        if (i < 3) return (width - BW) / 2;
-        return width / 2 + (i % 2 == 1 ? -BW / 2 : 2);
+        int left = (width - BW) / 2;
+        return left + (i < 4 ? i % 2 : i - 4) * (bw(i) + GAP);
+    }
+
+    private int top() {
+        return Math.max(52, height / 2 - 40);
     }
 
     private int by(int i) {
-        int top = Math.max(94, height / 2 - 30);
-        int row = i < 3 ? i : 3 + (i - 3) / 2;
-        return top + row * (BH + GAP);
-    }
-
-    private int bw(int i) {
-        return i < 3 ? BW : BW / 2 - 2;
+        return top() + (i < 2 ? 0 : i < 4 ? 40 + GAP : 70 + 2 * GAP);
     }
 
     private boolean over(int i, double mx, double my) {
-        return mx >= bx(i) && mx < bx(i) + bw(i) && my >= by(i) && my < by(i) + BH;
+        return mx >= bx(i) && mx < bx(i) + bw(i) && my >= by(i) && my < by(i) + bh(i);
     }
 
     @Override
@@ -67,21 +75,36 @@ public class MainMenu extends Screen {
         float step = Math.min(1f, (now - lastFrame) / 90f);
         lastFrame = now;
 
-        int logoY = Math.max(4, by(0) - 88 + (int) Math.round(Math.sin(now / 1100.0) * 2));
-        Hud.logo(g, (width - 110) / 2, logoY, 110, 68);
-        center(g, "M I S E R Y   C L I E N T", Math.max(78, by(0) - 14), Hud.TEXT);
+        int space = top() - 34;
+        if (space >= 40) Hud.logo(g, (width - 58) / 2, space - 32 + (int) Math.round(Math.sin(now / 1100.0) * 2), 58, 36);
+        center(g, "M I S E R Y   C L I E N T", top() - 24, Hud.TEXT);
+        int hour = LocalTime.now().getHour();
+        String hello = hour < 5 ? "Доброй ночи" : hour < 12 ? "Доброе утро" : hour < 18 ? "Добрый день" : "Добрый вечер";
+        center(g, hello + ", " + minecraft.getUser().getName(), top() - 12, Config.accent(255));
 
         for (int i = 0; i < BUTTONS.length; i++) {
-            float p = Math.max(0f, Math.min(1f, (now - openedAt - i * 60L) / 350f));
+            float p = Math.max(0f, Math.min(1f, (now - openedAt - i * 50L) / 350f));
             float ease = 1f - (1f - p) * (1f - p) * (1f - p);
             hover[i] += ((over(i, mouseX, mouseY) ? 1f : 0f) - hover[i]) * step;
-            int x = bx(i), y = by(i) + Math.round((1f - ease) * 40) - Math.round(hover[i]);
+            int x = bx(i), y = by(i) + Math.round((1f - ease) * 30) - Math.round(hover[i] * 2), w = bw(i), h = bh(i);
             int a = (int) (ease * 255);
             if (a < 8) continue;
-            Hud.round(g, x, y, bw(i), BH, Hud.mix((a * 38 / 255) << 24 | 0xFFFFFF, a << 24 | 0xEDEDF0, hover[i]));
-            int color = Hud.mix(a << 24 | 0xEDEDF0, a << 24 | 0x0B0B0E, hover[i]);
-            Component label = Hud.t(BUTTONS[i]);
-            g.text(font, label, x + (bw(i) - font.width(label)) / 2, y + 6, color, false);
+            if (hover[i] > 0.05f) Hud.round(g, x - 2, y - 2, w + 4, h + 4, Config.accent((int) (70 * hover[i])));
+            Hud.round(g, x, y, w, h, Hud.mix(Ui.alpha(0xD016161E, ease), Ui.alpha(0xF0262633, ease), hover[i]));
+            g.fill(x + 6, y + h - 2, x + w - 6, y + h - 1, Config.accent((int) (a * (i == 2 ? 1f : 0.35f + 0.65f * hover[i]))));
+            int color = a << 24 | 0xEDEDF0;
+            if (i < 4) {
+                Hud.round(g, x + 7, y + h / 2 - 10, 20, 20, Config.accent((int) (a * 0.28f)));
+                Component icon = Hud.t(ICONS[i]);
+                g.text(font, icon, x + 17 - font.width(icon) / 2, y + h / 2 - 4, Config.accent(a), false);
+                g.text(font, Hud.t(Ui.fit(font, BUTTONS[i], w - 36)), x + 33, y + (i < 2 ? h / 2 - 10 : h / 2 - 9), color, false);
+                g.text(font, Hud.t(Ui.fit(font, HINTS[i], w - 36)), x + 33, y + (i < 2 ? h / 2 + 2 : h / 2 + 1), a << 24 | 0x80808E, false);
+            } else {
+                Component icon = Hud.t(ICONS[i]);
+                g.text(font, icon, x + (w - font.width(icon)) / 2, y + 3, Config.accent(a), false);
+                Component label = Hud.t(Ui.fit(font, i == 6 ? "Ваниль" : BUTTONS[i], w - 4));
+                g.text(font, label, x + (w - font.width(label)) / 2, y + 13, color, false);
+            }
         }
 
         Component user = Hud.t(minecraft.getUser().getName());
@@ -90,7 +113,7 @@ public class MainMenu extends Screen {
         g.text(font, user, 28, 14, Hud.TEXT, false);
         Component time = Hud.t(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
         g.text(font, time, width - font.width(time) - 12, 14, Hud.TEXT, false);
-        g.text(font, Hud.t("Minecraft 26.3  •  Fabric"), 8, height - 14, Hud.MUTED, false);
+        g.text(font, Hud.t("Minecraft " + net.minecraft.SharedConstants.getCurrentVersion().name() + "  •  Fabric"), 8, height - 14, Hud.MUTED, false);
         String bgLabel = "Фон: " + Ui.BACKGROUNDS[Config.bg];
         int bgw = font.width(Hud.t(bgLabel)) + 16;
         Ui.button(g, font, bgLabel, width - bgw - 8, height - 26, bgw, 16, mouseX >= width - bgw - 8 && mouseX < width - 8 && mouseY >= height - 26 && mouseY < height - 10, false, false);
@@ -122,10 +145,11 @@ public class MainMenu extends Screen {
                 switch (i) {
                     case 0 -> Compat.setScreen(minecraft, new WorldsScreen(this));
                     case 1 -> Compat.setScreen(minecraft, new ServersScreen(this));
-                    case 2 -> Compat.setScreen(minecraft, new StoreScreen(this));
+                    case 2 -> Compat.setScreen(minecraft, new TikTokScreen(this));
                     case 3 -> Compat.setScreen(minecraft, new MenuScreen(this));
-                    case 4 -> Compat.setScreen(minecraft, Compat.options(this, minecraft, false));
-                    case 5 -> {
+                    case 4 -> Compat.setScreen(minecraft, new StoreScreen(this));
+                    case 5 -> Compat.setScreen(minecraft, Compat.options(this, minecraft, false));
+                    case 6 -> {
                         vanilla = true;
                         Compat.setScreen(minecraft, new TitleScreen());
                     }

@@ -9,10 +9,15 @@ import java.util.Arrays;
 import java.util.List;
 
 public class MenuScreen extends Screen {
-    private static final int W = 350, H = 230, ROW = 28, LIST_H = 170, OPT = 16;
-    private static final String OPTIONS = "Опции", CONFIGS = "Конфиги", ACCOUNTS = "Аккаунты", FRIENDS = "Друзья", MARKS = "Метки", FAV = "Избранное";
+    private static final int W = 380, H = 244, ROW = 30, LIST_H = 182, OPT = 16;
+    private static final String OPTIONS = "Опции", CONFIGS = "Конфиги", ACCOUNTS = "Аккаунты", FRIENDS = "Друзья", MARKS = "Метки", TIKTOK = "TikTok", FAV = "Избранное";
     private static final List<String> CATEGORIES = java.util.stream.Stream.concat(
-        java.util.stream.Stream.concat(java.util.stream.Stream.of(FAV), Arrays.stream(Module.values()).map(m -> m.category).distinct()), java.util.stream.Stream.of(OPTIONS, FRIENDS, MARKS, ACCOUNTS, CONFIGS)).toList();
+        java.util.stream.Stream.concat(java.util.stream.Stream.of(FAV), Arrays.stream(Module.values()).map(m -> m.category).distinct()), java.util.stream.Stream.of(OPTIONS)).toList();
+    private static final List<String> DOCK = List.of(TIKTOK, FRIENDS, MARKS, ACCOUNTS, CONFIGS);
+    private static final String[] ICONS = {"★", "▤", "✦", "♛", "⚔", "»", "☀", "⚡", "⚙"};
+    private boolean pending, scrolling;
+    private double pressX, pressY;
+    private float pressScroll;
     private static final String[] ACTIONS = {"Набор: Красота", "Набор: Бой", "Набор: Минимум", "Набор: FPS",
         "Выключить всё", "Сбросить позиции"};
     private Opt sliding;
@@ -59,6 +64,15 @@ public class MenuScreen extends Screen {
     @Override
     public void onClose() { Compat.setScreen(minecraft, parent); }
 
+    /** Уменьшает окно, если экран телефона меньше него. */
+    private float fitK() { return Math.min(1f, Math.min((width - 8f) / W, (height - 8f) / H)); }
+    private double ux(double mx) { return width / 2.0 + (mx - width / 2.0) / fitK(); }
+    private double uy(double my) { return height / 2.0 + (my - height / 2.0) / fitK(); }
+
+    private static String clean(String description) {
+        return description.replaceAll("\\.?\\s*ПКМ:.*$", "");
+    }
+
     private int left() { return (width - W) / 2 + offsetX; }
     private int top() { return (height - H) / 2 + offsetY; }
 
@@ -66,11 +80,12 @@ public class MenuScreen extends Screen {
 
     @Override
     protected void init() {
-        search = new net.minecraft.client.gui.components.EditBox(font, left() + 150, top() + 4, W - 190, 16, Component.literal("Поиск"));
+        search = new net.minecraft.client.gui.components.EditBox(font, left() + 140, top() + 4, W - 214, 16, Component.literal("Поиск"));
         search.setMaxLength(24);
         search.setHint(Component.literal("Поиск модулей"));
         search.setResponder(s -> scroll = scrollTarget = 0);
         addWidget(search);
+        offsetX = offsetY = 0;
     }
 
     private List<Module> shown() {
@@ -169,6 +184,13 @@ public class MenuScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
+        float k0 = fitK();
+        mouseX = (int) ux(mouseX);
+        mouseY = (int) uy(mouseY);
+        g.pose().pushMatrix();
+        g.pose().translate(width / 2f, height / 2f);
+        g.pose().scale(k0, k0);
+        g.pose().translate(-width / 2f, -height / 2f);
         long now = System.currentTimeMillis();
         float step = Math.min(1f, (now - lastFrame) / 90f);
         lastFrame = now;
@@ -191,21 +213,27 @@ public class MenuScreen extends Screen {
         text(g, "Misery Client", x + 43, y + 7, Hud.TEXT);
         text(g, "✕", x + W - 16, y + 7, Hud.MUTED);
 
+        Hud.round(g, x + 6, y + 29, 80, H - 66, 0x10FFFFFF);
         for (int i = 0; i < CATEGORIES.size(); i++) {
             String c = CATEGORIES.get(i);
-            int cy = y + 30 + i * 17;
+            int cy = y + 31 + i * 20;
             boolean active = c.equals(selected);
-            if (active || inside(mouseX, mouseY, x + 6, cy, 78, 16))
-                Hud.round(g, x + 6, cy, 78, 16, active ? tint(0x34) : 0x14FFFFFF);
-            if (active) g.fill(x + 9, cy + 4, x + 11, cy + 12, Config.accent(255));
-            text(g, c, x + 16, cy + 4, active ? Hud.TEXT : Hud.MUTED);
+            if (active || inside(mouseX, mouseY, x + 8, cy, 76, 19))
+                Hud.round(g, x + 8, cy, 76, 19, active ? tint(0x48) : 0x18FFFFFF);
+            if (active) g.fill(x + 8, cy + 5, x + 10, cy + 14, Config.accent(255));
+            text(g, ICONS[i % ICONS.length], x + 13, cy + 5, active ? Config.accent(255) : Hud.MUTED);
+            text(g, Ui.fit(font, c, 58), x + 25, cy + 5, active ? Hud.TEXT : Hud.MUTED);
         }
         long on = Arrays.stream(Module.values()).filter(m -> m.enabled).count();
-        text(g, "Активно: " + on, x + 12, y + H - 18, Hud.MUTED);
+        text(g, "Вкл: " + on, x + W - 66, y + 7, Config.accent(255));
+        int dw = (W - 12 - (DOCK.size() - 1) * 4) / DOCK.size();
+        for (int i = 0; i < DOCK.size(); i++) {
+            int dx = x + 6 + i * (dw + 4), dy = y + H - 30;
+            Ui.button(g, font, DOCK.get(i), dx, dy, dw, 24, inside(mouseX, mouseY, dx, dy, dw, 24), i == 0, false);
+        }
 
-        String hint = null;
         List<Module> list = shown();
-        g.enableScissor(x + 94, y + 30, x + W - 6, y + 30 + LIST_H);
+        g.enableScissor(x + 90, y + 30, x + W - 6, y + 30 + LIST_H);
         for (int i = 0; i < list.size(); i++) {
             Module m = list.get(i);
             int rx = x + 96, ry = y + 30 + i * ROW - Math.round(scroll);
@@ -216,17 +244,20 @@ public class MenuScreen extends Screen {
                 Hud.mix(hover || popup == m ? 0xFF23232C : 0xFF191920, Config.accent(255), m.anim * 0.12f));
             if (m.anim > 0.02f) g.fill(rx + 1, ry + 5, rx + 3, ry + ROW - 9, Config.accent(Math.round(255 * m.anim)));
             boolean fav = Config.favorites.contains(m.name());
-            text(g, fav ? "★" : "☆", rx + 7, ry + 6, fav ? Config.accent(255) : Hud.MUTED);
-            text(g, m.title, rx + 20, ry + 6, Hud.mix(Hud.MUTED, Hud.TEXT, hover ? 1f : Math.max(0.55f, m.anim)));
-            if (m.modes.length > 0) {
-                String mode = m.modes[m.mode] + (popup == m ? "  ▴" : "  ▾");
-                text(g, mode, x + W - 46 - font.width(Hud.t(mode)), ry + 6, Hud.MUTED);
+            text(g, fav ? "★" : "☆", rx + 7, ry + 8, fav ? Config.accent(255) : Hud.MUTED);
+            String mode = m.modes.length > 0 ? Ui.fit(font, m.modes[m.mode], 66) + " ▾" : "";
+            int chip = mode.isEmpty() ? 0 : font.width(Hud.t(mode)) + 10;
+            int room = W - 160 - chip;
+            text(g, Ui.fit(font, m.title, room), rx + 20, ry + 3, Hud.mix(Hud.MUTED, Hud.TEXT, hover ? 1f : Math.max(0.7f, m.anim)));
+            text(g, Ui.fit(font, clean(m.description), room), rx + 20, ry + 14, 0xFF6F6F7C);
+            if (chip > 0) {
+                Hud.round(g, x + W - 46 - chip, ry + 6, chip, 14, popup == m ? tint(0x60) : 0x1CFFFFFF);
+                text(g, mode, x + W - 41 - chip, ry + 9, Hud.TEXT);
             }
-            int sx = x + W - 40, sy = ry + 6;
+            int sx = x + W - 40, sy = ry + 7;
             if (m.anim > 0.02f) Hud.round(g, sx - 2, sy - 2, 28, 16, Config.accent(Math.round(60 * m.anim)));
             Hud.round(g, sx, sy, 24, 12, Hud.mix(0xFF3A3A44, Config.accent(255), m.anim));
             Hud.round(g, sx + 2 + Math.round(m.anim * 12), sy + 2, 8, 8, Hud.mix(0xFFEDEDF0, 0xFF111117, m.anim));
-            if (hover) hint = m.description;
         }
         if (selected.equals(OPTIONS) && !searching()) drawOptions(g, x, y, mouseX, mouseY);
         if (list.isEmpty() && !selected.equals(OPTIONS)) text(g, selected.equals(FAV) && !searching() ? "Нажми ☆ у модуля, чтобы закрепить" : "Ничего не найдено", x + 104, y + 40, Hud.MUTED);
@@ -237,12 +268,10 @@ public class MenuScreen extends Screen {
                 y + 30 + (int) ((LIST_H - bar) * scroll / maxScroll()) + bar, 0x60FFFFFF);
         }
 
-        int by = y + H - 22;
-        Hud.round(g, x + 96, by, W - 104, 16, 0xFF191920);
-        Hud.round(g, x + 103, by + 5, 6, 6, Config.accent(255));
-        text(g, "Цвет: " + Config.THEMES[Config.theme], x + 115, by + 3, Hud.MUTED);
+        // кружок — быстрая смена цвета темы
+        Hud.round(g, x + 120, y + 6, 12, 12, Config.accent(255));
         g.pose().popMatrix();
-        search.setX(x + 150);
+        search.setX(x + 140);
         search.setY(y + 4);
         search.extractRenderState(g, mouseX, mouseY, delta);
 
@@ -271,16 +300,15 @@ public class MenuScreen extends Screen {
                 text(g, popup.color < 0 ? "Цвет темы" : Config.THEMES[popup.color], popupX + 21, cy + 3, Hud.TEXT);
             }
             g.disableScissor();
-        } else if (hint != null) {
-            Component c = Hud.t(hint);
-            g.text(font, c, (width - font.width(c)) / 2, Math.min(height - 12, y + H + 6), Hud.TEXT, true);
         }
+        g.pose().popMatrix();
         Hud.toasts(g, minecraft);
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double mx = event.x(), my = event.y();
+        double mx = ux(event.x()), my = uy(event.y());
+        MouseButtonEvent local = new MouseButtonEvent(mx, my, event.buttonInfo());
         int x = left(), y = top();
         if (popup != null) {
             if (!inside(mx, my, popupX, popupY, 130, popupHeight(popup))) {
@@ -311,43 +339,33 @@ public class MenuScreen extends Screen {
             return true;
         }
         boolean right = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
-        if (!right && event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
+        if (!right && event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(local, doubleClick);
 
-        if (inside(mx, my, x + 150, y + 4, W - 190, 16)) return super.mouseClicked(event, doubleClick);
+        if (inside(mx, my, x + 140, y + 4, W - 214, 16)) return super.mouseClicked(local, doubleClick);
         search.setFocused(false);
-        List<Module> list = shown();
-        if (inside(mx, my, x + 96, y + 30, W - 104, LIST_H)) {
-            for (int i = 0; i < list.size(); i++) {
-                int ry = y + 30 + i * ROW - Math.round(scroll);
-                if (!inside(mx, my, x + 96, ry, W - 104, ROW - 4)) continue;
-                Module m = list.get(i);
-                if (!right && inside(mx, my, x + 96, ry, 18, ROW - 4)) {
-                    if (!Config.favorites.remove(m.name())) Config.favorites.add(m.name());
-                    MainMenu.click(1.3f);
-                    Config.save();
-                    return true;
-                }
-                if (right) {
-                    if (m.modes.length == 0) return true;
-                    popup = m;
-                    popupAt = System.currentTimeMillis();
-                    int full = popupHeight(m);
-                    popupX = x + W - 140;
-                    popupY = ry + ROW - 2;
-                    if (popupY + full > height - 4) popupY = Math.max(4, ry - full - 2);
-                    MainMenu.click(1.4f);
-                } else {
-                    m.enabled = !m.enabled;
-                    MainMenu.click(m.enabled ? 1.25f : 0.9f);
-                    Hud.notify(m.title + (m.enabled ? " — включено" : " — выключено"));
-                    Config.save();
-                }
-                return true;
+        if (inside(mx, my, x + 90, y + 30, W - 96, LIST_H)) {
+            if (right) return tapList(mx, my, true);
+            if (selected.equals(OPTIONS) && !searching()) {
+                Opt[] opts = Opt.values();
+                for (int o = 0; o < opts.length; o++) // ползунки тянутся сразу
+                    if (opts[o].slider && inside(mx, my, x + W - 120, y + 30 + o * ROW - Math.round(scroll), 108, ROW - 4)) {
+                        sliding = opts[o];
+                        slide(mx);
+                        return true;
+                    }
             }
+            pending = true;
+            scrolling = false;
+            pressX = mx;
+            pressY = my;
+            pressScroll = scrollTarget;
+            return true;
         }
         if (right) return true;
-        if (selected.equals(OPTIONS) && !searching() && inside(mx, my, x + 96, y + 30, W - 104, LIST_H)) {
-            clickOptions(mx, my);
+        if (inside(mx, my, x + 116, y + 2, 20, 20)) {
+            Config.theme = (Config.theme + 1) % Config.THEMES.length;
+            MainMenu.click(1.1f);
+            Config.save();
             return true;
         }
         if (inside(mx, my, x + W - 22, y, 22, 23)) { onClose(); return true; }
@@ -358,35 +376,66 @@ public class MenuScreen extends Screen {
             return true;
         }
         for (int i = 0; i < CATEGORIES.size(); i++) {
-            if (inside(mx, my, x + 6, y + 30 + i * 17, 78, 16)) {
-                if (CATEGORIES.get(i).equals(FRIENDS) || CATEGORIES.get(i).equals(MARKS)) {
-                    MainMenu.click(1.1f);
-                    Compat.setScreen(minecraft, new SocialScreen(this, CATEGORIES.get(i).equals(MARKS)));
-                    return true;
-                }
-                if (CATEGORIES.get(i).equals(ACCOUNTS)) {
-                    MainMenu.click(1.1f);
-                    Compat.setScreen(minecraft, new AccountScreen(this));
-                    return true;
-                }
-                if (CATEGORIES.get(i).equals(CONFIGS)) {
-                    MainMenu.click(1.1f);
-                    Compat.setScreen(minecraft, new ConfigScreen(this));
-                    return true;
-                }
+            if (inside(mx, my, x + 8, y + 31 + i * 20, 76, 19)) {
                 selected = CATEGORIES.get(i);
                 scroll = scrollTarget = 0;
                 MainMenu.click(1.1f);
                 return true;
             }
         }
-        if (inside(mx, my, x + 96, y + H - 22, W - 104, 16)) {
-            Config.theme = (Config.theme + 1) % Config.THEMES.length;
+        int dw = (W - 12 - (DOCK.size() - 1) * 4) / DOCK.size();
+        for (int i = 0; i < DOCK.size(); i++) {
+            if (!inside(mx, my, x + 6 + i * (dw + 4), y + H - 30, dw, 24)) continue;
             MainMenu.click(1.1f);
-            Config.save();
+            String d = DOCK.get(i);
+            Compat.setScreen(minecraft, switch (d) {
+                case TIKTOK -> new TikTokScreen(this);
+                case ACCOUNTS -> new AccountScreen(this);
+                case CONFIGS -> new ConfigScreen(this);
+                default -> new SocialScreen(this, d.equals(MARKS));
+            });
             return true;
         }
-        return super.mouseClicked(event, doubleClick);
+        return super.mouseClicked(local, doubleClick);
+    }
+
+    private boolean tapList(double mx, double my, boolean right) {
+        int x = left(), y = top();
+        if (selected.equals(OPTIONS) && !searching()) {
+            if (!right) clickOptions(mx, my);
+            return true;
+        }
+        List<Module> list = shown();
+            for (int i = 0; i < list.size(); i++) {
+                int ry = y + 30 + i * ROW - Math.round(scroll);
+                if (!inside(mx, my, x + 96, ry, W - 104, ROW - 4)) continue;
+                Module m = list.get(i);
+                if (!right && inside(mx, my, x + 96, ry, 18, ROW - 4)) {
+                    if (!Config.favorites.remove(m.name())) Config.favorites.add(m.name());
+                    MainMenu.click(1.3f);
+                    Config.save();
+                    return true;
+                }
+                String mode = m.modes.length > 0 ? Ui.fit(font, m.modes[m.mode], 66) + " ▾" : "";
+                boolean chip = !mode.isEmpty() && inside(mx, my, x + W - 46 - font.width(Hud.t(mode)) - 10, ry, font.width(Hud.t(mode)) + 10, ROW - 4);
+                if (right || chip) {
+                    if (m.modes.length == 0) return true;
+                    popup = m;
+                    popupAt = System.currentTimeMillis();
+                    int full = popupHeight(m);
+                    popupX = x + W - 140;
+                    popupY = ry + ROW - 2;
+                    if (popupY + full > (int) uy(height) - 4) popupY = Math.max(4, ry - full - 2);
+                    MainMenu.click(1.4f);
+                } else {
+                    m.enabled = !m.enabled;
+                    MainMenu.click(m.enabled ? 1.25f : 0.9f);
+                    Hud.notify(m.title + (m.enabled ? " — включено" : " — выключено"));
+                    Config.save();
+                }
+                return true;
+            }
+        return true;
     }
 
     @Override
@@ -401,22 +450,34 @@ public class MenuScreen extends Screen {
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         if (knob >= 0 && popup != null) {
-            slideStyle(event.x());
+            slideStyle(ux(event.x()));
             return true;
         }
         if (sliding != null) {
-            slide(event.x());
+            slide(ux(event.x()));
+            return true;
+        }
+        if (pending) {
+            double moved = uy(event.y()) - pressY;
+            if (scrolling || Math.abs(moved) > 5 || Math.abs(ux(event.x()) - pressX) > 8) {
+                scrolling = true;
+                scrollTarget = scroll = Math.max(0, Math.min(maxScroll(), pressScroll - (float) moved));
+            }
             return true;
         }
         if (!dragging) return super.mouseDragged(event, dx, dy);
-        offsetX = (int) (event.x() - grabX);
-        offsetY = (int) (event.y() - grabY);
+        offsetX = (int) (ux(event.x()) - grabX);
+        offsetY = (int) (uy(event.y()) - grabY);
         return true;
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         dragging = false;
+        if (pending) {
+            pending = false;
+            if (!scrolling) tapList(pressX, pressY, false);
+        }
         if (knob >= 0) {
             knob = -1;
             Config.save();

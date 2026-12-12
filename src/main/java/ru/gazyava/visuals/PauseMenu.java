@@ -14,8 +14,8 @@ public class PauseMenu extends Screen {
     /** true, пока игрок сам открыл ванильную паузу. */
     static boolean vanilla;
     private static final String[] BUTTONS =
-        {"Продолжить", "Misery Client", "Настройки", "Ванильное меню", "Выйти из мира"};
-    private static final int BW = 170, BH = 22, STEP = 26, PW = 194, PH = 190;
+        {"▶ Продолжить", "✦ Misery Client", "♪ TikTok", "⚙ Настройки", "▣ Ванильное", "✕ Выйти из мира"};
+    private static final int BW = 200, BH = 24, STEP = 28, PW = 216, PH = 170;
     private final float[] hover = new float[BUTTONS.length];
     private final long openedAt = System.currentTimeMillis();
     private long lastFrame = openedAt;
@@ -24,13 +24,15 @@ public class PauseMenu extends Screen {
         super(Component.literal("Misery Client"));
     }
 
+    // первая и последняя кнопки на всю ширину, остальные парами
+    private int bw(int i) { return i == 0 || i == 5 ? BW : BW / 2 - 2; }
+    private int bx(int i) { return (width - BW) / 2 + (i == 2 || i == 4 ? BW / 2 + 2 : 0); }
     private int by(int i) {
-        return (height - PH) / 2 + 52 + i * STEP;
+        return (height - PH) / 2 + 52 + (i == 0 ? 0 : i < 3 ? 1 : i < 5 ? 2 : 3) * STEP;
     }
 
     private boolean over(int i, double mx, double my) {
-        int x = (width - BW) / 2;
-        return mx >= x && mx < x + BW && my >= by(i) && my < by(i) + BH;
+        return mx >= bx(i) && mx < bx(i) + bw(i) && my >= by(i) && my < by(i) + BH;
     }
 
     @Override
@@ -54,10 +56,10 @@ public class PauseMenu extends Screen {
         g.text(font, title, (width - font.width(title)) / 2, y + 34, Hud.MUTED, false);
         for (int i = 0; i < BUTTONS.length; i++) {
             hover[i] += ((over(i, mouseX, mouseY) ? 1f : 0f) - hover[i]) * step;
-            int bx = (width - BW) / 2, top = by(i) + slide;
-            Hud.round(g, bx, top, BW, BH, Hud.mix(0x20FFFFFF, i == 0 ? Config.accent(255) : 0xFFEDEDF0, hover[i]));
+            int x0 = bx(i), top = by(i) + slide, w = bw(i);
+            Hud.round(g, x0, top, w, BH, Hud.mix(i == 0 ? Config.accent(0x60) : 0x20FFFFFF, i == 5 ? 0xFFE0566A : Config.accent(255), hover[i]));
             Component label = Hud.t(BUTTONS[i]);
-            g.text(font, label, (width - font.width(label)) / 2, top + 6,
+            g.text(font, label, x0 + (w - font.width(label)) / 2, top + 8,
                 Hud.mix(Hud.TEXT, 0xFF0B0B0E, hover[i]), false);
         }
     }
@@ -71,8 +73,9 @@ public class PauseMenu extends Screen {
                 switch (i) {
                     case 0 -> onClose();
                     case 1 -> Compat.setScreen(minecraft, new MenuScreen(this));
-                    case 2 -> Compat.setScreen(minecraft, Compat.options(this, minecraft, true));
-                    case 3 -> {
+                    case 2 -> Compat.setScreen(minecraft, new TikTokScreen(this));
+                    case 3 -> Compat.setScreen(minecraft, Compat.options(this, minecraft, true));
+                    case 4 -> {
                         vanilla = true;
                         Compat.setScreen(minecraft, new PauseScreen(true));
                     }
