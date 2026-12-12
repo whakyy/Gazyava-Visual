@@ -717,9 +717,8 @@ public final class Fx {
         if (Module.ARROW_TRAIL.enabled) {
             java.util.HashSet<Integer> seen = new java.util.HashSet<>();
             for (var e : mc.level.getEntitiesOfClass(net.minecraft.world.entity.projectile.Projectile.class, mc.player.getBoundingBox().inflate(64))) {
-                var t = e.getType();
-                if (t != net.minecraft.world.entity.EntityType.ARROW && t != net.minecraft.world.entity.EntityType.SPECTRAL_ARROW
-                    && t != net.minecraft.world.entity.EntityType.TRIDENT) continue;
+                String kind = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath();
+                if (!kind.contains("arrow") && !kind.contains("trident")) continue;
                 seen.add(e.getId());
                 var q = arrowTrails.computeIfAbsent(e.getId(), k -> new ArrayDeque<>());
                 Vec3 ep = e.getPosition(partial);
