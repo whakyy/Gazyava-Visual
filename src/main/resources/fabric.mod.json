@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "gazyavavisual",
-  "version": "3.2.1",
+  "version": "3.3.0",
   "name": "Misery Client",
   "description": "Минималистичные визуалы. Открыть: правый Shift.",
   "environment": "client",

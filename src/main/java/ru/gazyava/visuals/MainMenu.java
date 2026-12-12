@@ -116,6 +116,11 @@ public class MainMenu extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            if (event.x() >= 8 && event.x() < 8 + font.width(Hud.t(minecraft.getUser().getName())) + 28 && event.y() >= 8 && event.y() < 28) {
+                click(1f);
+                Compat.setScreen(minecraft, new AccountScreen(this));
+                return true;
+            }
             for (int i = 0; i < BUTTONS.length; i++) {
                 if (!over(i, event.x(), event.y())) continue;
                 click(1f);
