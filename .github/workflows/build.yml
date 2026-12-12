@@ -13,6 +13,11 @@ jobs:
         with: { distribution: temurin, java-version: 25 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '9.6.0' }
+      - name: Check video decoder
+        run: |
+          curl -sSfLo /tmp/jcodec.jar https://repo1.maven.org/maven2/org/jcodec/jcodec/0.2.5/jcodec-0.2.5.jar
+          javac -cp /tmp/jcodec.jar -d /tmp/check src/main/java/ru/gazyava/visuals/Mp4Video.java test/VideoCheck.java
+          java -cp /tmp/jcodec.jar:/tmp/check VideoCheck
       - run: gradle build --stacktrace -Pmc=${{ matrix.mc }}
       - uses: actions/upload-artifact@v4
         with:
