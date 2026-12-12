@@ -10,10 +10,10 @@ import java.util.List;
 
 public class MenuScreen extends Screen {
     private static final int W = 350, H = 230, ROW = 28, LIST_H = 170, OPT = 16;
-    private static final String OPTIONS = "Опции", CONFIGS = "Конфиги", FRIENDS = "Друзья", MARKS = "Метки";
+    private static final String OPTIONS = "Опции", CONFIGS = "Конфиги", FRIENDS = "Друзья", MARKS = "Метки", FAV = "Избранное";
     private static final List<String> CATEGORIES = java.util.stream.Stream.concat(
-        Arrays.stream(Module.values()).map(m -> m.category).distinct(), java.util.stream.Stream.of(OPTIONS, FRIENDS, MARKS, CONFIGS)).toList();
-    private static final String[] ACTIONS = {"Набор: Красота", "Набор: Бой", "Набор: Минимум",
+        java.util.stream.Stream.concat(java.util.stream.Stream.of(FAV), Arrays.stream(Module.values()).map(m -> m.category).distinct()), java.util.stream.Stream.of(OPTIONS, FRIENDS, MARKS, CONFIGS)).toList();
+    private static final String[] ACTIONS = {"Набор: Красота", "Набор: Бой", "Набор: Минимум", "Набор: FPS",
         "Выключить всё", "Сбросить позиции"};
     private Opt sliding;
     private static String selected = CATEGORIES.get(0);
@@ -62,13 +62,31 @@ public class MenuScreen extends Screen {
     private int left() { return (width - W) / 2 + offsetX; }
     private int top() { return (height - H) / 2 + offsetY; }
 
+    private net.minecraft.client.gui.components.EditBox search;
+
+    @Override
+    protected void init() {
+        search = new net.minecraft.client.gui.components.EditBox(font, left() + 150, top() + 4, W - 190, 16, Component.literal("Поиск"));
+        search.setMaxLength(24);
+        search.setHint(Component.literal("Поиск модулей"));
+        search.setResponder(s -> scroll = scrollTarget = 0);
+        addWidget(search);
+    }
+
     private List<Module> shown() {
+        String q = search == null ? "" : search.getValue().trim().toLowerCase(java.util.Locale.ROOT);
+        if (!q.isEmpty())
+            return Arrays.stream(Module.values()).filter(m -> m.title.toLowerCase(java.util.Locale.ROOT).contains(q)
+                || m.description.toLowerCase(java.util.Locale.ROOT).contains(q)).toList();
+        if (selected.equals(FAV)) return Arrays.stream(Module.values()).filter(m -> Config.favorites.contains(m.name())).toList();
         return Arrays.stream(Module.values()).filter(m -> m.category.equals(selected)).toList();
     }
 
     private int rowCount() {
-        return selected.equals(OPTIONS) ? Opt.values().length + ACTIONS.length : shown().size();
+        return selected.equals(OPTIONS) && !searching() ? Opt.values().length + ACTIONS.length : shown().size();
     }
+
+    private boolean searching() { return search != null && !search.getValue().trim().isEmpty(); }
 
     private float maxScroll() { return Math.max(0, rowCount() * ROW - LIST_H); }
 
@@ -197,7 +215,9 @@ public class MenuScreen extends Screen {
             Hud.round(g, rx, ry, W - 104, ROW - 4,
                 Hud.mix(hover || popup == m ? 0xFF23232C : 0xFF191920, Config.accent(255), m.anim * 0.12f));
             if (m.anim > 0.02f) g.fill(rx + 1, ry + 5, rx + 3, ry + ROW - 9, Config.accent(Math.round(255 * m.anim)));
-            text(g, m.title, rx + 9, ry + 6, Hud.mix(Hud.MUTED, Hud.TEXT, hover ? 1f : Math.max(0.55f, m.anim)));
+            boolean fav = Config.favorites.contains(m.name());
+            text(g, fav ? "★" : "☆", rx + 7, ry + 6, fav ? Config.accent(255) : Hud.MUTED);
+            text(g, m.title, rx + 20, ry + 6, Hud.mix(Hud.MUTED, Hud.TEXT, hover ? 1f : Math.max(0.55f, m.anim)));
             if (m.modes.length > 0) {
                 String mode = m.modes[m.mode] + (popup == m ? "  ▴" : "  ▾");
                 text(g, mode, x + W - 46 - font.width(Hud.t(mode)), ry + 6, Hud.MUTED);
@@ -208,7 +228,8 @@ public class MenuScreen extends Screen {
             Hud.round(g, sx + 2 + Math.round(m.anim * 12), sy + 2, 8, 8, Hud.mix(0xFFEDEDF0, 0xFF111117, m.anim));
             if (hover) hint = m.description;
         }
-        if (selected.equals(OPTIONS)) drawOptions(g, x, y, mouseX, mouseY);
+        if (selected.equals(OPTIONS) && !searching()) drawOptions(g, x, y, mouseX, mouseY);
+        if (list.isEmpty() && !selected.equals(OPTIONS)) text(g, selected.equals(FAV) && !searching() ? "Нажми ☆ у модуля, чтобы закрепить" : "Ничего не найдено", x + 104, y + 40, Hud.MUTED);
         g.disableScissor();
         if (maxScroll() > 0) {
             int bar = Math.max(20, (int) (LIST_H * LIST_H / (LIST_H + maxScroll())));
@@ -221,6 +242,9 @@ public class MenuScreen extends Screen {
         Hud.round(g, x + 103, by + 5, 6, 6, Config.accent(255));
         text(g, "Цвет: " + Config.THEMES[Config.theme], x + 115, by + 3, Hud.MUTED);
         g.pose().popMatrix();
+        search.setX(x + 150);
+        search.setY(y + 4);
+        search.extractRenderState(g, mouseX, mouseY, delta);
 
         if (popup != null) {
             g.nextStratum();
@@ -289,12 +313,20 @@ public class MenuScreen extends Screen {
         boolean right = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
         if (!right && event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
 
+        if (inside(mx, my, x + 150, y + 4, W - 190, 16)) return super.mouseClicked(event, doubleClick);
+        search.setFocused(false);
         List<Module> list = shown();
         if (inside(mx, my, x + 96, y + 30, W - 104, LIST_H)) {
             for (int i = 0; i < list.size(); i++) {
                 int ry = y + 30 + i * ROW - Math.round(scroll);
                 if (!inside(mx, my, x + 96, ry, W - 104, ROW - 4)) continue;
                 Module m = list.get(i);
+                if (!right && inside(mx, my, x + 96, ry, 18, ROW - 4)) {
+                    if (!Config.favorites.remove(m.name())) Config.favorites.add(m.name());
+                    MainMenu.click(1.3f);
+                    Config.save();
+                    return true;
+                }
                 if (right) {
                     if (m.modes.length == 0) return true;
                     popup = m;
@@ -314,7 +346,7 @@ public class MenuScreen extends Screen {
             }
         }
         if (right) return true;
-        if (selected.equals(OPTIONS) && inside(mx, my, x + 96, y + 30, W - 104, LIST_H)) {
+        if (selected.equals(OPTIONS) && !searching() && inside(mx, my, x + 96, y + 30, W - 104, LIST_H)) {
             clickOptions(mx, my);
             return true;
         }

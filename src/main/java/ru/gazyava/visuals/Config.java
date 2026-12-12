@@ -58,6 +58,8 @@ public final class Config {
                 int c = Integer.parseInt(p.getProperty(m.name() + ".color", "-1"));
                 m.color = c >= -1 && c < THEMES.length ? c : -1;
             }
+            favorites.clear();
+            for (String n : p.getProperty("favorites", "").split(",")) if (!n.isEmpty()) favorites.add(n);
             theme = Math.floorMod(Integer.parseInt(p.getProperty("theme", "0")), THEMES.length);
     }
 
@@ -69,6 +71,8 @@ public final class Config {
             System.err.println("[GazyavaVisual] config save: " + e);
         }
     }
+
+    static final java.util.Set<String> favorites = new java.util.LinkedHashSet<>();
 
     static Properties snapshot() {
         Properties p = new Properties();
@@ -86,6 +90,7 @@ public final class Config {
             p.setProperty(m.name() + ".color", String.valueOf(m.color));
         }
         p.setProperty("theme", String.valueOf(theme));
+        p.setProperty("favorites", String.join(",", favorites));
         return p;
     }
 }

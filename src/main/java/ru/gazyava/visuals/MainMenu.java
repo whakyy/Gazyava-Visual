@@ -58,6 +58,12 @@ public class MainMenu extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         g.fillGradient(0, 0, width, height, 0xFF17171C, 0xFF050506);
+        long t = System.currentTimeMillis();
+        int a1 = 0x30 + (int) (0x20 * Math.sin(t / 2300.0)), a2 = 0x30 + (int) (0x20 * Math.cos(t / 3100.0));
+        int sweep = (int) ((t / 14) % (width + 200)) - 100;
+        g.fillGradient(0, 0, width, height / 2, (a1 << 24) | (Config.accent(255) & 0xFFFFFF), 0x00000000);
+        g.fillGradient(0, height / 2, width, height, 0x00000000, (a2 << 24) | (Config.accent(255) & 0xFFFFFF));
+        g.fillGradient(sweep, 0, sweep + 60, height, 0x00FFFFFF, 0x0CFFFFFF);
     }
 
     @Override

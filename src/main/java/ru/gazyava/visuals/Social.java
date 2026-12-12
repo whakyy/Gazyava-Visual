@@ -93,7 +93,7 @@ public final class Social {
         if (mc.getConnection() != null)
             for (var info : mc.getConnection().getOnlinePlayers()) now.add(info.getProfile().name());
         for (String n : now)
-            if (!firstScan && !online.contains(n) && isFriend(n)) Hud.notify("Друг " + n + " зашёл");
+            if (Module.FRIEND_JOIN.enabled && !firstScan && !online.contains(n) && isFriend(n)) Hud.notify("Друг " + n + " зашёл");
         online.clear();
         online.addAll(now);
         firstScan = false;

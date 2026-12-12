@@ -44,9 +44,11 @@ public final class Hud {
             return;
         }
         Fx.render(g, mc, delta.getGameTimeDeltaPartialTick(false));
+        More.under(g, mc);
         toasts(g, mc);
         boolean edit = Layout.editing();
         if (Module.WATERMARK.enabled) watermark(g, mc);
+        More.hud(g, mc, edit);
 
         LivingEntity target = mc.crosshairPickEntity instanceof LivingEntity living ? living : null;
         if (target == null && edit) target = mc.player;
@@ -149,6 +151,15 @@ public final class Hud {
             }
             int[] at = Layout.TOTEMS.place(g, 44, 20);
             panel(g, at[0], at[1], 44, 20);
+            boolean spin = Module.TOTEM_SPIN.enabled;
+            if (spin) {
+                float sx = (float) Math.cos(System.currentTimeMillis() / 450.0);
+                sx = Math.copySign(Math.max(0.12f, Math.abs(sx)), sx);
+                g.pose().pushMatrix();
+                g.pose().translate(at[0] + 11, at[1] + 10);
+                g.pose().scale(sx, 1f);
+                g.pose().translate(-(at[0] + 11), -(at[1] + 10));
+            }
             if (Module.TOTEMS.mode == 0) g.item(new ItemStack(Items.TOTEM_OF_UNDYING), at[0] + 3, at[1] + 2);
             else {
                 int s = scale(), px = 16 * s;
@@ -160,6 +171,7 @@ public final class Hud {
                     0, 0, 0f, 0f, px, px, px, px);
                 g.pose().popMatrix();
             }
+            if (spin) g.pose().popMatrix();
             g.text(mc.font, t("x" + count), at[0] + 23, at[1] + 5, TEXT, false);
         }
         if (Module.COMBO.enabled && (Effects.combo > 0 || edit)) {
@@ -180,6 +192,7 @@ public final class Hud {
                 g.text(mc.font, t(l.text()), at[0] + 6, at[1] + i * 13 + 2, 0xFF000000 | l.color(), false);
             }
         }
+        More.over(g, mc);
         long popAge = System.currentTimeMillis() - Extras.popStart;
         if (Module.TOTEM_POP.enabled && popAge < 900) {
             float k = popAge / 900f;

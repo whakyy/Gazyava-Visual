@@ -28,6 +28,7 @@ public final class Effects {
         if (mc.player == null || mc.level == null) {
             brightAdded = false;
             combo = 0;
+            More.reset();
             Fx.clear();
             return;
         }
@@ -36,6 +37,7 @@ public final class Effects {
         if (attack && !wasAttack) swingStart = System.currentTimeMillis();
         wasAttack = attack;
         Extras.tick(mc);
+        More.tick(mc);
         updateWeather(mc);
         updateBright(mc);
         Vec3 pos = mc.player.position();

@@ -83,6 +83,7 @@ public final class Fx {
         boolean body = !mc.options.getCameraType().isFirstPerson()
             && (Module.HALO.enabled || Module.AURA.enabled || Module.WINGS.enabled);
         if (!body && !Module.TRAIL.enabled && !Module.TARGET_RING.enabled && !Module.ESP.enabled
+            && !Module.BLOCK_GLOW.enabled && !Module.AMBIENT.enabled && !Module.ARROW_TRAIL.enabled && More.emotes.isEmpty()
             && !Module.NAMETAGS.enabled && !Module.TOTEM_POP.enabled && !Module.MARKS.enabled
             && jumps.isEmpty() && hits.isEmpty() && pending.isEmpty() && numbers.isEmpty() && bursts.isEmpty()) {
             trail.clear();
@@ -106,6 +107,8 @@ public final class Fx {
             if (now - pe.time < 150) return false;
             float lost = pe.hp - pe.entity.getHealth();
             String victim = pe.entity.getName().getString();
+            if (lost > 0.05f) More.lastHit(victim, lost);
+            if (!pe.entity.isAlive() || pe.entity.getHealth() <= 0f) More.kills++;
             if (lost > 0.05f) Extras.log("−" + String.format(java.util.Locale.ROOT, "%.1f", lost) + "  " + victim, 0xFFC947);
             if (!pe.entity.isAlive() || pe.entity.getHealth() <= 0f) {
                 if (Module.KILL_FX.enabled) {
@@ -155,6 +158,7 @@ public final class Fx {
         if (Module.MARKS.enabled && !Social.marks.isEmpty()) drawMarks(mc);
         if (Module.NAMETAGS.enabled) drawNametags(mc, partial);
         if (Module.ESP.enabled) drawEsp(mc, partial);
+        drawMore(mc, partial, now, p, top);
         if (!numbers.isEmpty()) drawNumbers(mc, now);
 
         if (Module.TRAIL.enabled) {
@@ -651,6 +655,100 @@ public final class Fx {
             g.fill(0, up + w, n, up + w + 1, soft);
         }
         g.pose().popMatrix();
+    }
+
+    private static final java.util.HashMap<Integer, ArrayDeque<Timed>> arrowTrails = new java.util.HashMap<>();
+    private record Mote(Vec3 pos, Vec3 vel, long born) {}
+    private static final ArrayList<Mote> motes = new ArrayList<>();
+    private static long lastMote;
+
+    private static void boxLines(net.minecraft.world.phys.AABB box, int color, float width) {
+        double[] xs = {box.minX, box.maxX}, ys = {box.minY, box.maxY}, zs = {box.minZ, box.maxZ};
+        for (int i = 0; i < 2; i++) {
+            for (int j = 0; j < 2; j++) {
+                line(new Vec3(xs[0], ys[i], zs[j]), new Vec3(xs[1], ys[i], zs[j]), color, width);
+                line(new Vec3(xs[j], ys[i], zs[0]), new Vec3(xs[j], ys[i], zs[1]), color, width);
+                line(new Vec3(xs[i], ys[0], zs[j]), new Vec3(xs[i], ys[1], zs[j]), color, width);
+            }
+        }
+    }
+
+    /** Подсветка блока, частицы воздуха, следы стрел и эмоции. */
+    private static void drawMore(Minecraft mc, float partial, long now, Vec3 p, double top) {
+        if (Module.BLOCK_GLOW.enabled && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult bh
+                && bh.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            var pos = bh.getBlockPos();
+            var shape = mc.level.getBlockState(pos).getShape(mc.level, pos);
+            if (!shape.isEmpty()) {
+                style(Module.BLOCK_GLOW, null);
+                var box = shape.bounds().move(pos).inflate(0.003);
+                float pulse = (float) (0.5 + 0.5 * Math.sin(now / 260.0));
+                boxLines(box, Config.accent((int) (110 + 145 * pulse)), 2.4f);
+                boxLines(box.inflate(0.03 * pulse), Config.accent((int) (50 * pulse)), 5f);
+                noStyle();
+            }
+        }
+        if (Module.AMBIENT.enabled) {
+            float dt = Math.min(0.1f, (now - lastMote) / 1000f);
+            lastMote = now;
+            int max = Module.LITE_FX.enabled ? 14 : 36, mode = Module.AMBIENT.mode;
+            motes.removeIf(m -> now - m.born > 6000 || m.pos.distanceToSqr(p) > 144);
+            while (motes.size() < max) {
+                Vec3 at = p.add((Math.random() - 0.5) * 14, Math.random() * 5 - 1, (Math.random() - 0.5) * 14);
+                Vec3 v = switch (mode) {
+                    case 1 -> new Vec3((Math.random() - 0.5) * 0.15, -0.25 - Math.random() * 0.2, (Math.random() - 0.5) * 0.15);
+                    case 2 -> new Vec3(0.3 + Math.random() * 0.3, -0.3, (Math.random() - 0.5) * 0.3);
+                    default -> new Vec3((Math.random() - 0.5) * 0.3, 0.05 + Math.random() * 0.15, (Math.random() - 0.5) * 0.3);
+                };
+                motes.add(new Mote(at, v, now - (long) (Math.random() * 3000)));
+            }
+            style(Module.AMBIENT, null);
+            for (int i = 0; i < motes.size(); i++) {
+                Mote m = motes.get(i);
+                Vec3 np = m.pos.add(m.vel.scale(dt));
+                motes.set(i, new Mote(np, m.vel, m.born));
+                float age = (now - m.born) / 6000f;
+                int alpha = (int) (230 * Math.sin(Math.PI * Math.max(0f, Math.min(1f, age))));
+                int color = mode == 1 ? (alpha << 24) | 0xB8B8C0 : mode == 2 ? (alpha << 24) | 0x7FD05A : Config.accent(alpha);
+                star(np, 0.6f, color);
+            }
+            noStyle();
+        } else motes.clear();
+        if (Module.ARROW_TRAIL.enabled) {
+            java.util.HashSet<Integer> seen = new java.util.HashSet<>();
+            for (var e : mc.level.getEntitiesOfClass(net.minecraft.world.entity.projectile.Projectile.class, mc.player.getBoundingBox().inflate(64))) {
+                var t = e.getType();
+                if (t != net.minecraft.world.entity.EntityType.ARROW && t != net.minecraft.world.entity.EntityType.SPECTRAL_ARROW
+                    && t != net.minecraft.world.entity.EntityType.TRIDENT) continue;
+                seen.add(e.getId());
+                var q = arrowTrails.computeIfAbsent(e.getId(), k -> new ArrayDeque<>());
+                Vec3 ep = e.getPosition(partial);
+                if (q.isEmpty() || q.peekLast().pos.distanceToSqr(ep) > 0.01) q.add(new Timed(ep, now));
+            }
+            arrowTrails.keySet().removeIf(id -> !seen.contains(id) && arrowTrails.get(id).stream().allMatch(t -> now - t.time > 700));
+            for (var q : arrowTrails.values()) {
+                q.removeIf(t -> now - t.time > 700);
+                Timed prev = null;
+                for (Timed t : q) {
+                    if (prev != null) line(prev.pos, t.pos, Config.accent((int) (230 * (1 - (now - t.time) / 700f))), 2.2f);
+                    prev = t;
+                }
+            }
+        } else arrowTrails.clear();
+        More.emotes.removeIf(a -> now - a[0] > 2200);
+        if (!More.emotes.isEmpty() && !mcFirstPerson) {
+            for (long[] a : More.emotes) {
+                float age = (now - a[0]) / 2200f;
+                int alpha = (int) (255 * (1 - age * age));
+                for (int i = 0; i < 6; i++) {
+                    double ang = i * Math.PI / 3 + age * 5 * (Module.EMOTE.mode == 2 ? 2 : 1);
+                    double rad = Module.EMOTE.mode == 2 ? 0.35 + age * 0.9 : 0.45;
+                    Vec3 at = p.add(Math.cos(ang) * rad, top + 0.35 + age * (Module.EMOTE.mode == 2 ? 0.2 : 1.1), Math.sin(ang) * rad);
+                    if (Module.EMOTE.mode == 0) heart(at, (alpha << 24) | 0xFF5577);
+                    else star(at, 1.4f, Config.accent(alpha));
+                }
+            }
+        }
     }
 
     private static void star(Vec3 v, float size, int color) {

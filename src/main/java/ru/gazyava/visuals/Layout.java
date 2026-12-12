@@ -8,6 +8,7 @@ import net.minecraft.client.gui.screens.ChatScreen;
 public enum Layout {
     WATERMARK(0.5f, 0.01f), TARGET(0.68f, 0.62f), ARMOR(0.99f, 0.97f), POTIONS(0.99f, 0.4f),
     COMPASS(0.5f, 0.14f), TOTEMS(0.01f, 0.6f), COMBO(0.5f, 0.72f), FEED(0.01f, 0.25f),
+    SESSION(0.01f, 0.5f), SERVER(0.99f, 0.3f), LASTHIT(0.5f, 0.8f),
     ISLAND(0.5f, 0.07f), FTHELPER(0.01f, 0.4f);
 
     public float fx, fy;
