@@ -163,7 +163,7 @@ public class TikTokScreen extends Screen {
         MainMenu.click(1.2f);
         switch (i) {
             case 0 -> { if (v != null) like(v, false); }
-            case 1 -> { if (v != null) ConfirmLinkScreen.confirmLinkNow(this, v.url()); }
+            case 1 -> { if (v != null) ConfirmLinkScreen.confirmLinkNow(this, java.net.URI.create(v.url())); }
             case 2 -> {
                 muted = !muted;
                 if (muted || v == null) TikTok.stop(); else TikTok.play(v.music());
