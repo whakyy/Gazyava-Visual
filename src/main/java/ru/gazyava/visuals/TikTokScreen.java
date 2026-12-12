@@ -378,7 +378,7 @@ public class TikTokScreen extends Screen {
     @Override
     public boolean isPauseScreen() { return false; }
 
-    private static final String[] NAV = {"⌂ Главная", "☺ Подписки", "⚲ Поиск", "★ Сохранённое", "♥ Лайки", "⌖", "✕ Выход"};
+    private static final String[] NAV = {"⌂ Главная", "☺ Подписки", "⚲ Поиск", "★ Сохранённое", "♥ Лайки", "⌖", "✉ Сообщения", "✕ Выход"};
     private static final String[] SUGGEST = {"мемы", "майнкрафт", "приколы", "котики", "игры", "футбол"};
 
     private int navW() { return Math.min(80, cx() - 8); }
@@ -406,6 +406,8 @@ public class TikTokScreen extends Screen {
                 home = TikTok.feed();
                 show(home);
             }
+            // вход и переписка — на стороне самого TikTok, мод пароль не видит
+            case 6 -> ConfirmLinkScreen.confirmLinkNow(this, java.net.URI.create("https://www.tiktok.com/messages"));
             default -> onClose();
         }
     }
