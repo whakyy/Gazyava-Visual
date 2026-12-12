@@ -10,10 +10,10 @@ import java.util.List;
 
 public class MenuScreen extends Screen {
     private static final int W = 380, H = 244, ROW = 30, LIST_H = 182, OPT = 16;
-    private static final String OPTIONS = "Опции", CONFIGS = "Конфиги", ACCOUNTS = "Аккаунты", FRIENDS = "Друзья", MARKS = "Метки", TIKTOK = "TikTok", FAV = "Избранное";
+    private static final String OPTIONS = "Опции", CONFIGS = "Конфиги", ACCOUNTS = "Аккаунты", FRIENDS = "Друзья", MARKS = "Метки", WEATHER = "Погода", GAME = "Кубики", FAV = "Избранное";
     private static final List<String> CATEGORIES = java.util.stream.Stream.concat(
         java.util.stream.Stream.concat(java.util.stream.Stream.of(FAV), Arrays.stream(Module.values()).map(m -> m.category).distinct()), java.util.stream.Stream.of(OPTIONS)).toList();
-    private static final List<String> DOCK = List.of(TIKTOK, FRIENDS, MARKS, ACCOUNTS, CONFIGS);
+    private static final List<String> DOCK = List.of(WEATHER, GAME, FRIENDS, MARKS, ACCOUNTS, CONFIGS);
     private static final String[] ICONS = {"★", "▤", "✦", "♛", "⚔", "»", "☀", "⚡", "⚙"};
     private boolean pending, scrolling;
     private double pressX, pressY;
@@ -229,7 +229,7 @@ public class MenuScreen extends Screen {
         int dw = (W - 12 - (DOCK.size() - 1) * 4) / DOCK.size();
         for (int i = 0; i < DOCK.size(); i++) {
             int dx = x + 6 + i * (dw + 4), dy = y + H - 30;
-            Ui.button(g, font, DOCK.get(i), dx, dy, dw, 24, inside(mouseX, mouseY, dx, dy, dw, 24), i == 0, false);
+            Ui.button(g, font, DOCK.get(i), dx, dy, dw, 24, inside(mouseX, mouseY, dx, dy, dw, 24), i < 2, false);
         }
 
         List<Module> list = shown();
@@ -389,7 +389,8 @@ public class MenuScreen extends Screen {
             MainMenu.click(1.1f);
             String d = DOCK.get(i);
             Compat.setScreen(minecraft, switch (d) {
-                case TIKTOK -> new TikTokScreen(this);
+                case WEATHER -> new WeatherScreen(this);
+                case GAME -> new CubesScreen(this);
                 case ACCOUNTS -> new AccountScreen(this);
                 case CONFIGS -> new ConfigScreen(this);
                 default -> new SocialScreen(this, d.equals(MARKS));

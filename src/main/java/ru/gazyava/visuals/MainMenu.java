@@ -20,9 +20,9 @@ public class MainMenu extends Screen {
     /** true, если игрок сам ушёл в ванильное меню. */
     static boolean vanilla;
     private static final String[] BUTTONS =
-        {"Одиночная игра", "Сетевая игра", "TikTok", "Misery Client", "Моды и паки", "Настройки", "Ванильное меню", "Выйти"};
-    private static final String[] ICONS = {"⚔", "☁", "♪", "✦", "▤", "⚙", "▣", "✕"};
-    private static final String[] HINTS = {"Твои миры", "Серверы с друзьями", "Лента роликов", "Моды клиента"};
+        {"Одиночная игра", "Сетевая игра", "Кубики", "Misery Client", "Моды и паки", "Настройки", "Ванильное меню", "Выйти"};
+    private static final String[] ICONS = {"⚔", "☁", "▦", "✦", "▤", "⚙", "▣", "✕"};
+    private static final String[] HINTS = {"Твои миры", "Серверы с друзьями", "Головоломка", "Моды клиента"};
     private static final int BW = 270, GAP = 5;
     private final float[] hover = new float[BUTTONS.length];
     private final long openedAt = System.currentTimeMillis();
@@ -91,7 +91,7 @@ public class MainMenu extends Screen {
             if (a < 8) continue;
             if (hover[i] > 0.05f) Hud.round(g, x - 2, y - 2, w + 4, h + 4, Config.accent((int) (70 * hover[i])));
             Hud.round(g, x, y, w, h, Hud.mix(Ui.alpha(0xD016161E, ease), Ui.alpha(0xF0262633, ease), hover[i]));
-            g.fill(x + 6, y + h - 2, x + w - 6, y + h - 1, Config.accent((int) (a * (i == 2 ? 1f : 0.35f + 0.65f * hover[i]))));
+            g.fill(x + 6, y + h - 2, x + w - 6, y + h - 1, Config.accent((int) (a * (0.35f + 0.65f * hover[i]))));
             int color = a << 24 | 0xEDEDF0;
             if (i < 4) {
                 Hud.round(g, x + 7, y + h / 2 - 10, 20, 20, Config.accent((int) (a * 0.28f)));
@@ -113,6 +113,8 @@ public class MainMenu extends Screen {
         g.text(font, user, 28, 14, Hud.TEXT, false);
         Component time = Hud.t(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
         g.text(font, time, width - font.width(time) - 12, 14, Hud.TEXT, false);
+        Component weather = Hud.t(Weather.chip());
+        g.text(font, weather, width - font.width(weather) - 12, 26, Hud.MUTED, false);
         g.text(font, Hud.t("Minecraft " + net.minecraft.SharedConstants.getCurrentVersion().name() + "  •  Fabric"), 8, height - 14, Hud.MUTED, false);
         String bgLabel = "Фон: " + Ui.BACKGROUNDS[Config.bg];
         int bgw = font.width(Hud.t(bgLabel)) + 16;
@@ -139,13 +141,18 @@ public class MainMenu extends Screen {
                 Compat.setScreen(minecraft, new AccountScreen(this));
                 return true;
             }
+            if (event.x() >= width - font.width(Hud.t(Weather.chip())) - 16 && event.y() >= 8 && event.y() < 38) {
+                click(1f);
+                Compat.setScreen(minecraft, new WeatherScreen(this));
+                return true;
+            }
             for (int i = 0; i < BUTTONS.length; i++) {
                 if (!over(i, event.x(), event.y())) continue;
                 click(1f);
                 switch (i) {
                     case 0 -> Compat.setScreen(minecraft, new WorldsScreen(this));
                     case 1 -> Compat.setScreen(minecraft, new ServersScreen(this));
-                    case 2 -> Compat.setScreen(minecraft, new TikTokScreen(this));
+                    case 2 -> Compat.setScreen(minecraft, new CubesScreen(this));
                     case 3 -> Compat.setScreen(minecraft, new MenuScreen(this));
                     case 4 -> Compat.setScreen(minecraft, new StoreScreen(this));
                     case 5 -> Compat.setScreen(minecraft, Compat.options(this, minecraft, false));
