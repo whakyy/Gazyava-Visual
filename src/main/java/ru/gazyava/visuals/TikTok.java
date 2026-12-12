@@ -3,20 +3,13 @@ package ru.gazyava.visuals;
 import com.google.gson.*;
 import com.mojang.blaze3d.platform.NativeImage;
 import javazoom.jl.decoder.Bitstream;
+import net.fabricmc.loader.api.FabricLoader;
 import javazoom.jl.decoder.Decoder;
 import javazoom.jl.decoder.Header;
 import javazoom.jl.decoder.SampleBuffer;
 import org.lwjgl.openal.AL10;
 import org.lwjgl.system.MemoryUtil;
-import org.w3c.dom.NamedNodeMap;
-import org.w3c.dom.Node;
 
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
-import java.awt.AlphaComposite;
-import java.awt.Graphics2D;
-import java.awt.image.BufferedImage;
 import java.io.*;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -24,27 +17,166 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.ShortBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
 
-/** Лента TikTok: список роликов (tikwm.com), живые превью (через wsrv.nl) и звук через OpenAL. */
+/** Данные TikTok через tikwm.com, обложки через wsrv.nl, звук через OpenAL. */
 final class TikTok {
     private TikTok() {}
 
     static final String[] REGIONS = {"KZ", "RU", "BY", "UA", "US"};
     static int region;
 
-    record Video(String id, String user, String name, String title, String anim, String cover, String music,
-                 long likes, long comments, long plays) {
+    record Video(String id, String user, String name, String title, String cover, String play, String music,
+                 String musicId, String sound, long likes, long comments, long plays, long shares) {
         String url() { return "https://www.tiktok.com/@" + user + "/video/" + id; }
     }
 
-    static final class Frames {
-        final List<NativeImage> images = new ArrayList<>();
-        final List<Integer> delays = new ArrayList<>();
-        void close() { images.forEach(NativeImage::close); images.clear(); delays.clear(); }
+    record Comment(String user, String text, long likes) {}
+
+    /** Откуда берутся ролики вкладки: лента, поиск, профиль, звук, подписки, сохранённое. */
+    static final class Source {
+        final String title;
+        final List<Video> list = new ArrayList<>();
+        int index;
+        boolean loading, done;
+        String cursor = "0";
+        private final Pager pager;
+
+        private Source(String title, Pager pager) {
+            this.title = title;
+            this.pager = pager;
+        }
+
+        /** Следующая порция. Не вызывать из игрового потока. */
+        List<Video> load() throws Exception { return pager.load(this); }
     }
+
+    private interface Pager { List<Video> load(Source s) throws Exception; }
+
+    static Source feed() {
+        return new Source("Для тебя", s -> videos(api("feed/list?count=12&region=" + REGIONS[region])));
+    }
+
+    static Source search(String query) {
+        return paged("Поиск: " + query, "feed/search?keywords=" + enc(query));
+    }
+
+    static Source user(String user) {
+        return paged("@" + user, "user/posts?unique_id=" + enc("@" + user));
+    }
+
+    static Source sound(String musicId) {
+        return paged("Этот звук", "music/posts?music_id=" + enc(musicId));
+    }
+
+    private static Source paged(String title, String path) {
+        return new Source(title, s -> {
+            JsonElement data = api(path + "&count=12&cursor=" + s.cursor);
+            if (data.isJsonObject()) {
+                JsonObject o = data.getAsJsonObject();
+                s.cursor = str(o, "cursor").matches("\\d+") ? str(o, "cursor") : "0";
+                s.done = !str(o, "hasMore").equals("true") && !str(o, "hasMore").equals("1");
+            } else s.done = true;
+            return videos(data);
+        });
+    }
+
+    static Source fixed(String title, List<Video> videos) {
+        Source s = new Source(title, x -> List.of());
+        s.list.addAll(videos);
+        s.done = true;
+        return s;
+    }
+
+    /** По одному автору из подписок за раз. */
+    static Source following() {
+        List<String> users = new ArrayList<>(library().following);
+        Source source = new Source("Подписки", s -> {
+            int i = Integer.parseInt(s.cursor);
+            if (i >= users.size()) { s.done = true; return List.of(); }
+            s.cursor = Integer.toString(i + 1);
+            s.done = i + 1 >= users.size();
+            return videos(api("user/posts?count=8&cursor=0&unique_id=" + enc("@" + users.get(i))));
+        });
+        source.done = users.isEmpty();
+        return source;
+    }
+
+    static List<Comment> comments(Video v) throws Exception {
+        JsonElement data = api("comment/list?count=40&cursor=0&url=" + enc(v.url()));
+        List<Comment> out = new ArrayList<>();
+        if (data.isJsonObject() && data.getAsJsonObject().get("comments") instanceof JsonArray list)
+            for (JsonElement e : list) {
+                JsonObject o = e.getAsJsonObject();
+                out.add(new Comment(str(obj(o, "user"), "unique_id"), str(o, "text"), num(o, "digg_count")));
+            }
+        return out;
+    }
+
+    static List<String> profile(String user) throws Exception {
+        JsonObject data = api("user/info?unique_id=" + enc("@" + user)).getAsJsonObject();
+        JsonObject u = obj(data, "user"), st = obj(data, "stats");
+        List<String> out = new ArrayList<>();
+        out.add(str(u, "nickname"));
+        out.add("Подписчики: " + num(st, "followerCount"));
+        out.add("Подписки: " + num(st, "followingCount"));
+        out.add("Лайки: " + num(st, "heartCount"));
+        out.add("Видео: " + num(st, "videoCount"));
+        out.add(str(u, "signature"));
+        return out;
+    }
+
+    // ---------- лайки, сохранённое, подписки (хранятся только в моде) ----------
+
+    static final class Library {
+        List<Video> liked = new ArrayList<>(), saved = new ArrayList<>();
+        List<String> following = new ArrayList<>();
+    }
+
+    private static Library library;
+
+    private static Path file() { return FabricLoader.getInstance().getConfigDir().resolve("misery-tiktok.json"); }
+
+    static Library library() {
+        if (library == null) {
+            try {
+                library = new Gson().fromJson(Files.readString(file()), Library.class);
+            } catch (Exception ignored) {}
+            if (library == null || library.liked == null || library.saved == null || library.following == null)
+                library = new Library();
+        }
+        return library;
+    }
+
+    static boolean has(List<Video> list, Video v) {
+        return list.stream().anyMatch(x -> x.id().equals(v.id()));
+    }
+
+    static boolean toggle(List<Video> list, Video v) {
+        boolean added = !list.removeIf(x -> x.id().equals(v.id()));
+        if (added) list.add(0, v);
+        save();
+        return added;
+    }
+
+    static void follow(String user) {
+        if (!library().following.remove(user)) library.following.add(user);
+        save();
+    }
+
+    private static void save() {
+        try {
+            Files.writeString(file(), new Gson().toJson(library()));
+        } catch (Exception e) {
+            System.err.println("[MiseryClient] tiktok save: " + e);
+        }
+    }
+
+    // ---------- сеть ----------
 
     private static final HttpClient HTTP = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NORMAL).build();
@@ -61,29 +193,69 @@ final class TikTok {
         }
     }
 
-    /** Следующая порция ленты. Не вызывать из игрового потока. */
-    static List<Video> feed() throws Exception {
-        byte[] body = get("https://www.tikwm.com/api/feed/list?count=12&region=" + REGIONS[region], 4_000_000);
-        JsonObject json = JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
-        if (!json.has("data") || !json.get("data").isJsonArray()) throw new IOException("сервис занят, нажми ↻");
-        List<Video> out = new ArrayList<>();
-        for (JsonElement e : json.getAsJsonArray("data")) {
-            JsonObject o = e.getAsJsonObject();
-            JsonObject author = o.has("author") && o.get("author").isJsonObject() ? o.getAsJsonObject("author") : new JsonObject();
-            String id = str(o, "video_id"), user = str(author, "unique_id");
-            // только безопасные символы: из них собирается ссылка
-            if (!id.matches("\\d+") || !user.matches("[\\w.\\-]+")) continue;
-            String cover = link(str(o, "origin_cover"));
-            if (cover.isEmpty()) cover = link(str(o, "cover"));
-            out.add(new Video(id, user, str(author, "nickname"), str(o, "title"), link(str(o, "ai_dynamic_cover")), cover,
-                link(str(o, "music")), num(o, "digg_count"), num(o, "comment_count"), num(o, "play_count")));
+    private static long lastCall;
+
+    /** Запрос к tikwm; бесплатный доступ даёт один запрос в секунду. */
+    private static synchronized JsonElement api(String path) throws Exception {
+        for (int attempt = 0; ; attempt++) {
+            long wait = lastCall + 1100 - System.currentTimeMillis();
+            if (wait > 0) Thread.sleep(wait);
+            byte[] body = get("https://www.tikwm.com/api/" + path, 4_000_000);
+            lastCall = System.currentTimeMillis();
+            JsonObject json = JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
+            if (str(json, "code").equals("0") && json.has("data")) return json.get("data");
+            String msg = str(json, "msg");
+            if (attempt < 2 && msg.contains("Limit")) continue;
+            throw new IOException(msg.isEmpty() ? "сервис не отвечает" : msg);
         }
+    }
+
+    private static List<Video> videos(JsonElement data) {
+        JsonElement list = data.isJsonObject() ? data.getAsJsonObject().get("videos") : data;
+        List<Video> out = new ArrayList<>();
+        if (list instanceof JsonArray array)
+            for (JsonElement e : array) {
+                Video v = video(e.getAsJsonObject());
+                if (v != null) out.add(v);
+            }
         return out;
+    }
+
+    private static Video video(JsonObject o) {
+        JsonObject author = obj(o, "author"), info = obj(o, "music_info");
+        String id = str(o, "video_id"), user = str(author, "unique_id");
+        if (id.isEmpty()) id = str(o, "id");
+        // только безопасные символы: из них собирается ссылка
+        if (!id.matches("\\d+") || !user.matches("[\\w.\\-]+")) return null;
+        String cover = link(str(o, "origin_cover"));
+        if (cover.isEmpty()) cover = link(str(o, "cover"));
+        return new Video(id, user, str(author, "nickname"), str(o, "title"), cover, link(str(o, "play")),
+            link(str(o, "music")), str(info, "id"), str(info, "title"),
+            num(o, "digg_count"), num(o, "comment_count"), num(o, "play_count"), num(o, "share_count"));
+    }
+
+    /** mp4 ролика; если старая ссылка умерла, берёт свежую. */
+    static byte[] mp4(Video v) throws Exception {
+        if (!v.play().isEmpty())
+            try {
+                return get(v.play(), 60_000_000);
+            } catch (IOException e) {
+                System.err.println("[MiseryClient] tiktok video: " + e);
+            }
+        Video fresh = video(api("?url=" + enc(v.url())).getAsJsonObject());
+        if (fresh == null || fresh.play().isEmpty()) throw new IOException("нет видео");
+        return get(fresh.play(), 60_000_000);
     }
 
     private static String link(String s) {
         if (s.startsWith("/")) return "https://www.tikwm.com" + s;
         return s.startsWith("https://") ? s : "";
+    }
+
+    private static String enc(String s) { return URLEncoder.encode(s, StandardCharsets.UTF_8); }
+
+    private static JsonObject obj(JsonObject o, String key) {
+        return o.get(key) instanceof JsonObject child ? child : new JsonObject();
     }
 
     private static String str(JsonObject o, String key) {
@@ -95,65 +267,10 @@ final class TikTok {
         try { return Long.parseLong(str(o, key)); } catch (NumberFormatException e) { return 0; }
     }
 
-    // ---------- превью ----------
-
-    private static String proxy(String url, boolean animated) {
-        return "https://wsrv.nl/?w=216&h=384&fit=cover&url=" + URLEncoder.encode(url, StandardCharsets.UTF_8)
-            + (animated ? "&n=-1&output=gif" : "&output=png");
-    }
-
-    static Frames still(Video v) throws Exception {
-        Frames f = new Frames();
-        f.images.add(NativeImage.read(new ByteArrayInputStream(get(proxy(v.cover(), false), 3_000_000))));
-        f.delays.add(1000);
-        return f;
-    }
-
-    /** Кадры живого превью или null, если его нет. */
-    static Frames animated(Video v) {
-        if (v.anim().isEmpty()) return null;
-        Frames f = new Frames();
-        try (ImageInputStream in = ImageIO.createImageInputStream(
-                new ByteArrayInputStream(get(proxy(v.anim(), true), 8_000_000)))) {
-            ImageReader reader = ImageIO.getImageReaders(in).next();
-            reader.setInput(in);
-            int count = Math.min(40, reader.getNumImages(true));
-            BufferedImage canvas = null;
-            for (int i = 0; i < count; i++) {
-                BufferedImage part = reader.read(i);
-                int x = 0, y = 0, delay = 100;
-                boolean clear = false;
-                Node root = reader.getImageMetadata(i).getAsTree("javax_imageio_gif_image_1.0");
-                for (Node n = root.getFirstChild(); n != null; n = n.getNextSibling()) {
-                    NamedNodeMap a = n.getAttributes();
-                    if (n.getNodeName().equals("ImageDescriptor")) {
-                        x = Integer.parseInt(a.getNamedItem("imageLeftPosition").getNodeValue());
-                        y = Integer.parseInt(a.getNamedItem("imageTopPosition").getNodeValue());
-                    } else if (n.getNodeName().equals("GraphicControlExtension")) {
-                        delay = Integer.parseInt(a.getNamedItem("delayTime").getNodeValue()) * 10;
-                        clear = a.getNamedItem("disposalMethod").getNodeValue().equals("restoreToBackgroundColor");
-                    }
-                }
-                if (canvas == null) canvas = new BufferedImage(part.getWidth() + x, part.getHeight() + y, BufferedImage.TYPE_INT_ARGB);
-                Graphics2D g = canvas.createGraphics();
-                g.drawImage(part, x, y, null);
-                ByteArrayOutputStream png = new ByteArrayOutputStream();
-                ImageIO.write(canvas, "png", png);
-                f.images.add(NativeImage.read(new ByteArrayInputStream(png.toByteArray())));
-                f.delays.add(Math.max(40, delay));
-                if (clear) {
-                    g.setComposite(AlphaComposite.Clear);
-                    g.fillRect(x, y, part.getWidth(), part.getHeight());
-                }
-                g.dispose();
-            }
-            reader.dispose();
-        } catch (Throwable e) {
-            System.err.println("[MiseryClient] tiktok preview: " + e);
-        }
-        if (f.images.size() > 1) return f;
-        f.close();
-        return null;
+    /** Обложка (PNG), пока грузится видео. */
+    static NativeImage cover(Video v) throws Exception {
+        return NativeImage.read(new ByteArrayInputStream(get(
+            "https://wsrv.nl/?w=216&h=384&fit=cover&output=png&url=" + enc(v.cover()), 3_000_000)));
     }
 
     // ---------- звук ----------
@@ -161,6 +278,17 @@ final class TikTok {
     private static volatile int generation, source;
     static volatile boolean paused;
     static volatile String sound = "";
+
+    private static String cachedUrl = "";
+    private static byte[] cachedMp3;
+
+    private static synchronized byte[] mp3(String url) throws Exception {
+        if (!url.equals(cachedUrl)) {
+            cachedMp3 = get(url, 12_000_000);
+            cachedUrl = url;
+        }
+        return cachedMp3;
+    }
 
     static void stop() {
         generation++;
@@ -190,7 +318,7 @@ final class TikTok {
         int[] bufs = new int[4];
         try {
             sound = "звук грузится…";
-            byte[] mp3 = get(url, 12_000_000);
+            byte[] mp3 = mp3(url);
             if (gen != generation) return;
             boolean isMp3 = mp3.length > 3 && (mp3[0] == 'I' && mp3[1] == 'D' && mp3[2] == '3'
                 || (mp3[0] & 0xFF) == 0xFF && (mp3[1] & 0xE6) == 0xE2);
