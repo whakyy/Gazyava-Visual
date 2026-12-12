@@ -13,7 +13,7 @@ public final class Extras {
     static long popStart;
     static int popSkin = 1;
 
-    private static int skinKey = Integer.MIN_VALUE;
+    private static int skinKey = Integer.MIN_VALUE, elytraKey = Integer.MIN_VALUE;
     private static Double chatBg, chatText;
 
     static void log(String text, int color) {
@@ -54,6 +54,29 @@ public final class Extras {
         else if (key != skinKey) {
             skinKey = key;
             applySkin(mc, key);
+        }
+        int ek = Module.ELYTRA.enabled ? Module.ELYTRA.mode + 1 : 0;
+        if (elytraKey == Integer.MIN_VALUE) elytraKey = ek == 0 ? 0 : Integer.MIN_VALUE;
+        if (ek != elytraKey) {
+            elytraKey = ek;
+            applyElytra(mc, ek);
+        }
+    }
+
+    private static void applyElytra(Minecraft mc, int mode) {
+        try {
+            var repo = mc.getResourcePackRepository();
+            repo.reload();
+            String[] names = {"elytra_misery", "elytra_fire", "elytra_ice", "elytra_rainbow", "elytra_gold"};
+            List<String> selected = new ArrayList<>(repo.getSelectedIds());
+            selected.removeIf(id -> id.contains("gazyavavisual") && id.contains("elytra_"));
+            if (mode > 0)
+                for (var pack : repo.getAvailablePacks())
+                    if (pack.getId().contains("gazyavavisual") && pack.getId().endsWith(names[mode - 1])) selected.add(pack.getId());
+            repo.setSelected(selected);
+            mc.options.updateResourcePacks(repo);
+        } catch (RuntimeException ignored) {
+            // набор не нашёлся
         }
     }
 

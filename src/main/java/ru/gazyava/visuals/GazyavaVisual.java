@@ -42,7 +42,9 @@ public class GazyavaVisual implements ClientModInitializer {
         Social.load();
         // наборы текстур: настоящий тотем бессмертия выглядит как выбранная упаковка (Настройки → Наборы ресурсов)
         var container = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("gazyavavisual").orElseThrow();
-        for (String[] pack : new String[][] {{"hrumki", "Газява: тотем Хрумки"}, {"kiriki", "Газява: тотем Кирики"}, {"gazyava", "Газява: тотем Газява"}})
+        for (String[] pack : new String[][] {{"hrumki", "Газява: тотем Хрумки"}, {"kiriki", "Газява: тотем Кирики"}, {"gazyava", "Газява: тотем Газява"},
+                {"elytra_misery", "Misery: элитры Misery"}, {"elytra_fire", "Misery: элитры Огонь"}, {"elytra_ice", "Misery: элитры Лёд"},
+                {"elytra_rainbow", "Misery: элитры Радуга"}, {"elytra_gold", "Misery: элитры Золото"}})
             net.fabricmc.fabric.api.resource.v1.ResourceLoader.registerBuiltinPack(id(pack[0]), container,
                 net.minecraft.network.chat.Component.literal(pack[1]),
                 net.fabricmc.fabric.api.resource.v1.pack.PackActivationType.NORMAL);

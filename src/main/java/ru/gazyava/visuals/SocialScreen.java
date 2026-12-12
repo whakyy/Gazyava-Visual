@@ -17,6 +17,57 @@ public class SocialScreen extends Screen {
     private EditBox nick, markName, mx, my, mz;
     private int item;
     private float scroll;
+    private String open = "";
+    private static final int ROW_H = 24, OPEN_H = 96;
+
+    private int rowH(String n) { return n.equalsIgnoreCase(open) ? OPEN_H : ROW_H; }
+
+    private int rowTop(List<String> l, int i) {
+        int t = 0;
+        for (int k = 0; k < i; k++) t += rowH(l.get(k));
+        return t;
+    }
+
+    private static String where(Social.Seen s) {
+        return (int) s.x() + " " + (int) s.y() + " " + (int) s.z() + "  " + Social.dimName(s.dim());
+    }
+
+    private void drawDetails(GuiGraphicsExtractor g, int x, int ry, int mouseX, int mouseY, String name) {
+        Social.Seen s = Social.info(minecraft, name);
+        int dx = x + 22, top = ry + 26;
+        if (s == null) {
+            text(g, "Данных пока нет: друг ещё не попадался рядом с тобой", dx, top + 4, Hud.MUTED);
+            return;
+        }
+        String dim = minecraft.level == null ? "" : minecraft.level.dimension().toString();
+        String dist = minecraft.player != null && s.dim().equals(dim)
+            ? "  " + Math.round(minecraft.player.position().distanceTo(new net.minecraft.world.phys.Vec3(s.x(), s.y(), s.z()))) + " м от тебя" : "";
+        String age = s.live() || System.currentTimeMillis() - s.time() < 2500 ? "сейчас"
+            : (System.currentTimeMillis() - s.time()) / 1000 + " с назад";
+        text(g, "Координаты: " + where(s) + dist, dx, top, Hud.TEXT);
+        text(g, "Обновлено: " + age, dx + 190, top + 12, Hud.MUTED);
+        float part = Math.max(0f, Math.min(1f, s.hp() / Math.max(1f, s.maxHp())));
+        text(g, "HP " + Math.round(s.hp()) + " / " + Math.round(s.maxHp()), dx, top + 12, 0xFFFF7788);
+        Hud.round(g, dx + 70, top + 15, 100, 4, 0xFF3A3A44);
+        Hud.round(g, dx + 70, top + 15, Math.max(2, Math.round(100 * part)), 4, 0xFFFF5566);
+        String[] labels = {"шлем", "нагрудник", "поножи", "ботинки", "рука", "левая"};
+        for (int i = 0; i < s.items().size(); i++) {
+            int ix = dx + i * 22, iy = top + 28;
+            Hud.round(g, ix, iy, 20, 20, 0xFF23232C);
+            var st = s.items().get(i);
+            if (!st.isEmpty()) {
+                g.item(st, ix + 2, iy + 2);
+                if (st.isDamageableItem()) {
+                    int left = st.getMaxDamage() - st.getDamageValue();
+                    g.fill(ix + 2, iy + 18, ix + 2 + Math.round(16f * left / st.getMaxDamage()), iy + 19, Config.accent(255));
+                }
+            }
+            if (in(mouseX, mouseY, ix, iy, 20, 20))
+                text(g, labels[i] + (st.isEmpty() ? ": пусто" : ": " + st.getHoverName().getString()), dx + 140, top + 34, Hud.TEXT);
+        }
+        text(g, "Эффекты: " + (s.effects().isEmpty() ? "нет" : s.effects()), dx, top + 52, Hud.MUTED);
+        button(g, "В метки", x + W - 110, top + 26, 70, mouseX, mouseY);
+    }
 
     public SocialScreen(Screen parent, boolean marksTab) {
         super(Component.literal("Misery Client"));
@@ -90,7 +141,7 @@ public class SocialScreen extends Screen {
     }
 
     private void drawFriends(GuiGraphicsExtractor g, int x, int y, int mouseX, int mouseY) {
-        text(g, "Добавь друга по нику, дальше он подсвечивается зелёным над головой и в контурах", x + 14, y + 32, Hud.MUTED);
+        text(g, "Нажми на друга: координаты, HP, броня и предметы (то, что игра показывает рядом)", x + 14, y + 32, Hud.MUTED);
         button(g, x + 180, y + 52, 70, mouseX, mouseY, "Добавить");
         button(g, x + 254, y + 52, 82, mouseX, mouseY, "На кого смотрю");
         long on = Social.friends.stream().filter(Social::isOnline).count();
@@ -98,14 +149,17 @@ public class SocialScreen extends Screen {
         List<String> list = sortedFriends();
         g.enableScissor(x + 8, y + 90, x + W - 8, y + H - 8);
         for (int i = 0; i < list.size(); i++) {
-            int ry = y + 90 + i * 24 - Math.round(scroll);
+            int ry = y + 90 + rowTop(list, i) - Math.round(scroll);
             String name = list.get(i);
             boolean online = Social.isOnline(name);
-            Hud.round(g, x + 14, ry, W - 28, 21, in(mouseX, mouseY, x + 14, ry, W - 28, 21) ? 0xFF23232C : 0xFF191920);
+            boolean opened = name.equalsIgnoreCase(open);
+            Hud.round(g, x + 14, ry, W - 28, rowH(name) - 3, in(mouseX, mouseY, x + 14, ry, W - 28, 21) || opened ? 0xFF23232C : 0xFF191920);
             Hud.round(g, x + 22, ry + 7, 7, 7, online ? 0xFF55FF77 : 0xFF55555F);
             text(g, name, x + 36, ry + 6, Hud.TEXT);
-            text(g, online ? "в сети" : "не в сети", x + 150, ry + 6, online ? 0xFF55FF77 : Hud.MUTED);
+            text(g, online ? "в сети" : "не в сети", x + 130, ry + 6, online ? 0xFF55FF77 : Hud.MUTED);
             text(g, "✕", x + W - 30, ry + 6, 0xFFFF7777);
+            text(g, opened ? "▴" : "▾", x + W - 46, ry + 6, Hud.MUTED);
+            if (opened) drawDetails(g, x, ry, mouseX, mouseY, name);
         }
         if (list.isEmpty()) text(g, "Пока никого. Впиши ник и нажми «Добавить»", x + 14, y + 100, Hud.MUTED);
         g.disableScissor();
@@ -178,12 +232,31 @@ public class SocialScreen extends Screen {
                 return true;
             }
             List<String> list = sortedFriends();
-            for (int i = 0; i < list.size(); i++)
-                if (in(px, py, x + W - 36, y + 90 + i * 24 - Math.round(scroll), 22, 21) && py >= y + 90) {
-                    Social.removeFriend(list.get(i));
+            for (int i = 0; i < list.size(); i++) {
+                int ry = y + 90 + rowTop(list, i) - Math.round(scroll);
+                String name = list.get(i);
+                if (py < y + 90) continue;
+                if (in(px, py, x + W - 36, ry, 22, 21)) {
+                    Social.removeFriend(name);
+                    if (name.equalsIgnoreCase(open)) open = "";
                     MainMenu.click(0.9f);
                     return true;
                 }
+                if (name.equalsIgnoreCase(open) && in(px, py, x + W - 110, ry + 52, 70, 16)) {
+                    Social.Seen s = Social.info(minecraft, name);
+                    if (s != null) {
+                        Social.addMark(new Social.Mark(name, s.x(), s.y(), s.z(), s.dim(), "sword"));
+                        Hud.notify("Метка «" + name + "» добавлена");
+                    }
+                    MainMenu.click(1.2f);
+                    return true;
+                }
+                if (in(px, py, x + 14, ry, W - 28, 21)) {
+                    open = name.equalsIgnoreCase(open) ? "" : name;
+                    MainMenu.click(1.1f);
+                    return true;
+                }
+            }
         } else {
             if (in(px, py, x + 266, y + 52, 70, 16) && minecraft.player != null) {
                 mx.setValue(String.valueOf((int) Math.floor(minecraft.player.getX())));
@@ -207,8 +280,9 @@ public class SocialScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int rows = marksTab ? Social.marks.size() : Social.friends.size();
-        float max = Math.max(0, rows * (marksTab ? 22 : 24) - (marksTab ? 104 : 132));
+        List<String> fl = sortedFriends();
+        int total = marksTab ? Social.marks.size() * 22 : rowTop(fl, fl.size());
+        float max = Math.max(0, total - (marksTab ? 104 : 132));
         scroll = (float) Math.max(0, Math.min(max, scroll - scrollY * 18));
         return true;
     }

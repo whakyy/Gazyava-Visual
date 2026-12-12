@@ -16,6 +16,36 @@ import java.util.Set;
 public final class Social {
     record Mark(String name, double x, double y, double z, String dim, String item) {}
 
+    record Seen(String name, double x, double y, double z, String dim, float hp, float maxHp,
+                List<ItemStack> items, String effects, long time, boolean live) {}
+
+    static final java.util.Map<String, Seen> seen = new java.util.HashMap<>();
+    static final net.minecraft.world.entity.EquipmentSlot[] SLOTS = {
+        net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST,
+        net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET,
+        net.minecraft.world.entity.EquipmentSlot.MAINHAND, net.minecraft.world.entity.EquipmentSlot.OFFHAND};
+
+    /** Что известно о друге: если он рядом, то живые данные, иначе последние виденные. */
+    static Seen info(Minecraft mc, String name) {
+        if (mc.level != null)
+            for (var p : mc.level.players())
+                if (p.getName().getString().equalsIgnoreCase(name) && p != mc.player) return capture(mc, p, true);
+        return seen.get(name.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    private static Seen capture(Minecraft mc, net.minecraft.world.entity.player.Player p, boolean live) {
+        List<ItemStack> items = new ArrayList<>();
+        for (var slot : SLOTS) items.add(p.getItemBySlot(slot).copy());
+        StringBuilder fx = new StringBuilder();
+        for (var e : p.getActiveEffects()) {
+            if (fx.length() > 0) fx.append(", ");
+            fx.append(e.getEffect().value().getDisplayName().getString());
+            if (e.getAmplifier() > 0) fx.append(' ').append(e.getAmplifier() + 1);
+        }
+        return new Seen(p.getName().getString(), p.getX(), p.getY(), p.getZ(), mc.level.dimension().toString(),
+            p.getHealth(), p.getMaxHealth(), items, fx.toString(), System.currentTimeMillis(), live);
+    }
+
     static final List<String> friends = new ArrayList<>();
     static final List<Mark> marks = new ArrayList<>();
     static final Set<String> online = new HashSet<>();
@@ -94,6 +124,10 @@ public final class Social {
             for (var info : mc.getConnection().getOnlinePlayers()) now.add(info.getProfile().name());
         for (String n : now)
             if (Module.FRIEND_JOIN.enabled && !firstScan && !online.contains(n) && isFriend(n)) Hud.notify("Друг " + n + " зашёл");
+        if (mc.level != null)
+            for (var p : mc.level.players())
+                if (p != mc.player && isFriend(p.getName().getString()))
+                    seen.put(p.getName().getString().toLowerCase(java.util.Locale.ROOT), capture(mc, p, false));
         online.clear();
         online.addAll(now);
         firstScan = false;

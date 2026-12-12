@@ -16,11 +16,11 @@ final class Cosmetics {
     }
 
     private static final String[] HAT_MATERIALS = {"felt", "felt", "leather", "straw", "metal", "leather", "fur"};
-    private static final String[] PET_MATERIALS = {"fur", "scale", "felt", "fur", "metal", "fur"};
+    private static final String[] PET_MATERIALS = {"fur", "scale", "felt", "fur", "metal", "fur", "fur"};
 
     static String hatMaterial(int mode) { return HAT_MATERIALS[mode]; }
     static String petMaterial(int mode) { return PET_MATERIALS[mode]; }
-    static boolean fluffy(int mode) { return mode == 0 || mode == 5; }
+    static boolean fluffy(int mode) { return mode == 0 || mode == 5 || mode == 6; }
 
     static void hat(Mesh m, int mode, int color, double time) {
         int deep = Mesh.shade(color, 0.5f), lightColor = Mesh.shade(color, 1.3f);
@@ -191,12 +191,52 @@ final class Cosmetics {
         }
     }
 
+    /** Верити: пушистый облачный зайчонок. Прыгает, шевелит ушами, моргает, вокруг искры. */
+    private static void verity(Mesh m, int color, double time, float open) {
+        int cream = 0xFFFDF3EA, lilac = 0xFFC9B4FF;
+        float hop = -Math.abs((float) Math.sin(time * 2.3)) * 0.05f;
+        float squash = 1f + (float) Math.sin(time * 4.6 + 1.2) * 0.04f;
+        m.fur(true);
+        m.ball(0, 0.12f + hop, 0.07f, 0.105f / squash, 0.1f * squash, 0.14f, cream);
+        m.ball(0, 0.15f + hop, 0.02f, 0.07f, 0.065f, 0.09f, WHITE);
+        m.ball(0, -0.02f + hop, -0.08f, 0.14f, 0.125f, 0.12f, cream);
+        for (int side = -1; side <= 1; side += 2) {
+            float wig = (float) Math.sin(time * 3.1 + side * 1.3) * 0.025f;
+            float flop = Math.max(0f, (float) Math.sin(time * 0.9 + side)) * 0.07f;
+            float[] base = v(side * 0.06, -0.1 + hop, -0.06);
+            float[] tip = v(side * (0.1 + flop) + wig, -0.37 + hop + flop * 0.8, -0.04 - flop * 0.4);
+            m.tube(new float[][] {base, v(side * 0.085 + wig * 0.5, -0.24 + hop, -0.055), tip}, 0.048f, 0.03f, cream, false);
+            m.tube(new float[][] {v(side * 0.062, -0.13 + hop, -0.095), v(side * 0.085 + wig * 0.5, -0.24 + hop, -0.09),
+                v(side * (0.1 + flop) + wig, -0.34 + hop + flop * 0.7, -0.075 - flop * 0.4)}, 0.026f, 0.015f, PINK, false);
+            m.ball(side * 0.075f, 0.235f - hop * 0.5f, 0.02f, 0.034f, 0.04f, 0.05f, WHITE);
+            m.ball(side * 0.075f, 0.235f + hop * 0.5f, 0.16f, 0.034f, 0.04f, 0.05f, WHITE);
+        }
+        m.fur(false);
+        for (int side = -1; side <= 1; side += 2) {
+            eye(m, side * 0.06f, -0.025f + hop, -0.188f, 0.036f, 0xFFB48CFF, open);
+            m.ball(side * 0.1f, 0.03f + hop, -0.168f, 0.026f, 0.014f, 0.012f, PINK);
+        }
+        m.ball(0, 0.012f + hop, -0.205f, 0.017f, 0.013f, 0.012f, PINK);
+        m.hoop(0.075f + hop, 0.085f, 0.085f, 0.013f, color, false);
+        m.ball(0, 0.095f + hop, -0.09f, 0.022f, 0.022f, 0.022f, GOLD);
+        m.fur(true);
+        m.ball(0, 0.115f + hop, 0.235f, 0.055f, 0.055f, 0.055f, WHITE);
+        m.fur(false);
+        for (int i = 0; i < 4; i++) {
+            double a = time * 1.7 + i * Math.PI / 2;
+            float r = 0.2f + (float) Math.sin(time * 2 + i) * 0.02f;
+            m.star((float) Math.cos(a) * r, -0.12f + (float) Math.sin(time * 2.4 + i * 1.7) * 0.07f + hop,
+                (float) Math.sin(a) * r, 0.016f, i % 2 == 0 ? lilac : GOLD);
+        }
+    }
+
     static void pet(Mesh m, int mode, int color, double time) {
         float flap = (float) Math.sin(time * 9);
         float open = time % 3.7 < 0.13 ? 0.12f : 1f; // моргание
         int belly = Mesh.shade(color, 1.35f), deep = Mesh.shade(color, 0.6f);
         switch (mode) {
             case 5 -> fox(m, time, open);
+            case 6 -> verity(m, color, time, open);
             case 0 -> { // котик
                 float breath = 1f + (float) Math.sin(time * 2.8) * 0.025f;
                 m.fur(true);
