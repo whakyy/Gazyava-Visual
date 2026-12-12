@@ -35,7 +35,7 @@ public class PauseMenu extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        g.fill(0, 0, width, height, 0x90000000);
+        Ui.bg(g, width, height, true);
     }
 
     @Override

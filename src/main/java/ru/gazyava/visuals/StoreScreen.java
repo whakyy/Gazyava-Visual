@@ -113,7 +113,7 @@ public class StoreScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        g.fillGradient(0, 0, width, height, 0xFF17171C, 0xFF050506);
+        Ui.bg(g, width, height, minecraft.level != null);
     }
 
     private void button(GuiGraphicsExtractor g, String label, int x, int y, int w, boolean active, int mx, int my) {

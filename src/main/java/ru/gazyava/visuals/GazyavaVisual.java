@@ -102,6 +102,12 @@ public class GazyavaVisual implements ClientModInitializer {
             if (client.level != null) MainMenu.vanilla = false;
             else if (!MainMenu.vanilla && Compat.screen(client) instanceof TitleScreen)
                 Compat.setScreen(client, new MainMenu());
+            if (!MainMenu.vanilla && client.level == null) {
+                if (Compat.screen(client) instanceof net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen)
+                    Compat.setScreen(client, new ServersScreen(new MainMenu()));
+                else if (Compat.screen(client) instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen)
+                    Compat.setScreen(client, new WorldsScreen(new MainMenu()));
+            }
             if (Compat.screen(client) == null) PauseMenu.vanilla = false;
             else if (Module.PAUSE_MENU.enabled && !PauseMenu.vanilla && client.level != null
                     && Compat.screen(client) instanceof PauseScreen pause && pause.showsPauseMenu())

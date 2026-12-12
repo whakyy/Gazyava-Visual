@@ -57,13 +57,7 @@ public class MainMenu extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        g.fillGradient(0, 0, width, height, 0xFF17171C, 0xFF050506);
-        long t = System.currentTimeMillis();
-        int a1 = 0x30 + (int) (0x20 * Math.sin(t / 2300.0)), a2 = 0x30 + (int) (0x20 * Math.cos(t / 3100.0));
-        int sweep = (int) ((t / 14) % (width + 200)) - 100;
-        g.fillGradient(0, 0, width, height / 2, (a1 << 24) | (Config.accent(255) & 0xFFFFFF), 0x00000000);
-        g.fillGradient(0, height / 2, width, height, 0x00000000, (a2 << 24) | (Config.accent(255) & 0xFFFFFF));
-        g.fillGradient(sweep, 0, sweep + 60, height, 0x00FFFFFF, 0x0CFFFFFF);
+        Ui.bg(g, width, height, false);
     }
 
     @Override
@@ -72,15 +66,6 @@ public class MainMenu extends Screen {
         long now = System.currentTimeMillis();
         float step = Math.min(1f, (now - lastFrame) / 90f);
         lastFrame = now;
-
-        // мягкие медленные огоньки
-        for (int i = 0; i < 26; i++) {
-            int size = 2 + i % 3;
-            int x = Math.floorMod(i * 131 + (int) (now / (90 + i % 5 * 25)), width + 20) - 10;
-            int y = height - Math.floorMod(i * 79 + (int) (now / (60 + i % 7 * 15)), height + 20) + 10;
-            int alpha = 20 + (int) (30 * (1 + Math.sin(now / 900.0 + i)));
-            Hud.round(g, x, y, size, size, alpha << 24 | 0xFFFFFF);
-        }
 
         int logoY = Math.max(4, by(0) - 88 + (int) Math.round(Math.sin(now / 1100.0) * 2));
         Hud.logo(g, (width - 110) / 2, logoY, 110, 68);
@@ -106,6 +91,9 @@ public class MainMenu extends Screen {
         Component time = Hud.t(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
         g.text(font, time, width - font.width(time) - 12, 14, Hud.TEXT, false);
         g.text(font, Hud.t("Minecraft 26.3  •  Fabric"), 8, height - 14, Hud.MUTED, false);
+        String bgLabel = "Фон: " + Ui.BACKGROUNDS[Config.bg];
+        int bgw = font.width(Hud.t(bgLabel)) + 16;
+        Ui.button(g, font, bgLabel, width - bgw - 8, height - 26, bgw, 16, mouseX >= width - bgw - 8 && mouseX < width - 8 && mouseY >= height - 26 && mouseY < height - 10, false, false);
     }
 
     private void center(GuiGraphicsExtractor g, String text, int y, int color) {
@@ -116,6 +104,13 @@ public class MainMenu extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            int bgw = font.width(Hud.t("Фон: " + Ui.BACKGROUNDS[Config.bg])) + 16;
+            if (event.x() >= width - bgw - 8 && event.x() < width - 8 && event.y() >= height - 26 && event.y() < height - 10) {
+                Config.bg = (Config.bg + 1) % Ui.BACKGROUNDS.length;
+                Config.save();
+                click(1.1f);
+                return true;
+            }
             if (event.x() >= 8 && event.x() < 8 + font.width(Hud.t(minecraft.getUser().getName())) + 28 && event.y() >= 8 && event.y() < 28) {
                 click(1f);
                 Compat.setScreen(minecraft, new AccountScreen(this));
@@ -125,8 +120,8 @@ public class MainMenu extends Screen {
                 if (!over(i, event.x(), event.y())) continue;
                 click(1f);
                 switch (i) {
-                    case 0 -> Compat.setScreen(minecraft, new SelectWorldScreen(this));
-                    case 1 -> Compat.setScreen(minecraft, new JoinMultiplayerScreen(this));
+                    case 0 -> Compat.setScreen(minecraft, new WorldsScreen(this));
+                    case 1 -> Compat.setScreen(minecraft, new ServersScreen(this));
                     case 2 -> Compat.setScreen(minecraft, new StoreScreen(this));
                     case 3 -> Compat.setScreen(minecraft, new MenuScreen(this));
                     case 4 -> Compat.setScreen(minecraft, Compat.options(this, minecraft, false));

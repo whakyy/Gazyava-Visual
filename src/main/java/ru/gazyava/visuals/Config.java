@@ -8,7 +8,8 @@ import java.util.Properties;
 public final class Config {
     public static final String[] THEMES = {"Белый", "Голубой", "Мята", "Лаванда", "Персик", "Красный", "Золото", "Фиолет", "Свой"};
     private static final int[] COLORS = {0xE8E8EC, 0x8AB4F8, 0x8FD8B8, 0xB9A7F0, 0xF2B391, 0xFF5A6A, 0xF5C451, 0x9D6BFF};
-    public static int theme = 0;
+    public static int theme = 0, bg = 0;
+    static final java.util.Set<String> favServers = new java.util.LinkedHashSet<>();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("gazyavavisual-v2.properties");
 
     /** Акцент темы, alpha 0..255. */
@@ -58,6 +59,9 @@ public final class Config {
                 int c = Integer.parseInt(p.getProperty(m.name() + ".color", "-1"));
                 m.color = c >= -1 && c < THEMES.length ? c : -1;
             }
+            bg = Math.floorMod(Integer.parseInt(p.getProperty("menuBg", "0")), Ui.BACKGROUNDS.length);
+            favServers.clear();
+            for (String n : p.getProperty("favServers", "").split(",")) if (!n.isEmpty()) favServers.add(n);
             favorites.clear();
             for (String n : p.getProperty("favorites", "").split(",")) if (!n.isEmpty()) favorites.add(n);
             theme = Math.floorMod(Integer.parseInt(p.getProperty("theme", "0")), THEMES.length);
@@ -90,6 +94,8 @@ public final class Config {
             p.setProperty(m.name() + ".color", String.valueOf(m.color));
         }
         p.setProperty("theme", String.valueOf(theme));
+        p.setProperty("menuBg", String.valueOf(bg));
+        p.setProperty("favServers", String.join(",", favServers));
         p.setProperty("favorites", String.join(",", favorites));
         return p;
     }

@@ -56,7 +56,7 @@ public class AccountScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        g.fill(0, 0, width, height, minecraft.level == null ? 0xFF0B0B0E : 0x80000000);
+        Ui.bg(g, width, height, minecraft.level != null);
         int x = (width - W) / 2, y = (height - H) / 2;
         Hud.round(g, x - 1, y - 1, W + 2, H + 2, 0x30FFFFFF);
         Hud.round(g, x, y, W, H, 0xF6101015);
