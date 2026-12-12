@@ -10,10 +10,10 @@ import java.util.List;
 
 public class MenuScreen extends Screen {
     private static final int W = 380, H = 244, ROW = 30, LIST_H = 182, OPT = 16;
-    private static final String OPTIONS = "Опции", CONFIGS = "Конфиги", ACCOUNTS = "Аккаунты", FRIENDS = "Друзья", MARKS = "Метки", WEATHER = "Погода", GAME = "Игры", FAV = "Избранное";
+    private static final String OPTIONS = "Опции", CONFIGS = "Конфиги", ACCOUNTS = "Аккаунты", FRIENDS = "Друзья", MARKS = "Метки", WEATHER = "Погода", GAME = "Игры", TUBE = "Ютуб", FAV = "Избранное";
     private static final List<String> CATEGORIES = java.util.stream.Stream.concat(
         java.util.stream.Stream.concat(java.util.stream.Stream.of(FAV), Arrays.stream(Module.values()).map(m -> m.category).distinct()), java.util.stream.Stream.of(OPTIONS)).toList();
-    private static final List<String> DOCK = List.of(WEATHER, GAME, FRIENDS, MARKS, ACCOUNTS, CONFIGS);
+    private static final List<String> DOCK = List.of(TUBE, WEATHER, GAME, FRIENDS, MARKS, ACCOUNTS, CONFIGS);
     private static final String[] ICONS = {"★", "▤", "✦", "♛", "⚔", "»", "☀", "⚡", "⚙"};
     private boolean pending, scrolling;
     private long switchedAt = System.currentTimeMillis();
@@ -396,6 +396,7 @@ public class MenuScreen extends Screen {
             MainMenu.click(1.1f);
             String d = DOCK.get(i);
             Compat.setScreen(minecraft, switch (d) {
+                case TUBE -> new YouTubeScreen(this);
                 case WEATHER -> new WeatherScreen(this);
                 case GAME -> new GamesScreen(this);
                 case ACCOUNTS -> new AccountScreen(this);

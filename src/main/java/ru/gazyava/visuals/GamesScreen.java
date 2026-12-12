@@ -9,6 +9,7 @@ public class GamesScreen extends GameScreen {
     private static final String[] NAMES = {"Шахтный бег", "Маджонг", "Кубики"};
     private static final String[] KEYS = {"runner", "mahjong", "cubes"};
     private static final int[] COLORS = {0xFFF2A13A, 0xFF4FC28A, 0xFF7C8CFF};
+    private static final String[][] DUELS = {{"chess", "Шахматы"}, {"durak", "Дурак"}, {"21", "21"}};
     private final float[] hover = new float[3];
 
     public GamesScreen(Screen parent) { super("Игры", parent); }
@@ -50,7 +51,9 @@ public class GamesScreen extends GameScreen {
             center(g, "Рекорд: " + Scores.get(KEYS[i]), mid, y + 94, Hud.MUTED);
             center(g, "▶ Играть", mid, y + 107, COLORS[i]);
         }
-        button(g, "Назад", width / 2 - 35, cardY() + 130, 70, 18, mouseX, mouseY, false);
+        for (int i = 0; i < 3; i++)
+            button(g, DUELS[i][1], cardX(i), cardY() + 128, cw(), 20, mouseX, mouseY, true);
+        button(g, "Назад", width / 2 - 35, cardY() + 154, 70, 18, mouseX, mouseY, false);
     }
 
     @Override
@@ -61,7 +64,13 @@ public class GamesScreen extends GameScreen {
                 Compat.setScreen(minecraft, i == 0 ? new RunnerScreen(this) : i == 1 ? new MahjongScreen(this) : new CubesScreen(this));
                 return true;
             }
-        if (in(event.x(), event.y(), width / 2 - 35, cardY() + 130, 70, 18)) { onClose(); return true; }
+        for (int i = 0; i < 3; i++)
+            if (in(event.x(), event.y(), cardX(i), cardY() + 128, cw(), 20)) {
+                MainMenu.click(1.2f);
+                Compat.setScreen(minecraft, new TableScreen(DUELS[i][0], this));
+                return true;
+            }
+        if (in(event.x(), event.y(), width / 2 - 35, cardY() + 154, 70, 18)) { onClose(); return true; }
         return super.mouseClicked(event, doubleClick);
     }
 }

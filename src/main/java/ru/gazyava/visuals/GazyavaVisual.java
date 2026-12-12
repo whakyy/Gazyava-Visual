@@ -66,6 +66,9 @@ public class GazyavaVisual implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(Movement::tick);
 
         HudElementRegistry.addLast(id("hud"), Hud::render);
+        HudElementRegistry.addLast(id("youtube"), (graphics, delta) -> {
+            if (!(Compat.screen(Minecraft.getInstance()) instanceof YouTubeScreen)) VideoWindow.draw(graphics);
+        });
 
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (graphics, delta) -> {
             var options = Minecraft.getInstance().options;
@@ -81,9 +84,10 @@ public class GazyavaVisual implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (!(screen instanceof ChatScreen)) return;
             ScreenMouseEvents.allowMouseClick(screen).register((s, event) ->
-                event.button() != InputConstants.MOUSE_BUTTON_LEFT || !Layout.press(event.x(), event.y()));
+                event.button() != InputConstants.MOUSE_BUTTON_LEFT || !(VideoWindow.press(event.x(), event.y()) || Layout.press(event.x(), event.y())));
             ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> {
                 Layout.release();
+                VideoWindow.release();
                 return true;
             });
         });
@@ -95,10 +99,14 @@ public class GazyavaVisual implements ClientModInitializer {
         LivingEntityFeatureRenderEvents.ALLOW_CAPE_RENDER.register(
             state -> !(Module.CAPE.enabled && CosmeticLayer.isSelf(state)));
 
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> !Duel.handle(message.getString()));
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_CHAT.register(
+            (message, signed, sender, params, time) -> !Duel.handle(message.getString()));
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay) Extras.message(message);
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.level == null && !(Compat.screen(client) instanceof YouTubeScreen)) Video.close();
             if (client.level != null) MainMenu.vanilla = false;
             else if (!MainMenu.vanilla && Compat.screen(client) instanceof TitleScreen)
                 Compat.setScreen(client, new MainMenu());
