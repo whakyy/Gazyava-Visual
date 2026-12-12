@@ -191,43 +191,31 @@ final class Cosmetics {
         }
     }
 
-    /** Верити: пушистый облачный зайчонок. Прыгает, шевелит ушами, моргает, вокруг искры. */
+    /** Верити: жёлтый шар с улыбкой. Подпрыгивает, моргает, улыбка меняется. */
     private static void verity(Mesh m, int color, double time, float open) {
-        int cream = 0xFFFDF3EA, lilac = 0xFFC9B4FF;
-        float hop = -Math.abs((float) Math.sin(time * 2.3)) * 0.05f;
-        float squash = 1f + (float) Math.sin(time * 4.6 + 1.2) * 0.04f;
-        m.fur(true);
-        m.ball(0, 0.12f + hop, 0.07f, 0.105f / squash, 0.1f * squash, 0.14f, cream);
-        m.ball(0, 0.15f + hop, 0.02f, 0.07f, 0.065f, 0.09f, WHITE);
-        m.ball(0, -0.02f + hop, -0.08f, 0.14f, 0.125f, 0.12f, cream);
+        int yellow = 0xFFFFD21F, shine = 0xFFFFF3A0, cheek = 0xFFFF9A5A;
+        float hop = -Math.abs((float) Math.sin(time * 2.4)) * 0.06f;
+        float squash = 1f + (float) Math.sin(time * 4.8 + 1.2) * 0.05f;
+        float r = 0.16f;
+        float cy = 0.02f + hop;
+        m.ball(0, cy, 0, r / squash, r * squash, r / squash, yellow);
+        m.glow(-0.06f, cy - 0.085f, -0.1f, 0.03f, shine);
+        float grin = 0.5f + 0.5f * (float) Math.sin(time * 1.6);
         for (int side = -1; side <= 1; side += 2) {
-            float wig = (float) Math.sin(time * 3.1 + side * 1.3) * 0.025f;
-            float flop = Math.max(0f, (float) Math.sin(time * 0.9 + side)) * 0.07f;
-            float[] base = v(side * 0.06, -0.1 + hop, -0.06);
-            float[] tip = v(side * (0.1 + flop) + wig, -0.37 + hop + flop * 0.8, -0.04 - flop * 0.4);
-            m.tube(new float[][] {base, v(side * 0.085 + wig * 0.5, -0.24 + hop, -0.055), tip}, 0.048f, 0.03f, cream, false);
-            m.tube(new float[][] {v(side * 0.062, -0.13 + hop, -0.095), v(side * 0.085 + wig * 0.5, -0.24 + hop, -0.09),
-                v(side * (0.1 + flop) + wig, -0.34 + hop + flop * 0.7, -0.075 - flop * 0.4)}, 0.026f, 0.015f, PINK, false);
-            m.ball(side * 0.075f, 0.235f - hop * 0.5f, 0.02f, 0.034f, 0.04f, 0.05f, WHITE);
-            m.ball(side * 0.075f, 0.235f + hop * 0.5f, 0.16f, 0.034f, 0.04f, 0.05f, WHITE);
+            // глаза-овалы на лицевой стороне (вперёд = -z)
+            m.ball(side * 0.058f, cy - 0.035f, -r * 0.93f, 0.02f, 0.034f * open, 0.012f, BLACK);
+            m.glow(side * 0.058f - 0.005f, cy - 0.048f * open, -r * 0.96f, 0.007f, 0xFFFFFFFF);
+            m.ball(side * 0.105f, cy + 0.03f, -r * 0.84f, 0.025f, 0.016f, 0.01f, cheek);
         }
-        m.fur(false);
-        for (int side = -1; side <= 1; side += 2) {
-            eye(m, side * 0.06f, -0.025f + hop, -0.188f, 0.036f, 0xFFB48CFF, open);
-            m.ball(side * 0.1f, 0.03f + hop, -0.168f, 0.026f, 0.014f, 0.012f, PINK);
-        }
-        m.ball(0, 0.012f + hop, -0.205f, 0.017f, 0.013f, 0.012f, PINK);
-        m.hoop(0.075f + hop, 0.085f, 0.085f, 0.013f, color, false);
-        m.ball(0, 0.095f + hop, -0.09f, 0.022f, 0.022f, 0.022f, GOLD);
-        m.fur(true);
-        m.ball(0, 0.115f + hop, 0.235f, 0.055f, 0.055f, 0.055f, WHITE);
-        m.fur(false);
-        for (int i = 0; i < 4; i++) {
-            double a = time * 1.7 + i * Math.PI / 2;
-            float r = 0.2f + (float) Math.sin(time * 2 + i) * 0.02f;
-            m.star((float) Math.cos(a) * r, -0.12f + (float) Math.sin(time * 2.4 + i * 1.7) * 0.07f + hop,
-                (float) Math.sin(a) * r, 0.016f, i % 2 == 0 ? lilac : GOLD);
-        }
+        // улыбка дугой
+        float[][] smile = arc(14, k -> {
+            double a = -0.95 + k * 1.9;
+            return v(Math.sin(a) * 0.09, cy + 0.03 + 0.045 * Math.cos(a) * (0.8 + 0.4 * grin), -r * 0.93 + Math.abs(Math.sin(a)) * 0.01);
+        });
+        m.tube(smile, 0.011f, 0.011f, BLACK, false);
+        m.ball(smile[0][0], smile[0][1], smile[0][2], 0.013f, 0.013f, 0.01f, BLACK);
+        m.ball(smile[14][0], smile[14][1], smile[14][2], 0.013f, 0.013f, 0.01f, BLACK);
+        m.glow(0, cy - r - 0.03f, 0, 0.022f, color);
     }
 
     static void pet(Mesh m, int mode, int color, double time) {

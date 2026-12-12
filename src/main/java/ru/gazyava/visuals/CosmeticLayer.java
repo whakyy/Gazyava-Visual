@@ -54,7 +54,7 @@ public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
             int mode = Module.CAPE.mode;
             boolean tinted = mode == CAPES.length;
             String name = mode > CAPES.length
-                ? "anim_" + new String[] {"fire", "rainbow", "galaxy"}[mode - CAPES.length - 1] + "_" + (int) (time * 9) % 8
+                ? "anim_" + new String[] {"fire", "rainbow", "galaxy", "virus"}[mode - CAPES.length - 1] + "_" + (int) (time * 9) % 8
                 : tinted ? "plain" : CAPES[mode];
             Identifier texture = GazyavaVisual.id("textures/cosmetic/cape_" + name + ".png");
             int color = tinted ? colorOf(Module.CAPE) : 0xFFFFFFFF;
