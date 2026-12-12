@@ -538,20 +538,62 @@ public final class Fx {
     private static void drawTarget(Entity e, Vec3 p, long now) {
         double r = e.getBbWidth() * 0.9, h = e.getBbHeight();
         double wave = (Math.sin(now / 350.0) + 1) / 2;
+        int main = Config.accent(230);
         switch (Module.TARGET_RING.mode) {
-            case 3 -> {
-                ring(p, r, 56, 0, Config.accent(120), 2);
-                for (int i = 0; i < 3; i++)
-                    ghost(at(p, r * 1.3, now / 700.0 + i * 2.09, h * 0.45 + Math.sin(now / 400.0 + i) * 0.2), 1.1, Config.accent(230));
-            }
             case 0 -> {
                 ring(p.add(0, h * wave, 0), r, 56, 0, Config.accent(40), 9);
                 for (int i = 0; i < 5; i++)
                     ring(p.add(0, h * wave - i * 0.045 * Math.cos(now / 350.0), 0), r, 56, 0, Config.accent(230 - i * 48), 2.5f);
             }
             case 1 -> {
-                ring(p.add(0, h * wave, 0), r, 56, 0, Config.accent(230), 2.5f);
-                ring(p.add(0, h * (1 - wave), 0), r, 56, 0, Config.accent(230), 2.5f);
+                ring(p.add(0, h * wave, 0), r, 56, 0, main, 2.5f);
+                ring(p.add(0, h * (1 - wave), 0), r, 56, 0, main, 2.5f);
+            }
+            case 3 -> { // три призрака по орбите с хвостами
+                ring(p, r * 1.3, 48, 0, Config.accent(70), 2);
+                for (int i = 0; i < 3; i++) {
+                    double a0 = now / 700.0 + i * 2.09, y = h * 0.45 + Math.sin(now / 400.0 + i) * 0.2;
+                    for (int k = 1; k <= 7; k++)
+                        line(at(p, r * 1.3, a0 - (k - 1) * 0.1, y), at(p, r * 1.3, a0 - k * 0.1, y), Ui.alpha(main, 0.55f - k * 0.07f), 3f - k * 0.3f);
+                    ghost(at(p, r * 1.3, a0, y - 0.15), 1.15, main, i * 1.7);
+                }
+            }
+            case 4 -> { // хоровод из шести маленьких призраков
+                ring(p, r * 1.25, 48, 0, Config.accent(90), 2);
+                ring(p.add(0, 0.02, 0), r * 1.25 + 0.12, 48, 0, Config.accent(40), 5);
+                for (int i = 0; i < 6; i++)
+                    ghost(at(p, r * 1.25, now / 900.0 + i * Math.PI / 3, 0.1 + Math.sin(now / 350.0 + i * 1.3) * 0.08), 0.8, main, i * 0.9);
+            }
+            case 5 -> { // призраки поднимаются спиралью
+                for (int i = 0; i < 6; i++) {
+                    double f = (now / 3200.0 + i / 6.0) % 1.0;
+                    int c = Ui.alpha(main, (float) Math.sin(f * Math.PI));
+                    ghost(at(p, r * 1.2 + 0.15 * Math.sin(f * 6), f * Math.PI * 4 + i, f * h * 0.95), 1.0 - 0.35 * f, c, i * 1.1);
+                }
+                ring(p, r * 1.2, 40, 0, Config.accent(60), 2);
+            }
+            case 6 -> { // большой дух над головой и малые вокруг
+                Vec3 head = p.add(0, h + 0.55 + Math.sin(now / 500.0) * 0.07, 0);
+                ghost(head, 2.3, main, 0);
+                for (int i = 0; i < 4; i++)
+                    ghost(at(head.add(0, 0.1, 0), 0.75, now / 800.0 + i * Math.PI / 2, Math.sin(now / 450.0 + i) * 0.15), 0.55, Ui.alpha(main, 0.75f), i * 0.8);
+                ring(p, r, 48, 0, Config.accent(80), 2);
+                line(p.add(0, h, 0), head, Config.accent(60), 2f);
+            }
+            case 7 -> { // души: светлые огоньки с хвостами поднимаются вверх
+                for (int i = 0; i < 9; i++) {
+                    double f = (now / 2800.0 + i / 9.0) % 1.0;
+                    double base = i * 0.7;
+                    Vec3 prev = null;
+                    for (int k = 0; k <= 8; k++) {
+                        double ff = Math.max(0, f - k * 0.025);
+                        Vec3 pos = at(p, r * (0.55 + 0.55 * ff), base + ff * 7 + now / 2200.0, ff * h * 1.15);
+                        if (prev != null) line(prev, pos, Ui.alpha(main, (float) (Math.sin(f * Math.PI) * (1 - k / 9.0))), 3.2f - k * 0.3f);
+                        if (k == 0) star(pos, 1.3f, Ui.alpha(0xFFFFFFFF, (float) Math.sin(f * Math.PI)));
+                        prev = pos;
+                    }
+                }
+                ring(p, r * 0.9, 40, 0, Config.accent(70), 2);
             }
             default -> {
                 for (int i = 0; i < 4; i++) {
@@ -566,30 +608,66 @@ public final class Fx {
         }
     }
 
-    /** Маленький призрак лицом к камере: голова-полукруг, волнистый низ и глаза. */
-    private static void ghost(Vec3 base, double s, int color) {
-        if (cam == null) return;
+    private static void ghost(Vec3 base, double s, int color) { ghost(base, s, color, 0); }
+
+    /** Призрак лицом к камере: парящее тело с волнистым подолом, свечение, мигающие глаза, рот и машущие руки. */
+    private static void ghost(Vec3 base, double s, int color, double seed) {
+        if (cam == null || (color >>> 24) < 6) return;
         Vec3 d = cam.subtract(base);
         double len = Math.hypot(d.x, d.z);
         if (len < 1e-3) return;
         Vec3 right = new Vec3(-d.z / len, 0, d.x / len);
-        double[][] body = {{0.18, 0.35}, {0.18, 0}, {0.09, 0.08}, {0, 0}, {-0.09, 0.08}, {-0.18, 0}, {-0.18, 0.35}};
-        Vec3 prev = null;
-        for (double[] b : body) {
-            Vec3 now = base.add(right.scale(b[0] * s)).add(0, b[1] * s, 0);
-            if (prev != null) line(prev, now, color, 2f);
-            prev = now;
+        double t = System.currentTimeMillis() / 1000.0 + seed;
+        base = base.add(0, Math.sin(t * 2.2) * 0.03 * s, 0);
+        boolean lite = Module.LITE_FX.enabled;
+        double w = 0.19, headY = 0.36;
+        int soft = Ui.alpha(color, 0.2f), pale = Hud.mix(color, 0xFFFFFFFF, 0.65f);
+        java.util.ArrayList<Vec3> out = new java.util.ArrayList<>();
+        int waves = lite ? 4 : 8;
+        for (int i = 0; i <= waves; i++) { // подол, раскачивается
+            double x = -w + 2 * w * i / waves;
+            out.add(base.add(right.scale(x * s)).add(0, (0.02 + 0.045 * (1 + Math.sin(i * 2.1 + t * 5)) / 2) * s * (i % 2 == 0 ? 1 : 0.2), 0));
         }
-        for (int i = 1; i <= 10; i++) { // голова
-            double a = i * Math.PI / 10;
-            Vec3 now = base.add(right.scale(Math.cos(a) * 0.18 * s)).add(0, (0.35 + Math.sin(a) * 0.18) * s, 0);
-            if (i == 1) prev = base.add(right.scale(0.18 * s)).add(0, 0.35 * s, 0);
-            line(prev, now, color, 2f);
-            prev = now;
+        for (int i = 0; i <= (lite ? 6 : 12); i++) { // голова-полукруг справа налево
+            double a = Math.PI * i / (lite ? 6 : 12);
+            out.add(base.add(right.scale(Math.cos(a) * w * s)).add(0, (headY + Math.sin(a) * w) * s, 0));
         }
-        for (int e = -1; e <= 1; e += 2) { // глаза
-            Vec3 eye = base.add(right.scale(e * 0.07 * s)).add(0, 0.38 * s, 0);
-            line(eye, eye.add(0, 0.05 * s, 0), color, 3f);
+        out.add(out.get(0));
+        // тело: лёгкая «заливка» вертикальными полосами
+        if (!lite) {
+            for (double x = -w + 0.035; x < w; x += 0.045) {
+                double top = headY + Math.sqrt(Math.max(0, w * w - x * x));
+                line(base.add(right.scale(x * s)).add(0, 0.07 * s, 0), base.add(right.scale(x * s)).add(0, top * s, 0), Ui.alpha(color, 0.1f), 4f);
+            }
+        }
+        for (int i = 0; i + 1 < out.size(); i++) {
+            if (!lite) line(out.get(i), out.get(i + 1), soft, 6f);
+            line(out.get(i), out.get(i + 1), color, 2f);
+        }
+        // глаза с морганием
+        double open = t % 3.7 < 0.12 ? 0.012 : 0.06;
+        for (int e = -1; e <= 1; e += 2) {
+            Vec3 eye = base.add(right.scale(e * 0.07 * s)).add(0, (headY + 0.03) * s, 0);
+            line(eye, eye.add(0, open * s, 0), pale, 4f);
+        }
+        // рот-«о», то открывается, то закрывается
+        double mr = 0.018 + 0.014 * (1 + Math.sin(t * 2.6)) / 2;
+        Vec3 mc = base.add(0, 0.27 * s, 0);
+        Vec3 pm = mc.add(right.scale(mr * s));
+        for (int i = 1; i <= 8; i++) {
+            double a = i * Math.PI / 4;
+            Vec3 nm = mc.add(right.scale(Math.cos(a) * mr * s)).add(0, Math.sin(a) * mr * 1.2 * s, 0);
+            line(pm, nm, pale, 2f);
+            pm = nm;
+        }
+        // руки машут
+        for (int sd = -1; sd <= 1; sd += 2) {
+            double wv = Math.sin(t * 4 + sd * 1.4);
+            Vec3 sh = base.add(right.scale(sd * w * s)).add(0, 0.2 * s, 0);
+            Vec3 mid = sh.add(right.scale(sd * 0.07 * s)).add(0, (0.0 + 0.03 * wv) * s, 0);
+            Vec3 hand = mid.add(right.scale(sd * 0.06 * s)).add(0, (0.06 + 0.05 * wv) * s, 0);
+            line(sh, mid, color, 2f);
+            line(mid, hand, color, 2f);
         }
     }
 
