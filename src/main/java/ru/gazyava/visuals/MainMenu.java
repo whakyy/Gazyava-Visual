@@ -20,9 +20,9 @@ public class MainMenu extends Screen {
     /** true, если игрок сам ушёл в ванильное меню. */
     static boolean vanilla;
     private static final String[] BUTTONS =
-        {"Одиночная игра", "Сетевая игра", "Кубики", "Misery Client", "Моды и паки", "Настройки", "Ванильное меню", "Выйти"};
+        {"Одиночная игра", "Сетевая игра", "Игры", "Misery Client", "Моды и паки", "Настройки", "Ванильное меню", "Выйти"};
     private static final String[] ICONS = {"⚔", "☁", "▦", "✦", "▤", "⚙", "▣", "✕"};
-    private static final String[] HINTS = {"Твои миры", "Серверы с друзьями", "Головоломка", "Моды клиента"};
+    private static final String[] HINTS = {"Твои миры", "Серверы с друзьями", "Бег, маджонг…", "Моды клиента"};
     private static final int BW = 270, GAP = 5;
     private final float[] hover = new float[BUTTONS.length];
     private final long openedAt = System.currentTimeMillis();
@@ -152,7 +152,7 @@ public class MainMenu extends Screen {
                 switch (i) {
                     case 0 -> Compat.setScreen(minecraft, new WorldsScreen(this));
                     case 1 -> Compat.setScreen(minecraft, new ServersScreen(this));
-                    case 2 -> Compat.setScreen(minecraft, new CubesScreen(this));
+                    case 2 -> Compat.setScreen(minecraft, new GamesScreen(this));
                     case 3 -> Compat.setScreen(minecraft, new MenuScreen(this));
                     case 4 -> Compat.setScreen(minecraft, new StoreScreen(this));
                     case 5 -> Compat.setScreen(minecraft, Compat.options(this, minecraft, false));

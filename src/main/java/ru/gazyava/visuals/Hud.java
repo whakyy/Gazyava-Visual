@@ -372,26 +372,45 @@ public final class Hud {
 
     /** Скруглённый прямоугольник со сглаживанием: рисуется по настоящим пикселям экрана. */
     static void round(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+        if ((color >>> 24) == 0 || w <= 0 || h <= 0) return;
         int s = Math.max(1, (int) Minecraft.getInstance().getWindow().getGuiScale());
         int px = x * s, py = y * s, pw = w * s, ph = h * s;
-        int r = Math.min(6 * s, Math.min(pw, ph) / 2);
+        int r = Math.min(64, Math.min(6 * s, Math.min(pw, ph) / 2));
         g.pose().pushMatrix();
         g.pose().scale(1f / s, 1f / s);
-        g.fill(px, py + r, px + pw, py + ph - r, color);
-        for (int i = 0; i < r; i++) {
-            double dy = r - i - 0.5;
-            double inset = r - Math.sqrt(r * r - dy * dy);
-            int full = (int) Math.ceil(inset);
-            int soft = ((int) ((color >>> 24) * (full - inset)) << 24) | (color & 0xFFFFFF);
-            for (int row : new int[] {py + i, py + ph - 1 - i}) {
-                g.fill(px + full, row, px + pw - full, row + 1, color);
-                if (full > 0 && (soft >>> 24) > 0) {
-                    g.fill(px + full - 1, row, px + full, row + 1, soft);
-                    g.fill(px + pw - full, row, px + pw - full + 1, row + 1, soft);
-                }
+        if (r < 2) g.fill(px, py, px + pw, py + ph, color);
+        else {
+            // 4 угла из готовой картинки + 3 заливки: вместо сотни полосок на каждый прямоугольник
+            var id = corner(r);
+            for (int i = 0; i < 4; i++) {
+                int right = i & 1, down = i >> 1;
+                g.blit(RenderPipelines.GUI_TEXTURED, id, px + right * (pw - r), py + down * (ph - r),
+                    right * r, down * r, r, r, 2 * r, 2 * r, color);
             }
+            g.fill(px + r, py, px + pw - r, py + r, color);
+            g.fill(px, py + r, px + pw, py + ph - r, color);
+            g.fill(px + r, py + ph - r, px + pw - r, py + ph, color);
         }
         g.pose().popMatrix();
+    }
+
+    private static final net.minecraft.resources.Identifier[] CORNERS = new net.minecraft.resources.Identifier[65];
+
+    /** Белый сглаженный круг радиуса r, создаётся один раз. */
+    private static net.minecraft.resources.Identifier corner(int r) {
+        if (CORNERS[r] == null) {
+            var image = new com.mojang.blaze3d.platform.NativeImage(2 * r, 2 * r, false);
+            for (int y = 0; y < 2 * r; y++)
+                for (int x = 0; x < 2 * r; x++) {
+                    double a = Math.max(0, Math.min(1, r - Math.hypot(x + 0.5 - r, y + 0.5 - r) + 0.5));
+                    image.setPixel(x, y, (int) (a * 255) << 24 | 0xFFFFFF);
+                }
+            var id = GazyavaVisual.id("corner/" + r);
+            Minecraft.getInstance().getTextureManager().register(id,
+                new net.minecraft.client.renderer.texture.DynamicTexture(() -> "corner", image));
+            CORNERS[r] = id;
+        }
+        return CORNERS[r];
     }
 
     static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {

@@ -10,12 +10,14 @@ import java.util.List;
 
 public class MenuScreen extends Screen {
     private static final int W = 380, H = 244, ROW = 30, LIST_H = 182, OPT = 16;
-    private static final String OPTIONS = "Опции", CONFIGS = "Конфиги", ACCOUNTS = "Аккаунты", FRIENDS = "Друзья", MARKS = "Метки", WEATHER = "Погода", GAME = "Кубики", FAV = "Избранное";
+    private static final String OPTIONS = "Опции", CONFIGS = "Конфиги", ACCOUNTS = "Аккаунты", FRIENDS = "Друзья", MARKS = "Метки", WEATHER = "Погода", GAME = "Игры", FAV = "Избранное";
     private static final List<String> CATEGORIES = java.util.stream.Stream.concat(
         java.util.stream.Stream.concat(java.util.stream.Stream.of(FAV), Arrays.stream(Module.values()).map(m -> m.category).distinct()), java.util.stream.Stream.of(OPTIONS)).toList();
     private static final List<String> DOCK = List.of(WEATHER, GAME, FRIENDS, MARKS, ACCOUNTS, CONFIGS);
     private static final String[] ICONS = {"★", "▤", "✦", "♛", "⚔", "»", "☀", "⚡", "⚙"};
     private boolean pending, scrolling;
+    private long switchedAt = System.currentTimeMillis();
+    private float markY = -1;
     private double pressX, pressY;
     private float pressScroll;
     private static final String[] ACTIONS = {"Набор: Красота", "Набор: Бой", "Набор: Минимум", "Набор: FPS",
@@ -214,13 +216,15 @@ public class MenuScreen extends Screen {
         text(g, "✕", x + W - 16, y + 7, Hud.MUTED);
 
         Hud.round(g, x + 6, y + 29, 80, H - 66, 0x10FFFFFF);
+        float target = y + 31 + CATEGORIES.indexOf(selected) * 20;
+        markY = markY < 0 || Math.abs(markY - target) > H ? target : markY + (target - markY) * step;
+        Hud.round(g, x + 8, Math.round(markY), 76, 19, tint(0x48));
+        g.fill(x + 8, Math.round(markY) + 5, x + 10, Math.round(markY) + 14, Config.accent(255));
         for (int i = 0; i < CATEGORIES.size(); i++) {
             String c = CATEGORIES.get(i);
             int cy = y + 31 + i * 20;
             boolean active = c.equals(selected);
-            if (active || inside(mouseX, mouseY, x + 8, cy, 76, 19))
-                Hud.round(g, x + 8, cy, 76, 19, active ? tint(0x48) : 0x18FFFFFF);
-            if (active) g.fill(x + 8, cy + 5, x + 10, cy + 14, Config.accent(255));
+            if (!active && inside(mouseX, mouseY, x + 8, cy, 76, 19)) Hud.round(g, x + 8, cy, 76, 19, 0x18FFFFFF);
             text(g, ICONS[i % ICONS.length], x + 13, cy + 5, active ? Config.accent(255) : Hud.MUTED);
             text(g, Ui.fit(font, c, 58), x + 25, cy + 5, active ? Hud.TEXT : Hud.MUTED);
         }
@@ -236,7 +240,9 @@ public class MenuScreen extends Screen {
         g.enableScissor(x + 90, y + 30, x + W - 6, y + 30 + LIST_H);
         for (int i = 0; i < list.size(); i++) {
             Module m = list.get(i);
-            int rx = x + 96, ry = y + 30 + i * ROW - Math.round(scroll);
+            float in = Math.max(0f, Math.min(1f, (now - switchedAt - Math.min(i, 8) * 35L) / 220f));
+            int slideIn = Math.round((1 - in) * (1 - in) * 60);
+            int rx = x + 96 + slideIn, ry = y + 30 + i * ROW - Math.round(scroll);
             boolean hover = popup == null && inside(mouseX, mouseY, rx, ry, W - 104, ROW - 4)
                 && inside(mouseX, mouseY, rx, y + 30, W - 104, LIST_H);
             m.anim += ((m.enabled ? 1f : 0f) - m.anim) * step;
@@ -378,6 +384,7 @@ public class MenuScreen extends Screen {
         for (int i = 0; i < CATEGORIES.size(); i++) {
             if (inside(mx, my, x + 8, y + 31 + i * 20, 76, 19)) {
                 selected = CATEGORIES.get(i);
+                switchedAt = System.currentTimeMillis();
                 scroll = scrollTarget = 0;
                 MainMenu.click(1.1f);
                 return true;
@@ -390,7 +397,7 @@ public class MenuScreen extends Screen {
             String d = DOCK.get(i);
             Compat.setScreen(minecraft, switch (d) {
                 case WEATHER -> new WeatherScreen(this);
-                case GAME -> new CubesScreen(this);
+                case GAME -> new GamesScreen(this);
                 case ACCOUNTS -> new AccountScreen(this);
                 case CONFIGS -> new ConfigScreen(this);
                 default -> new SocialScreen(this, d.equals(MARKS));

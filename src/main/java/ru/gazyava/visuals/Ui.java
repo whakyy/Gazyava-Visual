@@ -40,10 +40,10 @@ final class Ui {
             case 1 -> {
                 for (int layer = 0; layer < 3; layer++) {
                     int color = ((0x12 + layer * 6) << 24) | acc;
-                    for (int x = 0; x < w; x += 3) {
+                    for (int x = 0; x < w; x += 6) {
                         double s = Math.sin(x * (0.012 + layer * 0.006) + t / (1700.0 - layer * 300) + layer * 2);
                         int y = (int) (h * (0.62 + layer * 0.11) + s * (10 + layer * 4));
-                        g.fill(x, y, x + 3, h, color);
+                        g.fill(x, y, x + 6, h, color);
                     }
                 }
             }
@@ -97,7 +97,14 @@ final class Ui {
         g.text(font, c, x + (size - font.width(c)) / 2, y + (size - 8) / 2, 0xFF111117, false);
     }
 
+    private static final java.util.Map<String, String> FITTED = new java.util.HashMap<>();
+
     static String fit(Font font, String s, int maxW) {
+        if (FITTED.size() > 600) FITTED.clear();
+        return FITTED.computeIfAbsent(Hud.scale() + ":" + maxW + ":" + s, k -> cut(font, s, maxW));
+    }
+
+    private static String cut(Font font, String s, int maxW) {
         if (font.width(Hud.t(s)) <= maxW) return s;
         while (s.length() > 1 && font.width(Hud.t(s + "…")) > maxW) s = s.substring(0, s.length() - 1);
         return s + "…";

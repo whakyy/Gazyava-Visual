@@ -14,7 +14,7 @@ public class PauseMenu extends Screen {
     /** true, пока игрок сам открыл ванильную паузу. */
     static boolean vanilla;
     private static final String[] BUTTONS =
-        {"▶ Продолжить", "✦ Misery Client", "▦ Кубики", "⚙ Настройки", "▣ Ванильное", "✕ Выйти из мира"};
+        {"▶ Продолжить", "✦ Misery Client", "▦ Игры", "⚙ Настройки", "▣ Ванильное", "✕ Выйти из мира"};
     private static final int BW = 200, BH = 24, STEP = 28, PW = 216, PH = 170;
     private final float[] hover = new float[BUTTONS.length];
     private final long openedAt = System.currentTimeMillis();
@@ -73,7 +73,7 @@ public class PauseMenu extends Screen {
                 switch (i) {
                     case 0 -> onClose();
                     case 1 -> Compat.setScreen(minecraft, new MenuScreen(this));
-                    case 2 -> Compat.setScreen(minecraft, new CubesScreen(this));
+                    case 2 -> Compat.setScreen(minecraft, new GamesScreen(this));
                     case 3 -> Compat.setScreen(minecraft, Compat.options(this, minecraft, true));
                     case 4 -> {
                         vanilla = true;

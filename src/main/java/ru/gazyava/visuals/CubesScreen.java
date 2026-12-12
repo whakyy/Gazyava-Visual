@@ -1,56 +1,30 @@
 package ru.gazyava.visuals;
 
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import net.minecraft.network.chat.Component;
 import java.util.Random;
 
 /** «Кубики»: перетащи фигуру на поле (или тапни фигуру, потом клетку). */
-public class CubesScreen extends Screen {
+public class CubesScreen extends GameScreen {
     private static final int[] COLORS = {0xFFE5566D, 0xFFF2A13A, 0xFFE8D44D, 0xFF5BC86B, 0xFF4AA8E8, 0xFF9B6BE8};
     private static Cubes game; // партия не теряется при выходе
-    private static int best = -1;
-
-    private final Screen parent;
     private int picked = -1;
     private boolean dragging, moved;
     private double mx, my, startX, startY;
-    private long clearedAt;
+    private long placedAt, clearedAt;
     private String cheer = "";
+    private int gained;
+    private float shown;
 
-    public CubesScreen(Screen parent) {
-        super(Component.literal("Кубики"));
-        this.parent = parent;
-    }
-
-    private static Path file() { return FabricLoader.getInstance().getConfigDir().resolve("misery-cubes.txt"); }
+    public CubesScreen(Screen parent) { super("Кубики", parent); }
 
     @Override
     protected void init() {
         if (game == null) game = new Cubes(new Random());
-        if (best < 0) {
-            try {
-                best = Integer.parseInt(Files.readString(file()).trim());
-            } catch (Exception e) {
-                best = 0;
-            }
-        }
-    }
-
-    @Override
-    public void onClose() { Compat.setScreen(minecraft, parent); }
-
-    @Override
-    public boolean isPauseScreen() { return false; }
-
-    @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        Ui.bg(g, width, height, minecraft.level != null);
+        shown = game.score;
     }
 
     private int cell() { return Math.max(10, Math.min(24, Math.min((height - 12) / Cubes.N, (width - 180) / Cubes.N))); }
@@ -58,10 +32,6 @@ public class CubesScreen extends Screen {
     private int by() { return (height - cell() * Cubes.N) / 2; }
     private int trayX() { return bx() + cell() * Cubes.N + 10; }
     private int trayY(int i) { return height / 2 - 87 + i * 59; }
-
-    private static boolean in(double mx, double my, int x, int y, int w, int h) {
-        return mx >= x && mx < x + w && my >= y && my < y + h;
-    }
 
     private void cube(GuiGraphicsExtractor g, int x, int y, int size, int color) {
         Hud.round(g, x, y, size - 1, size - 1, color);
@@ -84,21 +54,28 @@ public class CubesScreen extends Screen {
         return new int[] {(int) Math.round((top - by()) / cell), (int) Math.round((left - bx()) / cell)};
     }
 
-    private void text(GuiGraphicsExtractor g, String s, int x, int y, int color) {
-        g.text(font, Hud.t(s), x, y, color, true);
-    }
-
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(g, mouseX, mouseY, delta);
+    void draw(GuiGraphicsExtractor g, int mouseX, int mouseY, float dt) {
         if (!dragging) { mx = mouseX; my = mouseY; }
+        long now = System.currentTimeMillis();
+        shown += (game.score - shown) * Math.min(1, dt * 10);
+        float pop = ease((now - placedAt) / 180f), burst = (now - clearedAt) / 420f;
         int cell = cell(), x = bx(), y = by(), side = cell * Cubes.N;
         Hud.round(g, x - 4, y - 4, side + 7, side + 7, 0xF0101016);
         for (int r = 0; r < Cubes.N; r++)
             for (int c = 0; c < Cubes.N; c++) {
                 int v = game.board[r][c];
-                if (v == 0) Hud.round(g, x + c * cell, y + r * cell, cell - 1, cell - 1, 0x16FFFFFF);
-                else cube(g, x + c * cell, y + r * cell, cell, COLORS[v - 1]);
+                int cx = x + c * cell, cy = y + r * cell;
+                if (v == 0) g.fill(cx, cy, cx + cell - 1, cy + cell - 1, 0x16FFFFFF);
+                else {
+                    int grow = game.placed[r][c] ? Math.round((1 - pop) * 3) : 0;
+                    cube(g, cx - grow, cy - grow, cell + 2 * grow, COLORS[v - 1]);
+                }
+                if (burst < 1 && game.popped[r][c] != 0) { // убранный кубик сжимается и белеет
+                    int size = Math.max(2, Math.round(cell * (1 - burst)));
+                    Hud.round(g, cx + (cell - size) / 2, cy + (cell - size) / 2, size, size,
+                        Ui.alpha(Hud.mix(COLORS[game.popped[r][c] - 1], 0xFFFFFFFF, Math.max(0, 1 - burst * 2)), 1 - burst));
+                }
             }
         for (int i = 0; i < 3; i++) {
             Hud.round(g, trayX(), trayY(i), 58, 56, picked == i ? Config.accent(0x50) : 0x70000000);
@@ -116,9 +93,13 @@ public class CubesScreen extends Screen {
         }
         int lx = Math.max(6, x - 80);
         text(g, "Кубики", lx, y, Config.accent(255));
-        text(g, "Счёт: " + game.score, lx, y + 18, Hud.TEXT);
-        text(g, "Рекорд: " + best, lx, y + 30, Hud.MUTED);
-        if (System.currentTimeMillis() - clearedAt < 900) text(g, cheer, lx, y + 46, 0xFFFFD75E);
+        text(g, "Счёт: " + Math.round(shown), lx, y + 18, Hud.TEXT);
+        text(g, "Рекорд: " + Math.max(game.score, Scores.get("cubes")), lx, y + 30, Hud.MUTED);
+        if (now - clearedAt < 1100) text(g, cheer, lx, y + 46, 0xFFFFD75E);
+        if (now - placedAt < 700) {
+            float t = (now - placedAt) / 700f;
+            text(g, "+" + gained, lx + 44, y + 16 - Math.round(t * 14), Ui.alpha(0xFF8CF29A, 1 - t));
+        }
         Ui.button(g, font, "Заново", lx, height - 48, 62, 18, in(mouseX, mouseY, lx, height - 48, 62, 18), false, false);
         Ui.button(g, font, "Выход", lx, height - 26, 62, 18, in(mouseX, mouseY, lx, height - 26, 62, 18), false, false);
         if (game.over()) {
@@ -132,20 +113,17 @@ public class CubesScreen extends Screen {
 
     private void drop(double x, double y) {
         int[] t = target(x, y);
-        int lines = game.place(picked, t[0], t[1]);
+        int before = game.score, lines = game.place(picked, t[0], t[1]);
         if (lines < 0) return;
         picked = -1;
+        gained = game.score - before;
+        placedAt = System.currentTimeMillis();
         MainMenu.click(lines > 0 ? 1.7f : 1.0f);
         if (lines > 0) {
-            clearedAt = System.currentTimeMillis();
+            clearedAt = placedAt;
             cheer = "Линии: " + lines + (game.combo > 1 ? "  комбо ×" + game.combo : "");
         }
-        if (game.score > best) {
-            best = game.score;
-            try {
-                Files.writeString(file(), Integer.toString(best));
-            } catch (Exception ignored) {}
-        }
+        if (game.score > Scores.get("cubes")) Scores.set("cubes", game.score);
     }
 
     @Override

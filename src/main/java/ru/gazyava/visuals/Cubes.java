@@ -17,6 +17,9 @@ final class Cubes {
     final String[][] tray = new String[3][];
     final int[] colors = new int[3];
     int score, combo;
+    /** Цвета клеток, убранных последним ходом, и клетки, куда он поставил фигуру. */
+    final int[][] popped = new int[N][N];
+    final boolean[][] placed = new boolean[N][N];
     private final Random random;
 
     Cubes(Random random) {
@@ -47,9 +50,12 @@ final class Cubes {
     int place(int i, int row, int col) {
         if (!fits(i, row, col)) return -1;
         String[] s = tray[i];
+        for (int[] line : popped) Arrays.fill(line, 0);
+        for (boolean[] line : placed) Arrays.fill(line, false);
         for (int r = 0; r < s.length; r++)
             for (int c = 0; c < s[r].length(); c++)
                 if (s[r].charAt(c) == 'X') {
+                    placed[row + r][col + c] = true;
                     board[row + r][col + c] = colors[i];
                     score++;
                 }
@@ -63,7 +69,10 @@ final class Cubes {
         for (int k = 0; k < N; k++) lines += (rows[k] ? 1 : 0) + (cols[k] ? 1 : 0);
         for (int r = 0; r < N; r++)
             for (int c = 0; c < N; c++)
-                if (rows[r] || cols[c]) board[r][c] = 0;
+                if (rows[r] || cols[c]) {
+                    popped[r][c] = board[r][c];
+                    board[r][c] = 0;
+                }
         combo = lines > 0 ? combo + 1 : 0;
         score += 10 * lines * lines * Math.max(1, combo);
         tray[i] = null;
