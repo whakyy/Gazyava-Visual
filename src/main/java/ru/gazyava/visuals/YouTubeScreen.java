@@ -11,6 +11,8 @@ public class YouTubeScreen extends GameScreen {
     private static String last = "";
     private EditBox link;
     private String error = "";
+    private final java.util.List<String> report = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static boolean checking;
 
     YouTubeScreen(Screen parent) { super("YouTube", parent); }
 
@@ -24,6 +26,33 @@ public class YouTubeScreen extends GameScreen {
         addRenderableWidget(link);
     }
 
+    /** Пробует каждый способ обхода и пишет, что прошло: по этому снимку видно, что блокирует провайдер. */
+    private void check() {
+        if (checking) return;
+        checking = true;
+        report.clear();
+        Thread thread = new Thread(() -> {
+            for (int i = 0; i < Net.MODES.length; i++) {
+                String api = test("https://youtubei.googleapis.com/generate_204", i);
+                String video = test("https://redirector.googlevideo.com/generate_204", i);
+                report.add(Net.MODES[i].label() + ":  сайт " + api + "   видео " + video);
+            }
+            checking = false;
+        }, "misery-check");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private static String test(String url, int mode) {
+        try {
+            Net.check(url, mode);
+            return "✔";
+        } catch (Exception e) {
+            System.err.println("[MiseryClient] check " + mode + " " + url + ": " + e);
+            return "✘";
+        }
+    }
+
     @Override
     void draw(GuiGraphicsExtractor g, int mx, int my, float dt) {
         center(g, "YouTube", width / 2, 12, Config.accent(255));
@@ -34,6 +63,9 @@ public class YouTubeScreen extends GameScreen {
         center(g, error.isEmpty() ? "Окно двигай за шапку, размер — за угол (здесь или в чате)" : error, width / 2, 94,
             error.isEmpty() ? Hud.MUTED : 0xFFFF7788);
         button(g, "♫ YouTube Music", width / 2 - 70, 110, 140, 20, mx, my, true);
+        button(g, checking ? "Проверяю…" : "Проверка связи", width / 2 - 70, 134, 140, 18, mx, my, false);
+        for (int i = 0; i < report.size(); i++)
+            center(g, report.get(i), width / 2, 156 + i * 10, report.get(i).contains("✔") ? 0xFF77DD99 : 0xFFFF8899);
         VideoWindow.draw(g);
     }
 
@@ -61,6 +93,10 @@ public class YouTubeScreen extends GameScreen {
                 VideoWindow.size(VideoWindow.SIZES[i]);
                 return true;
             }
+        }
+        if (in(mx, my, width / 2 - 70, 134, 140, 18)) {
+            check();
+            return true;
         }
         return super.mouseClicked(event, doubleClick);
     }

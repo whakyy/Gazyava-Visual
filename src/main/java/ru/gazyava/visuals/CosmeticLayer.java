@@ -45,6 +45,17 @@ public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
             draw(pose, collector, material(Cosmetics.hatMaterial(Module.HAT3D.mode)), light, mesh -> Cosmetics.hat(mesh, Module.HAT3D.mode, color, time));
             pose.popPose();
         }
+        if (Module.WINGS.enabled && !(Module.ELYTRA.enabled && state.isFallFlying)) {
+            pose.pushPose();
+            getParentModel().body.translateAndRotate(pose);
+            pose.translate(0f, 0.2f - (Module.WINGS.height - 0.5f) * 0.4f, 0.14f);
+            float k = 0.55f + Module.WINGS.size * 0.9f;
+            pose.scale(k, k, k);
+            int mode = Module.WINGS.mode, color = colorOf(Module.WINGS);
+            boolean air = !Minecraft.getInstance().player.onGround();
+            draw(pose, collector, material("felt"), light, mesh -> Wings.draw(mesh, mode, color, time, air));
+            pose.popPose();
+        }
         boolean needWind = Module.CAPE.enabled || Module.SCARF.enabled;
         float[] wind = needWind ? Wind.relative(Minecraft.getInstance().player.getPreciseBodyRotation(
             Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false))) : null;

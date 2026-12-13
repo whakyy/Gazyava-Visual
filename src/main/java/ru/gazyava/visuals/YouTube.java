@@ -3,11 +3,6 @@ package ru.gazyava.visuals;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -15,8 +10,6 @@ import java.util.regex.Pattern;
 
 /** Ссылка на ролик → потоки H.264 и AAC, которые читаются кусками по HTTP. */
 final class YouTube {
-    private static final HttpClient HTTP = HttpClient.newBuilder()
-        .proxy(Bypass.proxy()).connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NORMAL).build();
     private static final Pattern ID = Pattern.compile("(?:v=|youtu\\.be/|shorts/|live/|embed/)([A-Za-z0-9_-]{11})|^([A-Za-z0-9_-]{11})$");
 
     /** video == audio, если поток один (360p со звуком). */
@@ -69,6 +62,8 @@ final class YouTube {
                 String audio = url(data, "adaptiveFormats", 140);
                 if (video != null && audio != null) return new Media(new Remote(video, c.ua), new Remote(audio, c.ua), title, seconds);
                 why = "YouTube не отдал подходящий формат";
+            } catch (java.io.IOException e) { // нет связи: другие клиенты не помогут
+                throw new Exception("нет связи (" + Net.lastError + ")");
             } catch (Exception e) {
                 System.err.println("[MiseryClient] youtube " + c.id + ": " + e);
             }
@@ -103,21 +98,21 @@ final class YouTube {
     }
 
     /** Запрос к внутреннему API; googleapis блокируют реже, youtube.com — запасной. */
-    static JsonObject post(String method, JsonObject body, String ua, int clientId, String version, String visitor) throws Exception {
-        Exception last = null;
-        for (int attempt = 0; attempt < 4; attempt++) {
-            String host = attempt % 2 == 0 ? "youtubei.googleapis.com" : "www.youtube.com";
+    static JsonObject post(String method, JsonObject body, String ua, int clientId, String version, String visitor) throws java.io.IOException {
+        var headers = new java.util.LinkedHashMap<String, String>();
+        headers.put("Content-Type", "application/json");
+        headers.put("User-Agent", ua);
+        headers.put("X-Youtube-Client-Name", String.valueOf(clientId));
+        headers.put("X-Youtube-Client-Version", version);
+        if (visitor != null) headers.put("X-Goog-Visitor-Id", visitor);
+        byte[] bytes = body.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        java.io.IOException last = null;
+        for (String host : new String[] {"youtubei.googleapis.com", "www.youtube.com"}) {
             try {
-                var request = HttpRequest.newBuilder(URI.create("https://" + host + "/youtubei/v1/" + method + "?prettyPrint=false"))
-                    .timeout(Duration.ofSeconds(12)).header("Content-Type", "application/json").header("User-Agent", ua)
-                    .header("X-Youtube-Client-Name", String.valueOf(clientId))
-                    .header("X-Youtube-Client-Version", version)
-                    .POST(HttpRequest.BodyPublishers.ofString(body.toString()));
-                if (visitor != null) request.header("X-Goog-Visitor-Id", visitor);
-                return JsonParser.parseString(HTTP.send(request.build(), HttpResponse.BodyHandlers.ofString()).body()).getAsJsonObject();
+                var r = Net.fetch("https://" + host + "/youtubei/v1/" + method + "?prettyPrint=false", "POST", headers, bytes);
+                return JsonParser.parseString(new String(r.body(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
             } catch (java.io.IOException e) {
                 last = e;
-                Bypass.next();
             }
         }
         throw last;
@@ -126,6 +121,11 @@ final class YouTube {
     /** Файл по ссылке с произвольным доступом: кэш кусков и чтение на кусок вперёд. */
     static final class Remote {
         private static final int CHUNK = 1 << 19;
+        private static final java.util.concurrent.ExecutorService LOADERS = java.util.concurrent.Executors.newCachedThreadPool(r -> {
+            Thread t = new Thread(r, "misery-load");
+            t.setDaemon(true);
+            return t;
+        });
         private final String url, ua;
         private final Map<Integer, CompletableFuture<byte[]>> cache = new ConcurrentHashMap<>();
         volatile long length = Long.MAX_VALUE;
@@ -139,14 +139,18 @@ final class YouTube {
         private CompletableFuture<byte[]> chunk(int i) {
             var old = cache.get(i);
             if (old != null && !old.isCompletedExceptionally()) return old;
-            var request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(20)).header("User-Agent", ua)
-                .header("Range", "bytes=" + (long) i * CHUNK + "-" + ((long) (i + 1) * CHUNK - 1)).build();
-            var future = HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray()).thenApply(r -> {
-                if (r.statusCode() != 206) throw new IllegalStateException("HTTP " + r.statusCode());
-                r.headers().firstValue("Content-Range")
-                    .ifPresent(v -> length = Long.parseLong(v.substring(v.indexOf('/') + 1)));
-                return r.body();
-            });
+            var future = CompletableFuture.supplyAsync(() -> {
+                try {
+                    var r = Net.fetch(url, "GET", Map.of("User-Agent", ua,
+                        "Range", "bytes=" + (long) i * CHUNK + "-" + ((long) (i + 1) * CHUNK - 1)), null);
+                    if (r.status() != 206) throw new IllegalStateException("HTTP " + r.status());
+                    String range = r.headers().get("content-range");
+                    if (range != null) length = Long.parseLong(range.substring(range.indexOf('/') + 1));
+                    return r.body();
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            }, LOADERS);
             cache.put(i, future);
             if (cache.size() > 16) cache.keySet().removeIf(k -> k < i - 8 || k > i + 8);
             return future;
@@ -163,7 +167,6 @@ final class YouTube {
                     data = future.get();
                 } catch (java.util.concurrent.ExecutionException e) {
                     if (++fails > 3) throw e;
-                    Bypass.next(); // другой способ обхода и ещё раз
                     cache.remove(i);
                     continue;
                 }

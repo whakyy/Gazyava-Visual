@@ -59,6 +59,7 @@ final class Video {
     private static void thread(String name, Runnable r) {
         Thread t = new Thread(r, "misery-" + name);
         t.setDaemon(true);
+        if (name.equals("video")) t.setPriority(Thread.NORM_PRIORITY - 1); // кадры игры важнее
         t.start();
     }
 

@@ -27,6 +27,12 @@ final class Ui {
         int acc = Config.accent(255) & 0xFFFFFF;
         g.fillGradient(0, 0, w, h, 0xFF0B0B10, 0xFF15121F);
         g.fillGradient(0, 0, w, h / 2, (0x2A << 24) | acc, 0x00000000);
+        // мягкие цветные пятна, медленно плывут по фону
+        for (int i = 0; i < 3; i++) {
+            int cx = (int) (w * (0.5 + 0.4 * Math.sin(t / (5200.0 + i * 1900) + i * 2.1)));
+            int cy = (int) (h * (0.5 + 0.38 * Math.cos(t / (6100.0 + i * 1300) + i)));
+            for (int r = 5; r >= 1; r--) Hud.round(g, cx - r * 16, cy - r * 10, r * 32, r * 20, (0x06 << 24) | acc);
+        }
         switch (Config.bg) {
             case 0 -> {
                 for (int i = 0; i < 30; i++) {
@@ -81,7 +87,11 @@ final class Ui {
                        boolean hover, boolean primary, boolean danger) {
         int base = danger ? 0xFFE0566A : Config.accent(255) | 0xFF000000;
         int color = primary || danger ? (hover ? base : alpha(base, 0.82f)) : (hover ? 0xFF2C2C38 : 0xFF1E1E28);
+        Hud.round(g, x, y + 2, w, h, 0x50000000); // тень
+        if (hover) Hud.round(g, x - 2, y - 2, w + 4, h + 4, alpha(base, 0.28f));
+        Hud.round(g, x - 1, y - 1, w + 2, h + 2, alpha(base, hover ? 0.9f : 0.22f));
         Hud.round(g, x, y, w, h, color);
+        if (w > 10) g.fillGradient(x + 3, y + 1, x + w - 3, y + h / 2, 0x38FFFFFF, 0x00FFFFFF);
         var c = Hud.t(label);
         g.text(font, c, x + (w - font.width(c)) / 2, y + (h - 8) / 2, primary || danger ? 0xFF111117 : Hud.TEXT, false);
     }

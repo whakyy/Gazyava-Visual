@@ -9,7 +9,7 @@ import java.util.Arrays;
 import java.util.List;
 
 public class MenuScreen extends Screen {
-    private static final int W = 380, H = 244, ROW = 30, LIST_H = 182, OPT = 16;
+    private static final int W = 380, H = 244, ROW = 30, LIST_H = 182, OPT = 16, CW = 135, CH = 40, STEP = 44;
     private static final String OPTIONS = "Опции", CONFIGS = "Конфиги", ACCOUNTS = "Аккаунты", FRIENDS = "Друзья", MARKS = "Метки", WEATHER = "Погода", GAME = "Игры", TUBE = "Ютуб", FAV = "Избранное";
     private static final List<String> CATEGORIES = java.util.stream.Stream.concat(
         java.util.stream.Stream.concat(java.util.stream.Stream.of(FAV), Arrays.stream(Module.values()).map(m -> m.category).distinct()), java.util.stream.Stream.of(OPTIONS)).toList();
@@ -106,7 +106,14 @@ public class MenuScreen extends Screen {
 
     private boolean searching() { return search != null && !search.getValue().trim().isEmpty(); }
 
-    private float maxScroll() { return Math.max(0, rowCount() * ROW - LIST_H); }
+    private float maxScroll() {
+        boolean options = selected.equals(OPTIONS) && !searching();
+        return Math.max(0, (options ? rowCount() * ROW : (rowCount() + 1) / 2 * STEP) - LIST_H);
+    }
+
+    private int cardX(int i) { return left() + 96 + i % 2 * (CW + 6); }
+    private int cardY(int i) { return top() + 31 + i / 2 * STEP - Math.round(scroll); }
+    private String modeLabel(Module m) { return m.modes.length > 0 ? Ui.fit(font, m.modes[m.mode], 70) + " ▾" : ""; }
 
     private void drawOptions(GuiGraphicsExtractor g, int x, int y, int mouseX, int mouseY) {
         Opt[] opts = Opt.values();
@@ -258,30 +265,30 @@ public class MenuScreen extends Screen {
         g.enableScissor(x + 90, y + 30, x + W - 6, y + 30 + LIST_H);
         for (int i = 0; i < list.size(); i++) {
             Module m = list.get(i);
-            float in = Math.max(0f, Math.min(1f, (now - switchedAt - Math.min(i, 8) * 35L) / 220f));
-            int slideIn = Math.round((1 - in) * (1 - in) * 60);
-            int rx = x + 96 + slideIn, ry = y + 30 + i * ROW - Math.round(scroll);
-            boolean hover = popup == null && inside(mouseX, mouseY, rx, ry, W - 104, ROW - 4)
-                && inside(mouseX, mouseY, rx, y + 30, W - 104, LIST_H);
             m.anim += ((m.enabled ? 1f : 0f) - m.anim) * step;
-            Hud.round(g, rx, ry, W - 104, ROW - 4,
-                Hud.mix(hover || popup == m ? 0xFF23232C : 0xFF191920, Config.accent(255), m.anim * 0.12f));
-            if (m.anim > 0.02f) g.fill(rx + 1, ry + 5, rx + 3, ry + ROW - 9, Config.accent(Math.round(255 * m.anim)));
+            float in = Math.max(0f, Math.min(1f, (now - switchedAt - Math.min(i, 10) * 30L) / 220f));
+            int cx = cardX(i), cy = cardY(i) + Math.round((1 - in) * (1 - in) * 30);
+            if (cy > y + 30 + LIST_H || cy + CH < y + 30) continue; // за краем списка не рисуем
+            boolean hover = popup == null && inside(mouseX, mouseY, cx, cy, CW, CH)
+                && inside(mouseX, mouseY, cx, y + 30, CW, LIST_H);
+            if (hover) cy--;
+            if (m.anim > 0.02f) Hud.round(g, cx - 1, cy - 1, CW + 2, CH + 2, Config.accent(Math.round(170 * m.anim)));
+            else if (hover) Hud.round(g, cx - 1, cy - 1, CW + 2, CH + 2, 0x40FFFFFF);
+            Hud.round(g, cx, cy, CW, CH, Hud.mix(hover || popup == m ? 0xFF23232E : 0xFF17171F, Config.accent(255), m.anim * 0.14f));
+            if (m.anim > 0.02f) g.fillGradient(cx + 4, cy + 1, cx + CW - 4, cy + 18, Config.accent(Math.round(60 * m.anim)), 0x00000000);
             boolean fav = Config.favorites.contains(m.name());
-            text(g, fav ? "★" : "☆", rx + 7, ry + 8, fav ? Config.accent(255) : Hud.MUTED);
-            String mode = m.modes.length > 0 ? Ui.fit(font, m.modes[m.mode], 66) + " ▾" : "";
-            int chip = mode.isEmpty() ? 0 : font.width(Hud.t(mode)) + 10;
-            int room = W - 160 - chip;
-            text(g, Ui.fit(font, m.title, room), rx + 20, ry + 3, Hud.mix(Hud.MUTED, Hud.TEXT, hover ? 1f : Math.max(0.7f, m.anim)));
-            text(g, Ui.fit(font, clean(m.description), room), rx + 20, ry + 14, 0xFF6F6F7C);
-            if (chip > 0) {
-                Hud.round(g, x + W - 46 - chip, ry + 6, chip, 14, popup == m ? tint(0x60) : 0x1CFFFFFF);
-                text(g, mode, x + W - 41 - chip, ry + 9, Hud.TEXT);
+            text(g, fav ? "★" : "☆", cx + CW - 13, cy + 5, fav ? Config.accent(255) : 0xFF5C5C68);
+            text(g, Ui.fit(font, m.title, CW - 26), cx + 8, cy + 5, Hud.mix(Hud.MUTED, Hud.TEXT, hover ? 1f : Math.max(0.75f, m.anim)));
+            text(g, Ui.fit(font, clean(m.description), CW - 14), cx + 8, cy + 16, 0xFF74748A);
+            String mode = modeLabel(m);
+            if (!mode.isEmpty()) {
+                Hud.round(g, cx + 6, cy + 26, font.width(Hud.t(mode)) + 10, 12, popup == m ? tint(0x70) : 0x1CFFFFFF);
+                text(g, mode, cx + 11, cy + 28, Hud.TEXT);
             }
-            int sx = x + W - 40, sy = ry + 7;
-            if (m.anim > 0.02f) Hud.round(g, sx - 2, sy - 2, 28, 16, Config.accent(Math.round(60 * m.anim)));
-            Hud.round(g, sx, sy, 24, 12, Hud.mix(0xFF3A3A44, Config.accent(255), m.anim));
-            Hud.round(g, sx + 2 + Math.round(m.anim * 12), sy + 2, 8, 8, Hud.mix(0xFFEDEDF0, 0xFF111117, m.anim));
+            int sx = cx + CW - 30, sy = cy + 27;
+            if (m.anim > 0.02f) Hud.round(g, sx - 2, sy - 2, 28, 14, Config.accent(Math.round(60 * m.anim)));
+            Hud.round(g, sx, sy, 24, 10, Hud.mix(0xFF3A3A44, Config.accent(255), m.anim));
+            Hud.round(g, sx + 1 + Math.round(m.anim * 14), sy + 1, 8, 8, Hud.mix(0xFFEDEDF0, 0xFF111117, m.anim));
         }
         if (selected.equals(OPTIONS) && !searching()) drawOptions(g, x, y, mouseX, mouseY);
         if (list.isEmpty() && !selected.equals(OPTIONS)) text(g, selected.equals(FAV) && !searching() ? "Нажми ☆ у модуля, чтобы закрепить" : "Ничего не найдено", x + 104, y + 40, Hud.MUTED);
@@ -434,25 +441,25 @@ public class MenuScreen extends Screen {
         }
         List<Module> list = shown();
             for (int i = 0; i < list.size(); i++) {
-                int ry = y + 30 + i * ROW - Math.round(scroll);
-                if (!inside(mx, my, x + 96, ry, W - 104, ROW - 4)) continue;
+                int cx = cardX(i), cy = cardY(i);
+                if (!inside(mx, my, cx, cy, CW, CH)) continue;
                 Module m = list.get(i);
-                if (!right && inside(mx, my, x + 96, ry, 18, ROW - 4)) {
+                if (!right && inside(mx, my, cx + CW - 18, cy, 18, 16)) {
                     if (!Config.favorites.remove(m.name())) Config.favorites.add(m.name());
                     MainMenu.click(1.3f);
                     Config.save();
                     return true;
                 }
-                String mode = m.modes.length > 0 ? Ui.fit(font, m.modes[m.mode], 66) + " ▾" : "";
-                boolean chip = !mode.isEmpty() && inside(mx, my, x + W - 46 - font.width(Hud.t(mode)) - 10, ry, font.width(Hud.t(mode)) + 10, ROW - 4);
+                String mode = modeLabel(m);
+                boolean chip = !mode.isEmpty() && inside(mx, my, cx + 6, cy + 24, font.width(Hud.t(mode)) + 10, 16);
                 if (right || chip) {
                     if (m.modes.length == 0) return true;
                     popup = m;
                     popupAt = System.currentTimeMillis();
                     int full = popupHeight(m);
-                    popupX = x + W - 140;
-                    popupY = ry + ROW - 2;
-                    if (popupY + full > (int) uy(height) - 4) popupY = Math.max(4, ry - full - 2);
+                    popupX = Math.min(cx, x + W - 136);
+                    popupY = cy + CH + 2;
+                    if (popupY + full > (int) uy(height) - 4) popupY = Math.max(4, cy - full - 2);
                     MainMenu.click(1.4f);
                 } else {
                     m.enabled = !m.enabled;
@@ -470,7 +477,7 @@ public class MenuScreen extends Screen {
         if (popup != null) Config.save();
         popup = null;
         knob = -1;
-        scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget - (float) vertical * ROW));
+        scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget - (float) vertical * STEP));
         return true;
     }
 

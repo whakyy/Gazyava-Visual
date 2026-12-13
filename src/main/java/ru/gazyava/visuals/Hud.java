@@ -324,8 +324,15 @@ public final class Hud {
 
     /** Текст нашим шрифтом. */
     static Component t(String text) {
-        return Component.literal(text).withStyle(FONTS[scale() - 1]);
+        // одни и те же подписи рисуются каждый кадр: не создаём их заново
+        int s = scale() - 1;
+        if (TEXTS[s].size() > 800) TEXTS[s].clear();
+        return TEXTS[s].computeIfAbsent(text, k -> Component.literal(k).withStyle(FONTS[s]));
     }
+
+    @SuppressWarnings("unchecked")
+    private static final java.util.Map<String, Component>[] TEXTS = new java.util.Map[] {new java.util.HashMap<>(),
+        new java.util.HashMap<>(), new java.util.HashMap<>(), new java.util.HashMap<>(), new java.util.HashMap<>(), new java.util.HashMap<>()};
 
     /** Рисует свой прицел вместо ванильного. */
     static void crosshair(GuiGraphicsExtractor g) {
@@ -417,7 +424,11 @@ public final class Hud {
     }
 
     static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        round(g, x, y, w, h, (int) (Opt.OPACITY.range(0.25f, 1f) * 255) << 24 | 0x111117);
+        float a = Opt.OPACITY.range(0.25f, 1f);
+        round(g, x - 2, y - 1, w + 4, h + 4, (int) (a * 45) << 24);
+        round(g, x - 1, y - 1, w + 2, h + 2, Config.accent((int) (a * 70)));
+        round(g, x, y, w, h, (int) (a * 255) << 24 | 0x101018);
+        if (w > 12 && h > 8) g.fillGradient(x + 3, y + 1, x + w - 3, y + h / 2, Config.accent((int) (a * 34)), 0x00000000);
     }
 
     static int mix(int a, int b, float k) {

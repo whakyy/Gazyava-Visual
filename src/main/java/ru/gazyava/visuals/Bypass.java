@@ -7,7 +7,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.net.ProxySelector;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
@@ -27,35 +26,27 @@ import java.util.concurrent.ConcurrentHashMap;
  * Само соединение остаётся зашифрованным от игры до YouTube.
  */
 final class Bypass {
-    /** Способ нарезки; меняется после неудачного соединения. */
-    static volatile int strategy;
     private static final HttpClient DNS = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
         .proxy(HttpClient.Builder.NO_PROXY).build();
-    private static final String[] RESOLVERS = {"https://8.8.8.8/resolve", "https://1.1.1.1/dns-query", "https://9.9.9.9:5053/dns-query"};
+    private static final String[] RESOLVERS = {"https://dns.google/resolve", "https://8.8.8.8/resolve", "https://1.1.1.1/dns-query", "https://9.9.9.9:5053/dns-query"};
     private static final Map<String, List<InetAddress>> IPS = new ConcurrentHashMap<>();
-    private static ProxySelector selector;
+    private static InetSocketAddress local;
 
-    static void next() { strategy = (strategy + 1) % 4; }
-
-    static synchronized ProxySelector proxy() {
-        if (selector != null) return selector;
-        try {
-            var server = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
-            thread(() -> {
-                while (true) {
-                    try {
-                        Socket client = server.accept();
-                        thread(() -> serve(client));
-                    } catch (IOException e) {
-                        return;
-                    }
+    /** Адрес локального прокси; поднимается при первом обращении. */
+    static synchronized InetSocketAddress address() throws IOException {
+        if (local != null) return local;
+        var server = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+        thread(() -> {
+            while (true) {
+                try {
+                    Socket client = server.accept();
+                    thread(() -> serve(client));
+                } catch (IOException e) {
+                    return;
                 }
-            });
-            selector = ProxySelector.of(new InetSocketAddress(InetAddress.getLoopbackAddress(), server.getLocalPort()));
-        } catch (IOException e) {
-            selector = HttpClient.Builder.NO_PROXY;
-        }
-        return selector;
+            }
+        });
+        return local = new InetSocketAddress(InetAddress.getLoopbackAddress(), server.getLocalPort());
     }
 
     private static void thread(Runnable r) {
@@ -73,31 +64,15 @@ final class Bypass {
                 if (b < 0) return;
                 head.append((char) b);
             }
-            String[] target = head.toString().split(" ")[1].split(":");
+            String[] words = head.toString().split("\\s+"), target = words[1].split(":");
             try (Socket server = connect(target[0], Integer.parseInt(target[1]))) {
                 client.getOutputStream().write("HTTP/1.1 200 Connection established\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
                 byte[] record = in.readNBytes(5);
                 byte[] hello = in.readNBytes((record[3] & 255) << 8 | record[4] & 255);
-                split(server.getOutputStream(), record, hello, target[0]);
+                split(server.getOutputStream(), record, hello, target[0], Integer.parseInt(words[2]));
                 thread(() -> {
                     try (client; server) {
-                        server.setSoTimeout(8000); // молчит на первый пакет — значит, режут
-                        InputStream from = server.getInputStream();
-                        byte[] first = new byte[16384];
-                        int n;
-                        try {
-                            n = from.read(first);
-                        } catch (IOException e) {
-                            next();
-                            return;
-                        }
-                        if (n < 0) {
-                            next();
-                            return;
-                        }
-                        server.setSoTimeout(0);
-                        client.getOutputStream().write(first, 0, n);
-                        from.transferTo(client.getOutputStream());
+                        server.getInputStream().transferTo(client.getOutputStream());
                     } catch (IOException ignored) {
                         // соединение закрылось
                     }
@@ -110,8 +85,10 @@ final class Bypass {
     }
 
     /** 0 — две TLS-записи с разрывом внутри имени, 1 — много мелких, 2 — разрыв только TCP, 3 — как есть. */
-    private static void split(OutputStream out, byte[] record, byte[] hello, String host) throws IOException {
-        int mode = strategy, name = new String(hello, StandardCharsets.ISO_8859_1).indexOf(host);
+    private static void split(OutputStream out, byte[] record, byte[] hello, String host, int mode) throws IOException {
+        String text = new String(hello, StandardCharsets.ISO_8859_1);
+        if (!text.contains(host)) host = "www.google.com";
+        int name = text.indexOf(host);
         int middle = name < 0 ? Math.min(40, hello.length / 2) : name + host.length() / 2;
         var cuts = new ArrayList<Integer>();
         if (mode == 0) cuts.addAll(List.of(1, middle));
@@ -157,7 +134,6 @@ final class Bypass {
                 last = e;
             }
         }
-        IPS.remove(host);
         throw last;
     }
 
@@ -181,7 +157,13 @@ final class Bypass {
                 }
                 if (!found.isEmpty()) break;
             }
-        if (found.isEmpty()) found.addAll(List.of(InetAddress.getAllByName(host)));
+        try {
+            if (found.isEmpty()) found.addAll(List.of(InetAddress.getAllByName(host)));
+            if (host.endsWith("youtube.com") || host.endsWith("googleapis.com"))
+                found.addAll(List.of(InetAddress.getAllByName("www.google.com")));
+        } catch (java.net.UnknownHostException e) {
+            if (found.isEmpty()) throw e;
+        }
         IPS.put(host, found);
         return found;
     }

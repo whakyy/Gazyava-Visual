@@ -181,10 +181,6 @@ public final class Fx {
                 style(Module.AURA, p);
                 drawAura(p, spin);
             }
-            if (Module.WINGS.enabled) {
-                style(Module.WINGS, p.add(0, 1.25, 0));
-                drawWings(p, mc.player.getPreciseBodyRotation(partial), now);
-            }
         }
         noStyle();
         g.pose().popMatrix();
@@ -277,37 +273,6 @@ public final class Fx {
             default -> {
                 for (int i = 0; i < 14; i++)
                     star(at(p, 0.6 + (i % 3) * 0.15, spin + i * 2.4, (i * 0.29 + spin * 0.15) % 2.0), 4, Config.accent(230));
-            }
-        }
-    }
-
-    private static void drawWings(Vec3 p, float bodyYaw, long now) {
-        double yaw = Math.toRadians(bodyYaw);
-        Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
-        Vec3 back = new Vec3(Math.sin(yaw), 0, -Math.cos(yaw));
-        double flap = 0.25 + Math.sin(now / 350.0) * 0.18;
-        int mode = Module.WINGS.mode;
-        // контур крыла: {в сторону, вверх}
-        double[][] shape = mode == 1
-            ? new double[][] {{0, 0}, {0.45, 0.55}, {1.1, 0.7}, {0.9, 0.2}, {0.98, -0.35}, {0.66, -0.08}, {0.55, -0.55}, {0.34, -0.18}, {0.12, -0.35}}
-            : new double[][] {{0, 0}, {0.35, 0.42}, {0.75, 0.62}, {1.15, 0.55}, {1.0, 0.22}, {0.86, -0.06}, {0.66, -0.3}, {0.42, -0.48}, {0.16, -0.4}};
-        for (int side = -1; side <= 1; side += 2) {
-            Vec3 root = p.add(0, 1.25, 0).add(back.scale(0.22)).add(right.scale(side * 0.08));
-            List<Vec3> pts = new ArrayList<>();
-            for (double[] s : shape)
-                pts.add(root.add(right.scale(side * s[0] * Math.cos(flap))).add(back.scale(s[0] * Math.sin(flap))).add(0, s[1], 0));
-            for (int i = 0; i < pts.size(); i++) {
-                Vec3 a = pts.get(i), b = pts.get((i + 1) % pts.size());
-                if (mode == 2) line(a, b, Config.accent(60), 9);
-                else line(a, b, Config.accent(28), 7);
-                line(a, b, Config.accent(240), 2.5f);
-                if (i > 1) line(root, a, Config.accent(110), 1.5f);
-                line(root.add(a.subtract(root).scale(0.62)), root.add(b.subtract(root).scale(0.62)), Config.accent(120), 1.5f);
-                if (mode == 3) {
-                    double fall = (now / 600.0 + i * 0.37) % 1.0;
-                    star(a, 4, Config.accent(230));
-                    star(a.add(0, -fall * 0.5, 0), 3, Config.accent((int) (200 * (1 - fall))));
-                }
             }
         }
     }
