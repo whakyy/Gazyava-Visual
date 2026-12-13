@@ -30,8 +30,9 @@ final class Net {
     /** sni: null — настоящее имя, "" — без имени, иначе подставное. */
     record Mode(String sni, int split, String label) {}
 
+    /** Первыми — те, что проходят у провайдера: перебор начинается с них. «Напрямую» остаётся последним. */
     static final Mode[] MODES = {
-        new Mode(null, 0, "нарезка"), new Mode("www.google.com", 3, "имя google"), new Mode("www.google.com", 0, "google+нарезка"),
+        new Mode("www.google.com", 3, "имя google"), new Mode("www.google.com", 0, "google+нарезка"), new Mode(null, 0, "нарезка"),
         new Mode("", 3, "без имени"), new Mode("", 0, "без имени+нарезка"), new Mode(null, 1, "мелкая нарезка"),
         new Mode(null, 2, "два пакета"), new Mode(null, 3, "напрямую")};
 

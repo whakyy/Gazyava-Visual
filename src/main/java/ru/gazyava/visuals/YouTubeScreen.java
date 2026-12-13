@@ -51,6 +51,14 @@ public class YouTubeScreen extends GameScreen {
                     report.add("✘ " + e);
                 }
             pool.shutdown();
+            report.add("проверяю настоящий ролик…");
+            int line = report.size() - 1;
+            try {
+                YouTube.open("jNQXAC9IVRw", false);
+                report.set(line, "настоящий ролик ✔ — можно смотреть");
+            } catch (Exception e) {
+                report.set(line, "настоящий ролик ✘ " + e.getMessage() + " • " + Net.lastError);
+            }
             report.add("сайт: " + Bypass.answers.getOrDefault("youtubei.googleapis.com", "—"));
             report.add("видео: " + Bypass.answers.getOrDefault("redirector.googlevideo.com", "—"));
             errors.stream().limit(3).forEach(report::add);
