@@ -147,11 +147,13 @@ final class Music {
 
     private static final int W = 160, H = 30;
     private static int x = 8, y = 8;
-    private static boolean drag;
+    private static boolean drag, shown;
     private static double grabX, grabY;
 
     static void panel(GuiGraphicsExtractor g, Video v) {
         Minecraft mc = Minecraft.getInstance();
+        shown = !Module.WATERMARK.enabled || Layout.editing() || Compat.screen(mc) instanceof YouTubeScreen;
+        if (!shown) return;
         if (drag) {
             x = (int) (mc.mouseHandler.getScaledXPos(mc.getWindow()) - grabX);
             y = (int) (mc.mouseHandler.getScaledYPos(mc.getWindow()) - grabY);
@@ -177,7 +179,7 @@ final class Music {
 
     static boolean press(double mx, double my) {
         Video v = Video.current;
-        if (v == null || mx < x || mx >= x + W || my < y || my >= y + H) return false;
+        if (!shown || v == null || mx < x || mx >= x + W || my < y || my >= y + H) return false;
         if (my >= y + 14 && mx >= x + 4 && mx < x + 4 + 6 * 14) control((int) (mx - x - 4) / 14);
         else {
             drag = true;

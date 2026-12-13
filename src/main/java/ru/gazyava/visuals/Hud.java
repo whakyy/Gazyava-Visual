@@ -300,8 +300,11 @@ public final class Hud {
                 Effects.deathPos.x, Effects.deathPos.y, Effects.deathPos.z);
         Component bottom = t(info);
         int width = Math.max(mc.font.width(top), mc.font.width(bottom)) + 56;
-        int[] at = Layout.WATERMARK.place(g, width, 30);
-        panel(g, at[0], at[1], width, 30);
+        int music = MusicBar.height();
+        if (music > 0) width = Math.max(width, MusicBar.MIN_WIDTH);
+        int[] at = Layout.WATERMARK.place(g, width, 30 + music);
+        panel(g, at[0], at[1], width, 30 + music);
+        MusicBar.draw(g, mc.font, at[0], at[1] + 30, width, music);
         logo(g, at[0] + 6, at[1] + 4, 36, 22);
         g.text(mc.font, top, at[0] + 48, at[1] + 5, TEXT, false);
         g.text(mc.font, bottom, at[0] + 48, at[1] + 17, MUTED, false);
