@@ -12,9 +12,9 @@ final class Ui {
 
     private Ui() {}
 
-    /** Приглушённый акцент: цвет темы, но не бьёт по глазам. */
+    /** Акцент меню: у белой темы мягкая лаванда, остальные чуть приглушены. */
     static int soft() {
-        return Hud.mix(Config.accent(255), 0xFF8E8E9A, 0.35f);
+        return Config.theme == 0 ? 0xFFA797F5 : Hud.mix(Config.accent(255), 0xFFB4B0C8, 0.25f);
     }
 
     static int alpha(int color, float k) {
@@ -91,8 +91,10 @@ final class Ui {
     static void button(GuiGraphicsExtractor g, Font font, String label, int x, int y, int w, int h,
                        boolean hover, boolean primary, boolean danger) {
         int base = danger ? 0xFFC85C6C : soft();
-        int color = primary || danger ? (hover ? base : alpha(base, 0.85f)) : (hover ? 0xFF26262E : 0xFF1B1B21);
+        int color = primary || danger ? (hover ? base : alpha(base, 0.85f)) : (hover ? Hud.mix(0xFF2A2839, base, 0.3f) : 0xFF242232);
+        Hud.round(g, x, y + 1, w, h, 0x38000000);
         Hud.round(g, x, y, w, h, color);
+        if (w > 12) g.fill(x + 6, y + 1, x + w - 6, y + 2, 0x18FFFFFF);
         var c = Hud.t(label);
         g.text(font, c, x + (w - font.width(c)) / 2, y + (h - 8) / 2, primary || danger ? 0xFF111117 : Hud.TEXT, false);
     }

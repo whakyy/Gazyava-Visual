@@ -229,7 +229,7 @@ public class MenuScreen extends Screen {
 
         Hud.round(g, x - 3, y - 1, W + 6, H + 6, 0x30000000);
         Hud.round(g, x - 1, y - 1, W + 2, H + 2, 0x16FFFFFF);
-        Hud.round(g, x, y, W, H, 0xF8111115);
+        Hud.round(g, x, y, W, H, 0xF816151F);
         g.fill(x + 8, y + 24, x + W - 8, y + 25, 0x12FFFFFF);
         Hud.logo(g, x + 8, y + 3, 30, 18);
         text(g, "Misery Client", x + 43, y + 7, Hud.TEXT);
@@ -238,7 +238,7 @@ public class MenuScreen extends Screen {
         Hud.round(g, x + 6, y + 29, 80, H - 66, 0x08FFFFFF);
         float target = y + 31 + CATEGORIES.indexOf(selected) * 20;
         markY = markY < 0 || Math.abs(markY - target) > H ? target : markY + (target - markY) * step;
-        Hud.round(g, x + 8, Math.round(markY), 76, 19, 0x14FFFFFF);
+        Hud.round(g, x + 8, Math.round(markY), 76, 19, Ui.alpha(Ui.soft(), 0.22f));
         g.fill(x + 8, Math.round(markY) + 5, x + 10, Math.round(markY) + 14, Ui.soft());
         for (int i = 0; i < CATEGORIES.size(); i++) {
             String c = CATEGORIES.get(i);
@@ -267,8 +267,8 @@ public class MenuScreen extends Screen {
             boolean hover = popup == null && inside(mouseX, mouseY, cx, cy, CW, CH)
                 && inside(mouseX, mouseY, cx, y + 30, CW, LIST_H);
             if (hover) cy--;
-            int card = hover || popup == m ? 0xFF202027 : 0xFF18181E;
-            Hud.round(g, cx, cy, CW, CH, Hud.mix(card, Ui.soft(), m.anim * 0.10f));
+            int card = hover || popup == m ? 0xFF282637 : 0xFF1F1D2B;
+            Hud.round(g, cx, cy, CW, CH, Hud.mix(card, Ui.soft(), m.anim * 0.22f));
             if (m.anim > 0.02f) g.fill(cx, cy + 8, cx + 2, cy + CH - 8, Ui.alpha(Ui.soft(), m.anim));
             boolean fav = Config.favorites.contains(m.name());
             text(g, fav ? "★" : "☆", cx + CW - 13, cy + 5, fav ? Ui.soft() : 0xFF5C5C68);
@@ -280,7 +280,7 @@ public class MenuScreen extends Screen {
                 text(g, mode, cx + 11, cy + 28, Hud.TEXT);
             }
             int sx = cx + CW - 30, sy = cy + 27;
-            Hud.round(g, sx, sy, 24, 10, Hud.mix(0xFF2E2E36, Ui.soft(), m.anim));
+            Hud.round(g, sx, sy, 24, 10, Hud.mix(0xFF39374A, Ui.soft(), m.anim));
             Hud.round(g, sx + 1 + Math.round(m.anim * 14), sy + 1, 8, 8, Hud.mix(0xFFEDEDF0, 0xFF111117, m.anim));
         }
         if (selected.equals(OPTIONS) && !searching()) drawOptions(g, x, y, mouseX, mouseY);
