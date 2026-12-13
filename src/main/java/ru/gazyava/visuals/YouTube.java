@@ -35,6 +35,9 @@ final class YouTube {
     /** Выданный YouTube идентификатор гостя: с ним следующие запросы проходят с первого раза. */
     private static volatile String guest;
 
+    /** Когда пришёл ответ со ссылками — для замера, что тормозит запуск. */
+    static volatile long linked;
+
     static Media open(String id, boolean audioOnly) throws Exception {
         String why = "нет связи с YouTube, попробуй ещё раз";
         for (Client c : CLIENTS) {
@@ -52,6 +55,7 @@ final class YouTube {
                 String title = r.has("videoDetails") ? r.getAsJsonObject("videoDetails").get("title").getAsString() : id;
                 int seconds = r.has("videoDetails") && r.getAsJsonObject("videoDetails").has("lengthSeconds")
                     ? r.getAsJsonObject("videoDetails").get("lengthSeconds").getAsInt() : 0;
+                linked = System.nanoTime();
                 JsonObject data = r.getAsJsonObject("streamingData");
                 String muxed = url(data, "formats", 18), video = null;
                 // 240p: окошку хватает, а качается и декодируется в разы быстрее, чем 360p

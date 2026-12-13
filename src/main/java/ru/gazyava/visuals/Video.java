@@ -65,7 +65,9 @@ final class Video {
 
     private void video() {
         try {
+            long began = System.nanoTime();
             YouTube.Media media = YouTube.open(id, music);
+            long got = YouTube.linked, opened = System.nanoTime();
             title = media.title();
             length = media.seconds();
             if (music) { // только звук: ничего не декодируем, кроме него
@@ -113,6 +115,9 @@ final class Video {
                 Picture p = decoder.decodeFrame(ByteBuffer.wrap(out.toByteArray()), buffer.getData());
                 decoded = s.time();
                 if (p == null) continue;
+                if (!ready) // сколько заняли: ссылка, открытие файла, разбор и первый кадр
+                    title += String.format(" · старт: %d+%d+%d с", (got - began) / 1_000_000_000L,
+                        (opened - got) / 1_000_000_000L, (System.nanoTime() - opened) / 1_000_000_000L);
                 ready = true;
                 status = "";
                 // отставший кадр не красим, но хотя бы 8 в секунду показываем
