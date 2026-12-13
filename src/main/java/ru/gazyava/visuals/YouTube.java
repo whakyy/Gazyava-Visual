@@ -215,7 +215,7 @@ final class YouTube {
             for (int done = 0, fails = 0; done < count; ) {
                 int i = (int) ((offset + done) / CHUNK), from = (int) ((offset + done) % CHUNK);
                 var future = chunk(i);
-                for (int k = 1; k <= 3 && (long) (i + k) * CHUNK < length; k++) chunk(i + k);
+                for (int k = 1; k <= (i == 0 ? 1 : 3) && (long) (i + k) * CHUNK < length; k++) chunk(i + k);
                 byte[] data;
                 try {
                     data = future.get();
