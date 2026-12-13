@@ -332,6 +332,17 @@ public final class Hud {
         g.pose().popMatrix();
     }
 
+    /** Гладкий значок 10x10: картинка под точный размер экрана. */
+    static void icon(GuiGraphicsExtractor g, int i, int x, int y, int color) {
+        int s = scale(), p = 10 * s;
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(1f / s, 1f / s);
+        g.blit(RenderPipelines.GUI_TEXTURED, GazyavaVisual.id("textures/gui/icon_" + i + "_" + p + ".png"),
+            0, 0, 0f, 0f, p, p, p, p, color);
+        g.pose().popMatrix();
+    }
+
     /** Текст нашим шрифтом. */
     static Component t(String text) {
         // одни и те же подписи рисуются каждый кадр: не создаём их заново

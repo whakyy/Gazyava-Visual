@@ -32,12 +32,6 @@ final class Ui {
         int acc = Config.accent(255) & 0xFFFFFF;
         g.fillGradient(0, 0, w, h, 0xFF0B0B10, 0xFF15121F);
         g.fillGradient(0, 0, w, h / 2, (0x14 << 24) | acc, 0x00000000);
-        // мягкие цветные пятна, медленно плывут по фону
-        for (int i = 0; i < 3; i++) {
-            int cx = (int) (w * (0.5 + 0.4 * Math.sin(t / (5200.0 + i * 1900) + i * 2.1)));
-            int cy = (int) (h * (0.5 + 0.38 * Math.cos(t / (6100.0 + i * 1300) + i)));
-            for (int r = 5; r >= 1; r--) Hud.round(g, cx - r * 16, cy - r * 10, r * 32, r * 20, (0x06 << 24) | acc);
-        }
         switch (Config.bg) {
             case 0 -> {
                 for (int i = 0; i < 30; i++) {
@@ -75,7 +69,7 @@ final class Ui {
                 for (int i = 0; i < 80; i++) {
                     int x = (i * 977) % w, y = (i * 613 + i * i * 7) % h;
                     int a = 40 + (int) (90 * (1 + Math.sin(t / 700.0 + i * 1.7)) / 2);
-                    g.fill(x, y, x + 1 + i % 2, y + 1 + i % 2, (a << 24) | 0xFFFFFF);
+                    Hud.round(g, x, y, 1 + i % 2, 1 + i % 2, (a << 24) | 0xFFFFFF);
                 }
                 double p = (t % 6000) / 6000.0;
                 if (p < 0.25) {

@@ -14,7 +14,6 @@ public class MenuScreen extends Screen {
     private static final List<String> CATEGORIES = java.util.stream.Stream.concat(
         java.util.stream.Stream.concat(java.util.stream.Stream.of(FAV), Arrays.stream(Module.values()).map(m -> m.category).distinct()), java.util.stream.Stream.of(OPTIONS)).toList();
     private static final List<String> DOCK = List.of(TUBE, WEATHER, GAME, FRIENDS, MARKS, ACCOUNTS, CONFIGS);
-    private static final String[] ICONS = {"★", "▤", "✦", "♛", "⚔", "»", "☀", "⚡", "⚙"};
     private boolean pending, scrolling;
     private long switchedAt = System.currentTimeMillis();
     private float markY = -1;
@@ -245,7 +244,7 @@ public class MenuScreen extends Screen {
             int cy = y + 31 + i * 20;
             boolean active = c.equals(selected);
             if (!active && inside(mouseX, mouseY, x + 8, cy, 76, 19)) Hud.round(g, x + 8, cy, 76, 19, 0x18FFFFFF);
-            text(g, ICONS[i % ICONS.length], x + 13, cy + 5, active ? Ui.soft() : Hud.MUTED);
+            Hud.round(g, x + 15, cy + 7, 5, 5, active ? Ui.soft() : 0xFF55556A);
             text(g, Ui.fit(font, c, 58), x + 25, cy + 5, active ? Hud.TEXT : Hud.MUTED);
         }
         long on = Arrays.stream(Module.values()).filter(m -> m.enabled).count();

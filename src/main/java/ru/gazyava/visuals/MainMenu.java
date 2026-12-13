@@ -21,7 +21,6 @@ public class MainMenu extends Screen {
     static boolean vanilla;
     private static final String[] BUTTONS =
         {"Одиночная игра", "Сетевая игра", "Игры", "Misery Client", "Моды и паки", "Настройки", "Ванильное меню", "Выйти"};
-    private static final String[] ICONS = {"⚔", "☁", "▦", "✦", "▤", "⚙", "▣", "✕"};
     private static final String[] HINTS = {"Твои миры", "Серверы с друзьями", "Бег, маджонг…", "Моды клиента"};
     private static final int BW = 270, GAP = 5;
     private final float[] hover = new float[BUTTONS.length];
@@ -91,17 +90,14 @@ public class MainMenu extends Screen {
             if (a < 8) continue;
             if (hover[i] > 0.05f) Hud.round(g, x - 2, y - 2, w + 4, h + 4, Config.accent((int) (70 * hover[i])));
             Hud.round(g, x, y, w, h, Hud.mix(Ui.alpha(0xD016161E, ease), Ui.alpha(0xF0262633, ease), hover[i]));
-            g.fill(x + 6, y + h - 2, x + w - 6, y + h - 1, Config.accent((int) (a * (0.35f + 0.65f * hover[i]))));
             int color = a << 24 | 0xEDEDF0;
             if (i < 4) {
                 Hud.round(g, x + 7, y + h / 2 - 10, 20, 20, Config.accent((int) (a * 0.28f)));
-                Component icon = Hud.t(ICONS[i]);
-                g.text(font, icon, x + 17 - font.width(icon) / 2, y + h / 2 - 4, Config.accent(a), false);
+                Hud.icon(g, i, x + 12, y + h / 2 - 5, Config.accent(a));
                 g.text(font, Hud.t(Ui.fit(font, BUTTONS[i], w - 36)), x + 33, y + (i < 2 ? h / 2 - 10 : h / 2 - 9), color, false);
                 g.text(font, Hud.t(Ui.fit(font, HINTS[i], w - 36)), x + 33, y + (i < 2 ? h / 2 + 2 : h / 2 + 1), a << 24 | 0x80808E, false);
             } else {
-                Component icon = Hud.t(ICONS[i]);
-                g.text(font, icon, x + (w - font.width(icon)) / 2, y + 3, Config.accent(a), false);
+                Hud.icon(g, i, x + (w - 10) / 2, y + 2, Config.accent(a));
                 Component label = Hud.t(Ui.fit(font, i == 6 ? "Ваниль" : BUTTONS[i], w - 4));
                 g.text(font, label, x + (w - font.width(label)) / 2, y + 13, color, false);
             }
