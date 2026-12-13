@@ -24,6 +24,10 @@ final class VideoWindow {
     static void draw(GuiGraphicsExtractor g) {
         Video v = Video.current;
         if (v == null) return;
+        if (v.music) {
+            Music.panel(g, v);
+            return;
+        }
         if (shown != v) {
             shown = v;
             tw = 0;
@@ -80,6 +84,7 @@ final class VideoWindow {
 
     static boolean press(double mx, double my) {
         Video v = Video.current;
+        if (v != null && v.music) return Music.press(mx, my);
         if (v == null || mx < x || mx >= x + w || my < y || my >= y + h + BAR) return false;
         if (my < y + BAR && mx >= x + w - 78) {
             switch ((int) (mx - (x + w - 78)) / 13) {
@@ -101,5 +106,8 @@ final class VideoWindow {
         return true;
     }
 
-    static void release() { drag = 0; }
+    static void release() {
+        drag = 0;
+        Music.release();
+    }
 }

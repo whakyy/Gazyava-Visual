@@ -40,6 +40,7 @@ public class GazyavaVisual implements ClientModInitializer {
     public void onInitializeClient() {
         Config.load();
         Social.load();
+        Music.load();
         Accounts.load();
         // наборы текстур: настоящий тотем бессмертия выглядит как выбранная упаковка (Настройки → Наборы ресурсов)
         var container = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("gazyavavisual").orElseThrow();
@@ -67,7 +68,8 @@ public class GazyavaVisual implements ClientModInitializer {
 
         HudElementRegistry.addLast(id("hud"), Hud::render);
         HudElementRegistry.addLast(id("youtube"), (graphics, delta) -> {
-            if (!(Compat.screen(Minecraft.getInstance()) instanceof YouTubeScreen)) VideoWindow.draw(graphics);
+            var open = Compat.screen(Minecraft.getInstance());
+            if (!(open instanceof YouTubeScreen || open instanceof MusicScreen)) VideoWindow.draw(graphics);
         });
 
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (graphics, delta) -> {
@@ -106,7 +108,10 @@ public class GazyavaVisual implements ClientModInitializer {
             if (!overlay) Extras.message(message);
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.level == null && !(Compat.screen(client) instanceof YouTubeScreen)) Video.close();
+            // музыка играет и в меню, а видео без мира некуда показывать
+            if (client.level == null && Video.current != null && !Video.current.music
+                    && !(Compat.screen(client) instanceof YouTubeScreen)) Video.close();
+            Music.tick();
             if (client.level != null) MainMenu.vanilla = false;
             else if (!MainMenu.vanilla && Compat.screen(client) instanceof TitleScreen)
                 Compat.setScreen(client, new MainMenu());

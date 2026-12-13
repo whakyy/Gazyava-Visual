@@ -33,6 +33,7 @@ public class YouTubeScreen extends GameScreen {
         for (int i = 0; i < 3; i++) button(g, sizes[i], width / 2 - 130 + i * 88, 72, 84, 18, mx, my, false);
         center(g, error.isEmpty() ? "Окно двигай за шапку, размер — за угол (здесь или в чате)" : error, width / 2, 94,
             error.isEmpty() ? Hud.MUTED : 0xFFFF7788);
+        button(g, "♫ YouTube Music", width / 2 - 70, 110, 140, 20, mx, my, true);
         VideoWindow.draw(g);
     }
 
@@ -40,6 +41,11 @@ public class YouTubeScreen extends GameScreen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
         if (VideoWindow.press(mx, my)) return true;
+        if (in(mx, my, width / 2 - 70, 110, 140, 20)) {
+            MainMenu.click(1.2f);
+            Compat.setScreen(minecraft, new MusicScreen(this));
+            return true;
+        }
         for (int i = 0; i < 3; i++) {
             if (in(mx, my, width / 2 - 130 + i * 88, 50, 84, 18)) {
                 if (i == 0) link.setValue(minecraft.keyboardHandler.getClipboard().trim());

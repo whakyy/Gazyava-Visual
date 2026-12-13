@@ -28,17 +28,24 @@ final class Video {
     volatile double clock;
     private volatile double decoded;
     private volatile boolean hold, ready, silent;
+    final boolean music;
+    /** Песня доиграла до конца — пора включать следующую. */
+    volatile boolean ended;
+    volatile int length;
     private final String id;
     private final double from;
 
-    private Video(String id, double from) {
+    private Video(String id, double from, boolean music) {
+        this.music = music;
         this.id = id;
         this.from = from;
     }
 
-    static void play(String id, double from) {
+    static void play(String id, double from) { play(id, from, false); }
+
+    static void play(String id, double from, boolean music) {
         close();
-        current = new Video(id, Math.max(0, from));
+        current = new Video(id, Math.max(0, from), music);
         thread("video", current::video);
     }
 
@@ -47,7 +54,7 @@ final class Video {
         current = null;
     }
 
-    void seek(double delta) { play(id, clock + delta); }
+    void seek(double delta) { play(id, clock + delta, music); }
 
     private static void thread(String name, Runnable r) {
         Thread t = new Thread(r, "misery-" + name);
@@ -57,8 +64,17 @@ final class Video {
 
     private void video() {
         try {
-            YouTube.Media media = YouTube.open(id);
+            YouTube.Media media = YouTube.open(id, music);
             title = media.title();
+            length = media.seconds();
+            if (music) { // только звук: ничего не декодируем, кроме него
+                clock = from;
+                decoded = Double.MAX_VALUE;
+                ready = true;
+                status = "";
+                sound(media, from);
+                return;
+            }
             Mp4Track track = new Mp4Track(media.video(), true);
             double start = track.seek(from);
             clock = decoded = start;
@@ -189,12 +205,17 @@ final class Video {
         } catch (Throwable e) {
             System.err.println("[MiseryClient] sound: " + e);
             silent = true;
+            if (music) status = "Не вышло: звук не открылся";
         } finally {
             if (src != 0) {
                 AL10.alSourceStop(src);
                 AL10.alDeleteSources(src);
                 for (int b : buffers) if (b != 0) AL10.alDeleteBuffers(b);
             }
+        }
+        if (music) {
+            if (!stop && !silent) ended = true;
+            return;
         }
         // без звука (или после его конца) часы идут сами
         long last = System.nanoTime();
