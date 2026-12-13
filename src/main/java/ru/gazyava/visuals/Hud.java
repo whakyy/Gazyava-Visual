@@ -48,6 +48,7 @@ public final class Hud {
         toasts(g, mc);
         boolean edit = Layout.editing();
         if (Module.WATERMARK.enabled) watermark(g, mc);
+        else island(g, mc);
         More.hud(g, mc, edit);
 
         LivingEntity target = mc.crosshairPickEntity instanceof LivingEntity living ? living : null;
@@ -281,6 +282,15 @@ public final class Hud {
         panel(g, x, y, tw, 20);
         round(g, x + 8, y + 7, 6, 6, Config.accent(255));
         g.text(mc.font, t(toast), x + 20, y + 6, TEXT, false);
+    }
+
+    /** Без ватермарки: только песня и её текст. */
+    private static void island(GuiGraphicsExtractor g, Minecraft mc) {
+        int music = MusicBar.height();
+        if (music <= 0) return;
+        int[] at = Layout.WATERMARK.place(g, MusicBar.MIN_WIDTH, music);
+        panel(g, at[0], at[1], MusicBar.MIN_WIDTH, music);
+        MusicBar.draw(g, mc.font, at[0], at[1], MusicBar.MIN_WIDTH, music);
     }
 
     private static void watermark(GuiGraphicsExtractor g, Minecraft mc) {

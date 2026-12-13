@@ -152,7 +152,7 @@ final class Music {
 
     static void panel(GuiGraphicsExtractor g, Video v) {
         Minecraft mc = Minecraft.getInstance();
-        shown = !Module.WATERMARK.enabled || Layout.editing() || Compat.screen(mc) instanceof YouTubeScreen;
+        shown = Layout.editing() || Compat.screen(mc) instanceof YouTubeScreen;
         if (!shown) return;
         if (drag) {
             x = (int) (mc.mouseHandler.getScaledXPos(mc.getWindow()) - grabX);

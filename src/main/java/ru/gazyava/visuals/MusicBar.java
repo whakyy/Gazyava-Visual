@@ -5,7 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** Музыкальная часть ватермарки: что играет, эквалайзер и строка песни с караоке-заливкой. */
 final class MusicBar {
-    static final int HEIGHT = 46, MIN_WIDTH = 240;
+    static final int HEIGHT = 56, MIN_WIDTH = 260;
     /** 0..1 — насколько раскрыта. */
     static float grow;
     private static long last, changedAt;
@@ -74,13 +74,13 @@ final class MusicBar {
             changedAt = now;
         }
         float k = GameScreen.ease((now - changedAt) / 300f);
-        g.enableScissor(x + 6, y + 17, x + w - 6, y + 30);
-        if (k < 1 && !previous.isEmpty()) lyric(g, font, previous, x, y + 19 - Math.round(12 * k), w, 1, Ui.alpha(accent, 1 - k));
-        lyric(g, font, line, x, y + 19 + Math.round(12 * (1 - k)), w, progress, Ui.alpha(accent, Math.max(0.1f, k)));
+        g.enableScissor(x + 6, y + 17, x + w - 6, y + 37);
+        if (k < 1 && !previous.isEmpty()) lyric(g, font, previous, x, y + 21 - Math.round(16 * k), w, 1, Ui.alpha(accent, 1 - k));
+        lyric(g, font, line, x, y + 21 + Math.round(16 * (1 - k)), w, progress, Ui.alpha(accent, Math.max(0.1f, k)));
         g.disableScissor();
         if (current >= 0 && current + 1 < lines.size()) {
             String next = Ui.fit(font, lines.get(current + 1).text(), w - 16);
-            g.text(font, Hud.t(next), x + (w - font.width(Hud.t(next))) / 2, y + 31, 0x80FFFFFF, false);
+            g.text(font, Hud.t(next), x + (w - font.width(Hud.t(next))) / 2, y + 40, 0x80FFFFFF, false);
         }
         g.fill(x + 8, y + h - 3, x + w - 8, y + h - 2, 0x30FFFFFF);
         if (v.length > 0) g.fill(x + 8, y + h - 3, x + 8 + (int) ((w - 16) * Math.min(1, v.clock / v.length)), y + h - 2, accent);
@@ -90,13 +90,21 @@ final class MusicBar {
     /** Строка по центру; пропетая часть цветом темы. Не влезает — прокручивается вслед за песней. */
     private static void lyric(GuiGraphicsExtractor g, Font font, String s, int x, int y, int w, float progress, int color) {
         var c = Hud.t(s);
-        int width = font.width(c), room = w - 16;
-        int left = width <= room ? x + (w - width) / 2 : x + 8 - Math.round((width - room) * progress);
+        int width = font.width(c);
+        // текущая строка крупная; длинную чуть уменьшаем, а совсем длинная прокручивается
+        float scale = Math.max(1.05f, Math.min(1.45f, (w - 16f) / Math.max(1, width)));
+        int room = (int) ((w - 16) / scale);
+        int left = width <= room ? -width / 2 : -room / 2 - Math.round((width - room) * progress);
         int alpha = color >>> 24;
-        g.text(font, c, left, y, alpha << 24 | 0xEDEDF0, false);
-        if (progress <= 0) return;
-        g.enableScissor(left, y - 2, left + Math.round(width * progress), y + 11);
-        g.text(font, c, left, y, color, false);
-        g.disableScissor();
+        g.pose().pushMatrix();
+        g.pose().translate(x + w / 2f, y);
+        g.pose().scale(scale, scale);
+        g.text(font, c, left, 0, alpha << 24 | 0xEDEDF0, true);
+        if (progress > 0) {
+            g.enableScissor(left, -2, left + Math.round(width * progress), 11);
+            g.text(font, c, left, 0, color, true);
+            g.disableScissor();
+        }
+        g.pose().popMatrix();
     }
 }

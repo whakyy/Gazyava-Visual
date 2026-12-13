@@ -70,7 +70,6 @@ public class MusicScreen extends GameScreen {
         center(g, "YouTube Music", width / 2, 7, Config.accent(255));
         button(g, "Найти", x + w - 130, 19, 40, 18, mx, my, true);
         button(g, "Вставить", x + w - 88, 19, 46, 18, mx, my, false);
-        button(g, "♪ Текст", x, 3, 56, 14, mx, my, Music.now() != null);
         button(g, "★", x + w - 40, 19, 18, 18, mx, my, favorites);
         button(g, "←", x + w - 20, 19, 20, 18, mx, my, false);
         List<Music.Song> list = list();
@@ -98,10 +97,6 @@ public class MusicScreen extends GameScreen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
         int x = left(), w = w(), bottom = 40 + rows() * ROW;
-        if (in(mx, my, x, 3, 56, 14)) {
-            Compat.setScreen(minecraft, new LyricsScreen(this));
-            return true;
-        }
         if (in(mx, my, x + w - 130, 19, 40, 18)) { search(); return true; }
         if (in(mx, my, x + w - 88, 19, 46, 18)) {
             box.setValue(minecraft.keyboardHandler.getClipboard().trim());

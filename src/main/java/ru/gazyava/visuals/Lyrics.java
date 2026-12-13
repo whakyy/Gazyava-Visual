@@ -64,6 +64,7 @@ final class Lyrics {
         Step[] steps = {
             () -> new Found(synced("track_name=" + enc(name) + "&artist_name=" + enc(artist), seconds, plain), "LRCLIB"),
             () -> new Found(synced("q=" + enc((artist + " " + name).trim()), seconds, plain), "LRCLIB"),
+            () -> new Found(spread(genius(name, artist), seconds), "Genius"),
             () -> new Found(captions(info[0] = YouTube.info(id), false), "субтитры ролика"),
             () -> new Found(plain[0] == null ? List.of() : spread(plain[0], seconds), "LRCLIB · тайминги примерные"),
             () -> new Found(spread(musicText(id), seconds), "YouTube Music · тайминги примерные"),
@@ -77,6 +78,66 @@ final class Lyrics {
             }
         }
         return new Found(List.of(), "");
+    }
+
+    private static final String BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36";
+
+    private static String web(String url) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(12)).header("User-Agent", BROWSER).build();
+        var reply = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+        if (reply.statusCode() != 200) throw new java.io.IOException(URI.create(url).getHost() + " HTTP " + reply.statusCode());
+        return reply.body();
+    }
+
+    /** Только буквы и цифры — чтобы сравнивать названия. */
+    private static String key(String s) {
+        return s.toLowerCase(java.util.Locale.ROOT).replace('ё', 'е').replaceAll("[^\\p{L}\\p{N}]", "");
+    }
+
+    /** Текст со страницы Genius. Берём только песню с тем же названием, чтобы не показать чужую. */
+    private static String genius(String name, String artist) throws Exception {
+        String found = web("https://genius.com/api/search/multi?q=" + enc((artist + " " + name).trim()));
+        String want = key(name);
+        for (var section : JsonParser.parseString(found).getAsJsonObject().getAsJsonObject("response").getAsJsonArray("sections"))
+            for (var hit : section.getAsJsonObject().getAsJsonArray("hits")) {
+                JsonObject o = hit.getAsJsonObject();
+                if (!o.get("type").getAsString().equals("song")) continue;
+                JsonObject song = o.getAsJsonObject("result");
+                String title = key(song.get("title").getAsString());
+                if (!want.isEmpty() && !title.isEmpty() && (title.contains(want) || want.contains(title)))
+                    return page(web(song.get("url").getAsString()));
+            }
+        return "";
+    }
+
+    /** Достаёт строки из блоков data-lyrics-container; служебные вставки и пометки вроде [Припев] выбрасываем. */
+    static String page(String html) {
+        var out = new StringBuilder();
+        var tags = Pattern.compile("<(/?)([a-zA-Z0-9]+)([^>]*)>");
+        for (int at = html.indexOf("data-lyrics-container=\"true\""); at >= 0; at = html.indexOf("data-lyrics-container=\"true\"", at + 1)) {
+            int from = html.indexOf('>', at) + 1, last = from, depth = 1, skip = 0;
+            var m = tags.matcher(html);
+            for (boolean more = m.find(from); more && depth > 0; more = m.find()) {
+                if (skip == 0) out.append(html, last, m.start());
+                last = m.end();
+                String tag = m.group(2).toLowerCase(java.util.Locale.ROOT);
+                if (tag.equals("br")) out.append('\n');
+                if (!tag.equals("div")) continue;
+                if (m.group(1).isEmpty()) {
+                    depth++;
+                    if (skip == 0 && m.group(3).contains("data-exclude-from-selection")) skip = depth;
+                } else {
+                    if (depth == skip) skip = 0;
+                    depth--;
+                }
+            }
+            out.append('\n');
+        }
+        var text = Pattern.compile("&#(x?)([0-9a-fA-F]+);").matcher(out.toString())
+            .replaceAll(r -> java.util.regex.Matcher.quoteReplacement(
+                Character.toString(Integer.parseInt(r.group(2), r.group(1).isEmpty() ? 10 : 16))));
+        return text.replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+            .replaceAll("\\[[^]]*\\]", "");
     }
 
     private static List<Line> captions(JsonObject player, boolean auto) throws Exception {
