@@ -38,6 +38,16 @@ final class YouTube {
     /** Когда пришёл ответ со ссылками — для замера, что тормозит запуск. */
     static volatile long linked;
 
+    /** Описание ролика с субтитрами — для текста песни. */
+    static JsonObject info(String id) throws Exception {
+        JsonObject last = null;
+        for (Client c : CLIENTS) {
+            last = player(c, id, guest);
+            if (ok(last) && last.has("captions")) break;
+        }
+        return last;
+    }
+
     static Media open(String id, boolean audioOnly) throws Exception {
         String why = "нет связи с YouTube, попробуй ещё раз";
         for (Client c : CLIENTS) {

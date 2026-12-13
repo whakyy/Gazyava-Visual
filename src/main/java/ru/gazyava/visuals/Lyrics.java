@@ -1,5 +1,6 @@
 package ru.gazyava.visuals;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.net.URI;
@@ -13,12 +14,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/** Текст песни с таймингами из открытой базы LRCLIB. */
+/** Текст песни: LRCLIB, субтитры ролика и YouTube Music — что найдётся первым. */
 final class Lyrics {
     record Line(double time, String text) {}
 
     static volatile List<Line> lines = List.of();
     static volatile boolean loading;
+    /** Откуда взят текст — показываем на экране караоке. */
+    static volatile String source = "";
+    private record Found(List<Line> lines, String source) {}
     private static volatile String key = "";
     private static final Pattern STAMP = Pattern.compile("^\\[(\\d+):(\\d+(?:\\.\\d+)?)\\](.*)$");
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
@@ -36,28 +40,138 @@ final class Lyrics {
         if (id.equals(key)) return;
         key = id;
         lines = List.of();
+        source = "";
         loading = true;
         Thread t = new Thread(() -> {
-            List<Line> found = List.of();
-            try {
-                String name = title.replaceAll("\\([^)]*\\)|\\[[^]]*\\]", "").trim();
-                found = find("track_name=" + enc(name) + "&artist_name=" + enc(artist), seconds);
-                if (found.isEmpty()) found = find("q=" + enc((artist + " " + name).trim()), seconds);
-            } catch (Exception e) {
-                System.err.println("[MiseryClient] lyrics: " + e);
-            }
+            Found found = search(id, title, artist, seconds);
             if (!id.equals(key)) return;
-            lines = found;
+            lines = found.lines;
+            source = found.source;
             loading = false;
         }, "misery-lyrics");
         t.setDaemon(true);
         t.start();
     }
 
+    private interface Step { Found get() throws Exception; }
+
+    /** От точного к приблизительному: сначала тексты с таймингами, потом без них. */
+    private static Found search(String id, String title, String artist, int seconds) {
+        String name = title.replaceAll("\\([^)]*\\)|\\[[^]]*\\]", "")
+            .replaceAll("(?i)\\b(feat|ft|prod)\\b\\.?.*", "").replaceAll("(?i)official.*|клип.*", "").trim();
+        String[] plain = {null};
+        JsonObject[] info = {null};
+        Step[] steps = {
+            () -> new Found(synced("track_name=" + enc(name) + "&artist_name=" + enc(artist), seconds, plain), "LRCLIB"),
+            () -> new Found(synced("q=" + enc((artist + " " + name).trim()), seconds, plain), "LRCLIB"),
+            () -> new Found(captions(info[0] = YouTube.info(id), false), "субтитры ролика"),
+            () -> new Found(plain[0] == null ? List.of() : spread(plain[0], seconds), "LRCLIB · тайминги примерные"),
+            () -> new Found(spread(musicText(id), seconds), "YouTube Music · тайминги примерные"),
+            () -> new Found(captions(info[0], true), "автосубтитры, возможны ошибки")};
+        for (Step step : steps) {
+            try {
+                Found found = step.get();
+                if (!found.lines.isEmpty()) return found;
+            } catch (Exception e) {
+                System.err.println("[MiseryClient] lyrics: " + e);
+            }
+        }
+        return new Found(List.of(), "");
+    }
+
+    private static List<Line> captions(JsonObject player, boolean auto) throws Exception {
+        if (player == null || !player.has("captions")) return List.of();
+        var tracks = player.getAsJsonObject("captions").getAsJsonObject("playerCaptionsTracklistRenderer").getAsJsonArray("captionTracks");
+        String url = null;
+        for (var e : tracks) {
+            JsonObject t = e.getAsJsonObject();
+            boolean asr = t.has("kind") && t.get("kind").getAsString().equals("asr");
+            if (asr != auto) continue;
+            if (url == null || t.get("languageCode").getAsString().startsWith("ru")) url = t.get("baseUrl").getAsString();
+        }
+        if (url == null) return List.of();
+        url = url.replaceAll("&fmt=[^&]*", "") + "&fmt=json3";
+        var reply = Net.fetch(url, "GET", java.util.Map.of(), null);
+        var out = new ArrayList<Line>();
+        for (var e : JsonParser.parseString(new String(reply.body(), StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("events")) {
+            JsonObject event = e.getAsJsonObject();
+            if (!event.has("segs")) continue;
+            var text = new StringBuilder();
+            for (var seg : event.getAsJsonArray("segs")) text.append(seg.getAsJsonObject().get("utf8").getAsString());
+            String row = text.toString().replaceAll("\\[[^]]*\\]|♪", " ").replaceAll("\\s+", " ").trim();
+            if (!row.isEmpty()) out.add(new Line(event.get("tStartMs").getAsDouble() / 1000, row));
+        }
+        return out.size() < 4 ? List.of() : out;
+    }
+
+    /** Вкладка «Текст» в YouTube Music. */
+    private static String musicText(String id) throws Exception {
+        JsonObject next = new JsonObject();
+        next.addProperty("videoId", id);
+        String browse = string(music("next", next), "browseId", "MPLY");
+        if (browse == null) return "";
+        JsonObject body = new JsonObject();
+        body.addProperty("browseId", browse);
+        JsonElement shelf = find(music("browse", body), "musicDescriptionShelfRenderer");
+        if (shelf == null) return "";
+        var text = new StringBuilder();
+        for (var run : shelf.getAsJsonObject().getAsJsonObject("description").getAsJsonArray("runs"))
+            text.append(run.getAsJsonObject().get("text").getAsString());
+        return text.toString();
+    }
+
+    private static JsonObject music(String method, JsonObject body) throws Exception {
+        String version = "1.20261201.01.00";
+        JsonObject client = new JsonObject(), context = new JsonObject();
+        client.addProperty("clientName", "WEB_REMIX");
+        client.addProperty("clientVersion", version);
+        client.addProperty("hl", "ru");
+        context.add("client", client);
+        body.add("context", context);
+        return YouTube.post(method, body, "Mozilla/5.0", 67, version, null);
+    }
+
+    private static JsonElement find(JsonElement e, String name) {
+        if (e.isJsonObject() && e.getAsJsonObject().has(name)) return e.getAsJsonObject().get(name);
+        Iterable<JsonElement> inside = e.isJsonArray() ? e.getAsJsonArray()
+            : e.isJsonObject() ? e.getAsJsonObject().asMap().values() : List.of();
+        for (JsonElement x : inside) {
+            JsonElement found = find(x, name);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static String string(JsonElement e, String name, String prefix) {
+        if (e.isJsonObject() && e.getAsJsonObject().has(name) && e.getAsJsonObject().get(name).getAsString().startsWith(prefix))
+            return e.getAsJsonObject().get(name).getAsString();
+        Iterable<JsonElement> inside = e.isJsonArray() ? e.getAsJsonArray()
+            : e.isJsonObject() ? e.getAsJsonObject().asMap().values() : List.of();
+        for (JsonElement x : inside) {
+            String found = string(x, name, prefix);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** Таймингов нет: раскладываем строки по длине песни, длинным — больше времени. */
+    static List<Line> spread(String text, int seconds) {
+        var rows = java.util.Arrays.stream(text.split("\n")).map(String::trim).filter(r -> !r.isEmpty()).toList();
+        if (rows.isEmpty() || seconds <= 0) return List.of();
+        double total = rows.stream().mapToInt(r -> r.length() + 12).sum();
+        double at = seconds * 0.07, room = seconds * 0.88; // вступление и концовка обычно без слов
+        var out = new ArrayList<Line>();
+        for (String row : rows) {
+            out.add(new Line(at, row));
+            at += room * (row.length() + 12) / total;
+        }
+        return out;
+    }
+
     private static String enc(String s) { return URLEncoder.encode(s, StandardCharsets.UTF_8); }
 
     /** Из найденного берём текст с таймингами, ближайший по длине к треку. */
-    private static List<Line> find(String query, int seconds) throws Exception {
+    private static List<Line> synced(String query, int seconds, String[] plain) throws Exception {
         var request = HttpRequest.newBuilder(URI.create("https://lrclib.net/api/search?" + query))
             .timeout(Duration.ofSeconds(12)).header("User-Agent", "MiseryClient").build();
         String body = HTTP.send(request, HttpResponse.BodyHandlers.ofString()).body();
@@ -65,6 +179,10 @@ final class Lyrics {
         double off = 15; // другая версия песни с чужими таймингами не нужна
         for (var e : JsonParser.parseString(body).getAsJsonArray()) {
             JsonObject o = e.getAsJsonObject();
+            boolean close = seconds <= 0 || !o.has("duration") || o.get("duration").isJsonNull()
+                || Math.abs(o.get("duration").getAsDouble() - seconds) < 20;
+            if (plain[0] == null && close && o.has("plainLyrics") && !o.get("plainLyrics").isJsonNull())
+                plain[0] = o.get("plainLyrics").getAsString();
             if (!o.has("syncedLyrics") || o.get("syncedLyrics").isJsonNull()) continue;
             double d = seconds <= 0 || !o.has("duration") || o.get("duration").isJsonNull() ? 0
                 : Math.abs(o.get("duration").getAsDouble() - seconds);
