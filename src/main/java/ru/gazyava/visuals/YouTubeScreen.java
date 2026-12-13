@@ -30,32 +30,43 @@ public class YouTubeScreen extends GameScreen {
     private void check() {
         if (checking) return;
         checking = true;
-        problem = "";
         report.clear();
         Thread thread = new Thread(() -> {
+            Bypass.forget();
+            var errors = new java.util.concurrent.ConcurrentSkipListSet<String>();
             // контроль: если не открывается даже google.com, дело не в блокировке ютуба
-            report.add("контроль google.com " + test("https://www.google.com/generate_204", Net.MODES.length - 1));
+            report.add("контроль google.com " + test("https://www.google.com/generate_204", Net.MODES.length - 1, errors));
+            var pool = java.util.concurrent.Executors.newFixedThreadPool(Net.MODES.length);
+            var rows = new java.util.ArrayList<java.util.concurrent.Future<String>>();
             for (int i = 0; i < Net.MODES.length; i++) {
-                String api = test("https://youtubei.googleapis.com/generate_204", i);
-                String video = test("https://redirector.googlevideo.com/generate_204", i);
-                report.add(Net.MODES[i].label() + ":  сайт " + api + "   видео " + video);
+                int n = i;
+                rows.add(pool.submit(() -> Net.MODES[n].label()
+                    + ":  сайт " + test("https://youtubei.googleapis.com/generate_204", n, errors)
+                    + "   видео " + test("https://redirector.googlevideo.com/generate_204", n, errors)));
             }
-            report.add(Bypass.dns + (problem.isEmpty() ? "" : "  •  " + problem));
+            for (var row : rows)
+                try {
+                    report.add(row.get());
+                } catch (Exception e) {
+                    report.add("✘ " + e);
+                }
+            pool.shutdown();
+            report.add("сайт: " + Bypass.answers.getOrDefault("youtubei.googleapis.com", "—"));
+            report.add("видео: " + Bypass.answers.getOrDefault("redirector.googlevideo.com", "—"));
+            errors.stream().limit(3).forEach(report::add);
             checking = false;
         }, "misery-check");
         thread.setDaemon(true);
         thread.start();
     }
 
-    private static volatile String problem = "";
-
-    private static String test(String url, int mode) {
+    private static String test(String url, int mode, java.util.Set<String> errors) {
         try {
             Net.check(url, mode);
             return "✔";
         } catch (Exception e) {
             System.err.println("[MiseryClient] check " + mode + " " + url + ": " + e);
-            problem = e.getClass().getSimpleName() + ": " + e.getMessage();
+            errors.add((url.contains("video") ? "видео: " : "сайт: ") + e.getMessage());
             return "✘";
         }
     }

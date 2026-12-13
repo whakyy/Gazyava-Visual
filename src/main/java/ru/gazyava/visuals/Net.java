@@ -38,6 +38,7 @@ final class Net {
     static SSLSocketFactory factory = (SSLSocketFactory) SSLSocketFactory.getDefault();
     static volatile String lastError = "";
     private static final Map<String, Integer> good = new ConcurrentHashMap<>();
+    private static final Map<String, InetAddress> goodIp = new ConcurrentHashMap<>();
     private static final Map<String, ConcurrentLinkedDeque<Conn>> pool = new ConcurrentHashMap<>();
 
     private record Conn(SSLSocket socket, InputStream in) {
@@ -69,6 +70,7 @@ final class Net {
         }
         IOException last = new IOException("нет связи");
         int start = good.getOrDefault(group, 0);
+        long deadline = System.nanoTime() + 40_000_000_000L;
         for (int i = 0; i < MODES.length; i++) {
             int n = (start + i) % MODES.length;
             try {
@@ -79,7 +81,7 @@ final class Net {
                 last = e;
                 lastError = MODES[n].label + ": " + e.getMessage();
                 // адрес не находится или не отвечает вовсе — перебор нарезок не поможет
-                if (e instanceof java.net.UnknownHostException) break;
+                if (e instanceof java.net.UnknownHostException || System.nanoTime() > deadline) break;
             }
         }
         throw last;
@@ -111,17 +113,35 @@ final class Net {
         }
     }
 
+    /** Пробует адреса по очереди: первым может оказаться заглушка провайдера или закрытый адрес. */
     private static Conn open(String host, int port, Mode mode) throws IOException {
+        var ips = new java.util.ArrayList<>(Bypass.resolve(host));
+        InetAddress known = goodIp.get(host);
+        if (known != null && ips.remove(known)) ips.add(0, known);
+        IOException last = new IOException("нет адреса");
+        for (InetAddress ip : ips) {
+            try {
+                Conn c = open(host, port, mode, ip);
+                goodIp.put(host, ip);
+                return c;
+            } catch (IOException e) {
+                last = new IOException(e.getMessage() + " @" + ip.getHostAddress(), e);
+            }
+        }
+        throw last;
+    }
+
+    private static Conn open(String host, int port, Mode mode, InetAddress ip) throws IOException {
         Socket plain = new Socket(Proxy.NO_PROXY);
         try {
             plain.connect(Bypass.address(), 2000);
             plain.setTcpNoDelay(true);
             plain.setSoTimeout(30000);
-            plain.getOutputStream().write(("CONNECT " + host + ":" + port + " " + mode.split + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            plain.getOutputStream().write(("CONNECT " + host + ":" + port + " " + mode.split + " " + ip.getHostAddress() + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
             String answer = line(plain.getInputStream());
             if (!answer.contains("200")) throw new IOException("нет соединения " + answer.substring(answer.indexOf(' ') + 1));
             while (!line(plain.getInputStream()).isEmpty()) {}
-            plain.setSoTimeout(8000);
+            plain.setSoTimeout(5000);
             SSLSocket tls = (SSLSocket) factory.createSocket(plain, host, port, true);
             var params = tls.getSSLParameters();
             if (mode.sni != null) {
@@ -131,7 +151,8 @@ final class Net {
             }
             tls.setSSLParameters(params);
             tls.startHandshake();
-            verify(tls, host, mode.sni != null);
+            verify(tls, host, mode.sni);
+            plain.setSoTimeout(8000);
             return new Conn(tls, new BufferedInputStream(tls.getInputStream(), 1 << 16));
         } catch (IOException e) {
             plain.close();
@@ -139,7 +160,8 @@ final class Net {
         }
     }
 
-    private static void verify(SSLSocket tls, String host, boolean fronted) throws IOException {
+    private static void verify(SSLSocket tls, String host, String sni) throws IOException {
+        String seen = "без имён";
         try {
             var cert = (X509Certificate) tls.getSession().getPeerCertificates()[0];
             var names = cert.getSubjectAlternativeNames();
@@ -147,15 +169,17 @@ final class Net {
                 for (var entry : names) {
                     if ((Integer) entry.get(0) != 2) continue;
                     String name = ((String) entry.get(1)).toLowerCase(Locale.ROOT);
+                    if (seen.equals("без имён")) seen = name;
                     if (name.equals(host) || name.startsWith("*.") && host.endsWith(name.substring(1))
                             && host.indexOf('.') == host.length() - name.length() + 1) return;
                     // под чужим именем годится только настоящий сертификат Google
-                    if (fronted && (name.equals("*.google.com") || name.equals("*.googlevideo.com") || name.equals("*.youtube.com"))) return;
+                    // у www.google.com свой сертификат — только с этим именем, его и принимаем
+                    if (sni != null && (name.equals(sni) || name.equals("*.google.com") || name.equals("*.googlevideo.com") || name.equals("*.youtube.com"))) return;
                 }
         } catch (java.security.cert.CertificateException e) {
             throw new IOException(e);
         }
-        throw new IOException("чужой сертификат");
+        throw new IOException("чужой сертификат " + seen);
     }
 
     private static Reply exchange(Conn c, ConcurrentLinkedDeque<Conn> idle, URI uri, String method,

@@ -79,7 +79,7 @@ final class Bypass {
             String[] words = head.toString().split("\\s+"), target = words[1].split(":");
             Socket upstream;
             try {
-                upstream = connect(target[0], Integer.parseInt(target[1]));
+                upstream = connect(words[3], Integer.parseInt(target[1]));
             } catch (IOException e) { // причину отказа передаём игре
                 client.getOutputStream().write(("HTTP/1.1 502 " + e.getClass().getSimpleName() + "\r\n\r\n")
                     .getBytes(StandardCharsets.US_ASCII));
@@ -141,26 +141,28 @@ final class Bypass {
         try { Thread.sleep(5); } catch (InterruptedException ignored) {}
     }
 
-    private static Socket connect(String host, int port) throws IOException {
-        IOException last = new IOException("нет адреса для " + host);
-        for (InetAddress ip : resolve(host)) {
-            Socket s = new Socket();
-            try {
-                s.setTcpNoDelay(true);
-                s.connect(new InetSocketAddress(ip, port), 4000);
-                return s;
-            } catch (IOException e) {
-                s.close();
-                last = e;
-            }
+    private static Socket connect(String ip, int port) throws IOException {
+        Socket s = new Socket();
+        try {
+            s.setTcpNoDelay(true);
+            s.connect(new InetSocketAddress(ip, port), 4000);
+            return s;
+        } catch (IOException e) {
+            s.close();
+            throw e;
         }
-        throw last;
     }
 
-    /** Что ответили DNS — показываем в проверке связи. */
-    static volatile String dns = "";
+    /** Что ответили DNS по каждому имени — показываем в проверке связи. */
+    static final Map<String, String> answers = new ConcurrentHashMap<>();
 
-    private static List<InetAddress> resolve(String host) throws IOException {
+    /** Спросить DNS заново (например, после смены сети). */
+    static void forget() {
+        IPS.clear();
+        answers.clear();
+    }
+
+    static List<InetAddress> resolve(String host) throws IOException {
         var future = IPS.computeIfAbsent(host, h -> CompletableFuture.supplyAsync(() -> lookup(h), POOL));
         try {
             var found = future.get(10, TimeUnit.SECONDS);
@@ -203,10 +205,14 @@ final class Bypass {
         var first = await(secure, 3);
         var plain = await(system, 4);
         found.addAll(first.subList(0, Math.min(2, first.size())));
-        found.addAll(plain.subList(0, Math.min(2, plain.size())));
         found.addAll(await(front, 2).stream().limit(1).toList());
-        dns = "DNS: защищённый " + first.size() + ", обычный " + plain.size();
+        found.addAll(plain.subList(0, Math.min(2, plain.size())));
+        answers.put(host, "защищ. " + text(first) + " | обычн. " + text(plain));
         return List.copyOf(found);
+    }
+
+    private static String text(List<InetAddress> ips) {
+        return ips.isEmpty() ? "—" : String.join(" ", ips.stream().limit(2).map(InetAddress::getHostAddress).toList());
     }
 
     private static CompletableFuture<List<InetAddress>> system(String host) {
