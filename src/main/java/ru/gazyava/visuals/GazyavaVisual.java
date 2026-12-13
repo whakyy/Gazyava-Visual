@@ -38,6 +38,7 @@ public class GazyavaVisual implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        Module.SHARE.enabled = true; // включено, пока игрок сам не выключит
         Config.load();
         Social.load();
         Music.load();
@@ -99,7 +100,7 @@ public class GazyavaVisual implements ClientModInitializer {
         });
         // свой плащ заменяет ванильный
         LivingEntityFeatureRenderEvents.ALLOW_CAPE_RENDER.register(
-            state -> !(Module.CAPE.enabled && CosmeticLayer.isSelf(state)));
+            state -> !CosmeticLayer.hasCape(state));
 
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> !Duel.handle(message.getString()));
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_CHAT.register(
@@ -130,6 +131,7 @@ public class GazyavaVisual implements ClientModInitializer {
             }
             Boost.tick(client);
             Effects.tick(client);
+            Share.tick(client);
             CameraControl.tick(client);
         });
     }
