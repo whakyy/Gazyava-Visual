@@ -54,7 +54,7 @@ public class MenuScreen extends Screen {
     private void miniSlider(GuiGraphicsExtractor g, String label, int y, float v) {
         text(g, label, popupX + 9, y + 3, Hud.MUTED);
         Hud.round(g, popupX + 62, y + 6, 58, 4, 0xFF3A3A44);
-        Hud.round(g, popupX + 62 + Math.round(52 * v), y + 4, 8, 8, Config.accent(255));
+        Hud.round(g, popupX + 62 + Math.round(52 * v), y + 4, 8, 8, Ui.soft());
     }
 
     public MenuScreen() { this(null); }
@@ -127,7 +127,7 @@ public class MenuScreen extends Screen {
                 if (i == rowCount() - 1)
                     label = binding ? "Нажми новую клавишу (Esc — отмена)"
                         : label + ": " + GazyavaVisual.menuKey.getTranslatedKeyMessage().getString();
-                text(g, label, rx + 9, ry + 6, binding && i == rowCount() - 1 ? Config.accent(255) : Hud.TEXT);
+                text(g, label, rx + 9, ry + 6, binding && i == rowCount() - 1 ? Ui.soft() : Hud.TEXT);
                 continue;
             }
             Opt o = opts[i];
@@ -138,11 +138,11 @@ public class MenuScreen extends Screen {
                 if (o == Opt.HUE || o == Opt.HUE2) {
                     for (int px = 0; px < 100; px += 2)
                         g.fill(sx + px, ry + 10, sx + px + 2, ry + 14, 0xFF000000 | Config.hsb(px / 100f));
-                } else Hud.round(g, sx, ry + 10, Math.max(4, Math.round(100 * o.value)), 4, Config.accent(255));
+                } else Hud.round(g, sx, ry + 10, Math.max(4, Math.round(100 * o.value)), 4, Ui.soft());
                 Hud.round(g, sx + Math.round(92 * o.value), ry + 8, 8, 8, 0xFFEDEDF0);
             } else {
                 int sx = x + W - 40;
-                Hud.round(g, sx, ry + 6, 24, 12, o.on() ? Config.accent(255) : 0xFF3A3A44);
+                Hud.round(g, sx, ry + 6, 24, 12, o.on() ? Ui.soft() : 0xFF3A3A44);
                 Hud.round(g, sx + (o.on() ? 14 : 2), ry + 8, 8, 8, o.on() ? 0xFF111117 : 0xFFEDEDF0);
             }
         }
@@ -187,8 +187,6 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private static int tint(int alpha) { return (alpha << 24) | (Config.accent(255) & 0xFFFFFF); }
-
     private static boolean inside(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
@@ -201,10 +199,8 @@ public class MenuScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         if (minecraft.level == null) {
             g.fillGradient(0, 0, width, height, 0xFF0B0B0F, 0xFF120F1A);
-            g.fillGradient(0, 0, width, height / 2, tint(0x26), 0x00000000);
         } else {
-            g.fillGradient(0, 0, width, height, 0x90000000, 0xC8000000);
-            g.fillGradient(0, height / 2, width, height, 0x00000000, tint(0x28));
+            g.fillGradient(0, 0, width, height, 0x80000000, 0xA0000000);
         }
     }
 
@@ -231,34 +227,33 @@ public class MenuScreen extends Screen {
         g.pose().scale(zoom, zoom);
         g.pose().translate(-(x + W / 2f), -(y + H / 2f));
 
-        for (int i = 6; i >= 2; i--) Hud.round(g, x - i, y - i, W + 2 * i, H + 2 * i, tint(0x0A));
-        Hud.round(g, x - 1, y - 1, W + 2, H + 2, tint(0x50));
-        Hud.round(g, x, y, W, H, 0xF70F0F14);
-        g.fillGradient(x + 4, y + 1, x + W - 4, y + 36, tint(0x22), 0x00000000);
-        g.fill(x + 8, y + 24, x + W - 8, y + 25, tint(0x60));
+        Hud.round(g, x - 3, y - 1, W + 6, H + 6, 0x30000000);
+        Hud.round(g, x - 1, y - 1, W + 2, H + 2, 0x16FFFFFF);
+        Hud.round(g, x, y, W, H, 0xF8111115);
+        g.fill(x + 8, y + 24, x + W - 8, y + 25, 0x12FFFFFF);
         Hud.logo(g, x + 8, y + 3, 30, 18);
         text(g, "Misery Client", x + 43, y + 7, Hud.TEXT);
         text(g, "✕", x + W - 16, y + 7, Hud.MUTED);
 
-        Hud.round(g, x + 6, y + 29, 80, H - 66, 0x10FFFFFF);
+        Hud.round(g, x + 6, y + 29, 80, H - 66, 0x08FFFFFF);
         float target = y + 31 + CATEGORIES.indexOf(selected) * 20;
         markY = markY < 0 || Math.abs(markY - target) > H ? target : markY + (target - markY) * step;
-        Hud.round(g, x + 8, Math.round(markY), 76, 19, tint(0x48));
-        g.fill(x + 8, Math.round(markY) + 5, x + 10, Math.round(markY) + 14, Config.accent(255));
+        Hud.round(g, x + 8, Math.round(markY), 76, 19, 0x14FFFFFF);
+        g.fill(x + 8, Math.round(markY) + 5, x + 10, Math.round(markY) + 14, Ui.soft());
         for (int i = 0; i < CATEGORIES.size(); i++) {
             String c = CATEGORIES.get(i);
             int cy = y + 31 + i * 20;
             boolean active = c.equals(selected);
             if (!active && inside(mouseX, mouseY, x + 8, cy, 76, 19)) Hud.round(g, x + 8, cy, 76, 19, 0x18FFFFFF);
-            text(g, ICONS[i % ICONS.length], x + 13, cy + 5, active ? Config.accent(255) : Hud.MUTED);
+            text(g, ICONS[i % ICONS.length], x + 13, cy + 5, active ? Ui.soft() : Hud.MUTED);
             text(g, Ui.fit(font, c, 58), x + 25, cy + 5, active ? Hud.TEXT : Hud.MUTED);
         }
         long on = Arrays.stream(Module.values()).filter(m -> m.enabled).count();
-        text(g, "Вкл: " + on, x + W - 66, y + 7, Config.accent(255));
+        text(g, "Вкл: " + on, x + W - 66, y + 7, Ui.soft());
         int dw = (W - 12 - (DOCK.size() - 1) * 4) / DOCK.size();
         for (int i = 0; i < DOCK.size(); i++) {
             int dx = x + 6 + i * (dw + 4), dy = y + H - 30;
-            Ui.button(g, font, DOCK.get(i), dx, dy, dw, 24, inside(mouseX, mouseY, dx, dy, dw, 24), i < 2, false);
+            Ui.button(g, font, DOCK.get(i), dx, dy, dw, 24, inside(mouseX, mouseY, dx, dy, dw, 24), false, false);
         }
 
         List<Module> list = shown();
@@ -272,22 +267,20 @@ public class MenuScreen extends Screen {
             boolean hover = popup == null && inside(mouseX, mouseY, cx, cy, CW, CH)
                 && inside(mouseX, mouseY, cx, y + 30, CW, LIST_H);
             if (hover) cy--;
-            if (m.anim > 0.02f) Hud.round(g, cx - 1, cy - 1, CW + 2, CH + 2, Config.accent(Math.round(170 * m.anim)));
-            else if (hover) Hud.round(g, cx - 1, cy - 1, CW + 2, CH + 2, 0x40FFFFFF);
-            Hud.round(g, cx, cy, CW, CH, Hud.mix(hover || popup == m ? 0xFF23232E : 0xFF17171F, Config.accent(255), m.anim * 0.14f));
-            if (m.anim > 0.02f) g.fillGradient(cx + 4, cy + 1, cx + CW - 4, cy + 18, Config.accent(Math.round(60 * m.anim)), 0x00000000);
+            int card = hover || popup == m ? 0xFF202027 : 0xFF18181E;
+            Hud.round(g, cx, cy, CW, CH, Hud.mix(card, Ui.soft(), m.anim * 0.10f));
+            if (m.anim > 0.02f) g.fill(cx, cy + 8, cx + 2, cy + CH - 8, Ui.alpha(Ui.soft(), m.anim));
             boolean fav = Config.favorites.contains(m.name());
-            text(g, fav ? "★" : "☆", cx + CW - 13, cy + 5, fav ? Config.accent(255) : 0xFF5C5C68);
+            text(g, fav ? "★" : "☆", cx + CW - 13, cy + 5, fav ? Ui.soft() : 0xFF5C5C68);
             text(g, Ui.fit(font, m.title, CW - 26), cx + 8, cy + 5, Hud.mix(Hud.MUTED, Hud.TEXT, hover ? 1f : Math.max(0.75f, m.anim)));
-            text(g, Ui.fit(font, clean(m.description), CW - 14), cx + 8, cy + 16, 0xFF74748A);
+            text(g, Ui.fit(font, clean(m.description), CW - 14), cx + 8, cy + 16, 0xFF83838F);
             String mode = modeLabel(m);
             if (!mode.isEmpty()) {
-                Hud.round(g, cx + 6, cy + 26, font.width(Hud.t(mode)) + 10, 12, popup == m ? tint(0x70) : 0x1CFFFFFF);
+                Hud.round(g, cx + 6, cy + 26, font.width(Hud.t(mode)) + 10, 12, popup == m ? 0x30FFFFFF : 0x1CFFFFFF);
                 text(g, mode, cx + 11, cy + 28, Hud.TEXT);
             }
             int sx = cx + CW - 30, sy = cy + 27;
-            if (m.anim > 0.02f) Hud.round(g, sx - 2, sy - 2, 28, 14, Config.accent(Math.round(60 * m.anim)));
-            Hud.round(g, sx, sy, 24, 10, Hud.mix(0xFF3A3A44, Config.accent(255), m.anim));
+            Hud.round(g, sx, sy, 24, 10, Hud.mix(0xFF2E2E36, Ui.soft(), m.anim));
             Hud.round(g, sx + 1 + Math.round(m.anim * 14), sy + 1, 8, 8, Hud.mix(0xFFEDEDF0, 0xFF111117, m.anim));
         }
         if (selected.equals(OPTIONS) && !searching()) drawOptions(g, x, y, mouseX, mouseY);
@@ -300,7 +293,7 @@ public class MenuScreen extends Screen {
         }
 
         // кружок — быстрая смена цвета темы
-        Hud.round(g, x + 120, y + 6, 12, 12, Config.accent(255));
+        Hud.round(g, x + 120, y + 6, 12, 12, Ui.soft());
         g.pose().popMatrix();
         search.setX(x + 140);
         search.setY(y + 4);
@@ -318,7 +311,7 @@ public class MenuScreen extends Screen {
                 int oy = popupY + 4 + i * OPT;
                 if (inside(mouseX, mouseY, popupX + 3, oy, 124, OPT))
                     Hud.round(g, popupX + 3, oy, 124, OPT, 0x20FFFFFF);
-                if (popup.mode == i) Hud.round(g, popupX + 9, oy + 5, 6, 6, Config.accent(255));
+                if (popup.mode == i) Hud.round(g, popupX + 9, oy + 5, 6, 6, Ui.soft());
                 text(g, popup.modes[i], popupX + 21, oy + 3, popup.mode == i ? Hud.TEXT : Hud.MUTED);
             }
             if (popup.styled()) {

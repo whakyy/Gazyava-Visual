@@ -12,6 +12,11 @@ final class Ui {
 
     private Ui() {}
 
+    /** Приглушённый акцент: цвет темы, но не бьёт по глазам. */
+    static int soft() {
+        return Hud.mix(Config.accent(255), 0xFF8E8E9A, 0.35f);
+    }
+
     static int alpha(int color, float k) {
         int a = Math.round((color >>> 24) * Math.max(0f, Math.min(1f, k)));
         return (a << 24) | (color & 0xFFFFFF);
@@ -26,7 +31,7 @@ final class Ui {
         long t = System.currentTimeMillis();
         int acc = Config.accent(255) & 0xFFFFFF;
         g.fillGradient(0, 0, w, h, 0xFF0B0B10, 0xFF15121F);
-        g.fillGradient(0, 0, w, h / 2, (0x2A << 24) | acc, 0x00000000);
+        g.fillGradient(0, 0, w, h / 2, (0x14 << 24) | acc, 0x00000000);
         // мягкие цветные пятна, медленно плывут по фону
         for (int i = 0; i < 3; i++) {
             int cx = (int) (w * (0.5 + 0.4 * Math.sin(t / (5200.0 + i * 1900) + i * 2.1)));
@@ -85,13 +90,9 @@ final class Ui {
 
     static void button(GuiGraphicsExtractor g, Font font, String label, int x, int y, int w, int h,
                        boolean hover, boolean primary, boolean danger) {
-        int base = danger ? 0xFFE0566A : Config.accent(255) | 0xFF000000;
-        int color = primary || danger ? (hover ? base : alpha(base, 0.82f)) : (hover ? 0xFF2C2C38 : 0xFF1E1E28);
-        Hud.round(g, x, y + 2, w, h, 0x50000000); // тень
-        if (hover) Hud.round(g, x - 2, y - 2, w + 4, h + 4, alpha(base, 0.28f));
-        Hud.round(g, x - 1, y - 1, w + 2, h + 2, alpha(base, hover ? 0.9f : 0.22f));
+        int base = danger ? 0xFFC85C6C : soft();
+        int color = primary || danger ? (hover ? base : alpha(base, 0.85f)) : (hover ? 0xFF26262E : 0xFF1B1B21);
         Hud.round(g, x, y, w, h, color);
-        if (w > 10) g.fillGradient(x + 3, y + 1, x + w - 3, y + h / 2, 0x38FFFFFF, 0x00FFFFFF);
         var c = Hud.t(label);
         g.text(font, c, x + (w - font.width(c)) / 2, y + (h - 8) / 2, primary || danger ? 0xFF111117 : Hud.TEXT, false);
     }

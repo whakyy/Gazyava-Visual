@@ -435,10 +435,8 @@ public final class Hud {
 
     static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         float a = Opt.OPACITY.range(0.25f, 1f);
-        round(g, x - 2, y - 1, w + 4, h + 4, (int) (a * 45) << 24);
-        round(g, x - 1, y - 1, w + 2, h + 2, Config.accent((int) (a * 70)));
-        round(g, x, y, w, h, (int) (a * 255) << 24 | 0x101018);
-        if (w > 12 && h > 8) g.fillGradient(x + 3, y + 1, x + w - 3, y + h / 2, Config.accent((int) (a * 34)), 0x00000000);
+        round(g, x - 1, y - 1, w + 2, h + 2, (int) (a * 24) << 24 | 0xFFFFFF);
+        round(g, x, y, w, h, (int) (a * 235) << 24 | 0x111115);
     }
 
     static int mix(int a, int b, float k) {
