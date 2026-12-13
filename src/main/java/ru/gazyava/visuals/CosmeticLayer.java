@@ -51,10 +51,28 @@ public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
             pose.translate(0f, 0.2f - (Module.WINGS.height - 0.5f) * 0.4f, 0.14f);
             float k = 0.55f + Module.WINGS.size * 0.9f;
             pose.scale(k, k, k);
-            int mode = Module.WINGS.mode, color = colorOf(Module.WINGS);
-            boolean air = !Minecraft.getInstance().player.onGround();
-            draw(pose, collector, material("felt"), light, mesh -> Wings.draw(mesh, mode, color, time, air));
+            int mode = Module.WINGS.mode;
+            // без своего цвета ангел всегда белый, демон всегда красный
+            int color = Module.WINGS.color >= 0 || mode > Wings.DEMON ? colorOf(Module.WINGS)
+                : mode == Wings.ANGEL ? 0xFFFFFFFF : 0xFFD0101C;
+            boolean air = !Minecraft.getInstance().player.onGround(), crouch = state.isCrouching;
+            draw(pose, collector, material("felt"), light, mesh -> Wings.draw(mesh, mode, color, time, air, crouch));
             pose.popPose();
+            if (mode == Wings.DEMON) {
+                pose.pushPose();
+                getParentModel().body.translateAndRotate(pose);
+                draw(pose, collector, material("felt"), light, mesh -> Wings.tail(mesh, color, time));
+                pose.popPose();
+            }
+            if (!Module.HAT3D.enabled && (mode == Wings.DEMON || mode == Wings.ANGEL && !Module.HALO.enabled)) {
+                pose.pushPose();
+                getParentModel().head.translateAndRotate(pose);
+                draw(pose, collector, material("felt"), light, mesh -> {
+                    if (mode == Wings.DEMON) Wings.horns(mesh, color);
+                    else Wings.halo(mesh, time);
+                });
+                pose.popPose();
+            }
         }
         boolean needWind = Module.CAPE.enabled || Module.SCARF.enabled;
         float[] wind = needWind ? Wind.relative(Minecraft.getInstance().player.getPreciseBodyRotation(
