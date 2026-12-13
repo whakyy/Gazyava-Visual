@@ -21,7 +21,8 @@ public class MenuScreen extends Screen {
     private double pressX, pressY;
     private float pressScroll;
     private static final String[] ACTIONS = {"Набор: Красота", "Набор: Бой", "Набор: Минимум", "Набор: FPS",
-        "Выключить всё", "Сбросить позиции"};
+        "Выключить всё", "Сбросить позиции", "Клавиша меню"};
+    private boolean binding;
     private Opt sliding;
     private static String selected = CATEGORIES.get(0);
     private static int offsetX, offsetY;
@@ -115,7 +116,11 @@ public class MenuScreen extends Screen {
                 && inside(mouseX, mouseY, rx, y + 30, W - 104, LIST_H);
             Hud.round(g, rx, ry, W - 104, ROW - 4, hover ? 0xFF23232C : 0xFF191920);
             if (i >= opts.length) {
-                text(g, ACTIONS[i - opts.length], rx + 9, ry + 6, Hud.TEXT);
+                String label = ACTIONS[i - opts.length];
+                if (i == rowCount() - 1)
+                    label = binding ? "Нажми новую клавишу (Esc — отмена)"
+                        : label + ": " + GazyavaVisual.menuKey.getTranslatedKeyMessage().getString();
+                text(g, label, rx + 9, ry + 6, binding && i == rowCount() - 1 ? Config.accent(255) : Hud.TEXT);
                 continue;
             }
             Opt o = opts[i];
@@ -141,6 +146,18 @@ public class MenuScreen extends Screen {
         if (sliding == Opt.HUE || sliding == Opt.SAT) Config.theme = Config.THEMES.length - 1;
     }
 
+    @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if (!binding) return super.keyPressed(event);
+        binding = false;
+        if (event.key() != InputConstants.KEY_ESCAPE && event.key() > 0) {
+            GazyavaVisual.menuKey.setKey(InputConstants.getKey(event));
+            net.minecraft.client.KeyMapping.resetMapping();
+            minecraft.options.save();
+        }
+        return true;
+    }
+
     private void clickOptions(double mx, double my) {
         Opt[] opts = Opt.values();
         for (int i = 0; i < rowCount(); i++) {
@@ -150,7 +167,8 @@ public class MenuScreen extends Screen {
                 int action = i - opts.length, presets = Preset.values().length;
                 if (action < presets) Preset.values()[action].apply();
                 else if (action == presets) for (Module m : Module.values()) m.enabled = false;
-                else for (Layout l : Layout.values()) l.reset();
+                else if (action == presets + 1) for (Layout l : Layout.values()) l.reset();
+                else binding = true;
             } else if (opts[i].slider) {
                 sliding = opts[i];
                 slide(mx);

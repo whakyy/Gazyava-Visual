@@ -24,7 +24,7 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.resources.Identifier;
 
 public class GazyavaVisual implements ClientModInitializer {
-    static KeyMapping emoteKey;
+    static KeyMapping emoteKey, menuKey;
 
     public static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath("gazyavavisual", path);
@@ -51,7 +51,7 @@ public class GazyavaVisual implements ClientModInitializer {
                 net.minecraft.network.chat.Component.literal(pack[1]),
                 net.fabricmc.fabric.api.resource.v1.pack.PackActivationType.NORMAL);
         KeyMapping.Category category = KeyMapping.Category.register(id("main"));
-        KeyMapping menu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        KeyMapping menu = menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.gazyavavisual.menu", Compat.keyType(), InputConstants.KEY_RSHIFT, category));
 
         CameraControl.zoomKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
