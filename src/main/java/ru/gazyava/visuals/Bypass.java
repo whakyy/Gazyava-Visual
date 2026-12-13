@@ -203,9 +203,9 @@ final class Bypass {
             : CompletableFuture.completedFuture(List.<InetAddress>of());
         var found = new LinkedHashSet<InetAddress>();
         var first = await(secure, 3);
-        var plain = await(system, 4);
+        var plain = await(system, first.isEmpty() ? 4 : 1);
         found.addAll(first.subList(0, Math.min(2, first.size())));
-        found.addAll(await(front, 2).stream().limit(1).toList());
+        found.addAll(await(front, first.isEmpty() ? 2 : 1).stream().limit(1).toList());
         found.addAll(plain.subList(0, Math.min(2, plain.size())));
         answers.put(host, "защищ. " + text(first) + " | обычн. " + text(plain));
         return List.copyOf(found);

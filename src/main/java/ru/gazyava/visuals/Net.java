@@ -218,7 +218,7 @@ final class Net {
             data = c.in.readAllBytes();
             reuse = false;
         }
-        if (reuse && idle.size() < 3) idle.push(c);
+        if (reuse && idle.size() < 6) idle.push(c);
         else c.close();
         return new Reply(status, got, data);
     }

@@ -32,13 +32,18 @@ final class YouTube {
         return !m.find() ? null : m.group(1) != null ? m.group(1) : m.group(2);
     }
 
+    /** Выданный YouTube идентификатор гостя: с ним следующие запросы проходят с первого раза. */
+    private static volatile String guest;
+
     static Media open(String id, boolean audioOnly) throws Exception {
         String why = "нет связи с YouTube, попробуй ещё раз";
         for (Client c : CLIENTS) {
             try {
-                JsonObject r = player(c, id, null);
-                if (!ok(r) && r.has("responseContext") && r.getAsJsonObject("responseContext").has("visitorData"))
-                    r = player(c, id, r.getAsJsonObject("responseContext").get("visitorData").getAsString());
+                String sent = guest;
+                JsonObject r = player(c, id, sent);
+                if (r.has("responseContext") && r.getAsJsonObject("responseContext").has("visitorData"))
+                    guest = r.getAsJsonObject("responseContext").get("visitorData").getAsString();
+                if (!ok(r) && guest != null && !guest.equals(sent)) r = player(c, id, guest);
                 if (!ok(r)) {
                     var st = r.getAsJsonObject("playabilityStatus");
                     why = st.has("reason") ? st.get("reason").getAsString() : st.get("status").getAsString();
@@ -49,18 +54,37 @@ final class YouTube {
                     ? r.getAsJsonObject("videoDetails").get("lengthSeconds").getAsInt() : 0;
                 JsonObject data = r.getAsJsonObject("streamingData");
                 String muxed = url(data, "formats", 18), video = null;
-                if (audioOnly && url(data, "adaptiveFormats", 140) != null) {
-                    Remote sound = new Remote(url(data, "adaptiveFormats", 140), c.ua);
-                    return new Media(sound, sound, title, seconds);
+                // 240p: окошку хватает, а качается и декодируется в разы быстрее, чем 360p
+                for (int itag : new int[] {133, 160, 134})
+                    if (video == null) video = url(data, "adaptiveFormats", itag);
+                JsonObject track = audio(data);
+                if (track != null && (audioOnly || video != null)) {
+                    try {
+                        String audio = track.get("url").getAsString();
+                        if (audioOnly) {
+                            Remote sound = new Remote(audio, c.ua);
+                            return new Media(sound, sound, title, seconds);
+                        }
+                        var sound = CompletableFuture.supplyAsync(() -> { // звук открываем одновременно с видео
+                            try {
+                                return new Remote(audio, c.ua);
+                            } catch (Exception e) {
+                                throw new java.util.concurrent.CompletionException(e);
+                            }
+                        }, Remote.LOADERS);
+                        Remote picture = new Remote(video, c.ua);
+                        // если русской дорожки нет, пишем в заголовке, какая играет
+                        if (track.has("audioTrack") && !language(track).startsWith("ru"))
+                            title += " · звук: " + track.getAsJsonObject("audioTrack").get("displayName").getAsString();
+                        return new Media(picture, sound.get(), title, seconds);
+                    } catch (Exception e) {
+                        if (muxed == null) throw e;
+                    }
                 }
                 if (muxed != null) {
                     Remote both = new Remote(muxed, c.ua);
                     return new Media(both, both, title, seconds);
                 }
-                for (int itag : new int[] {134, 133, 160})
-                    if (video == null) video = url(data, "adaptiveFormats", itag);
-                String audio = url(data, "adaptiveFormats", 140);
-                if (video != null && audio != null) return new Media(new Remote(video, c.ua), new Remote(audio, c.ua), title, seconds);
                 why = "YouTube не отдал подходящий формат";
             } catch (java.io.IOException e) { // нет связи: другие клиенты не помогут
                 throw new Exception("нет связи (" + Net.lastError + ")");
@@ -69,6 +93,31 @@ final class YouTube {
             }
         }
         throw new Exception(why);
+    }
+
+    private static String language(JsonObject format) {
+        return format.has("audioTrack") ? format.getAsJsonObject("audioTrack").get("id").getAsString() : "";
+    }
+
+    /** Дорожка звука: русская, иначе оригинальная, иначе основная — у дублированных роликов их много. */
+    static JsonObject audio(JsonObject data) {
+        if (data == null || !data.has("adaptiveFormats")) return null;
+        JsonObject best = null;
+        int top = -1;
+        for (JsonElement e : data.getAsJsonArray("adaptiveFormats")) {
+            JsonObject f = e.getAsJsonObject();
+            if (f.get("itag").getAsInt() != 140 || !f.has("url")) continue;
+            int score = 0;
+            if (language(f).startsWith("ru")) score = 3;
+            else if (f.get("url").getAsString().contains("acont%3Doriginal")) score = 2;
+            else if (f.has("audioTrack") && f.getAsJsonObject("audioTrack").has("audioIsDefault")
+                    && f.getAsJsonObject("audioTrack").get("audioIsDefault").getAsBoolean()) score = 1;
+            if (score > top) {
+                top = score;
+                best = f;
+            }
+        }
+        return best;
     }
 
     private static boolean ok(JsonObject r) {
@@ -102,6 +151,7 @@ final class YouTube {
         var headers = new java.util.LinkedHashMap<String, String>();
         headers.put("Content-Type", "application/json");
         headers.put("User-Agent", ua);
+        headers.put("Accept-Language", "ru-RU,ru;q=0.9");
         headers.put("X-Youtube-Client-Name", String.valueOf(clientId));
         headers.put("X-Youtube-Client-Version", version);
         if (visitor != null) headers.put("X-Goog-Visitor-Id", visitor);
@@ -120,7 +170,7 @@ final class YouTube {
 
     /** Файл по ссылке с произвольным доступом: кэш кусков и чтение на кусок вперёд. */
     static final class Remote {
-        private static final int CHUNK = 1 << 19;
+        private static final int CHUNK = 1 << 18;
         private static final java.util.concurrent.ExecutorService LOADERS = java.util.concurrent.Executors.newCachedThreadPool(r -> {
             Thread t = new Thread(r, "misery-load");
             t.setDaemon(true);
@@ -152,7 +202,7 @@ final class YouTube {
                 }
             }, LOADERS);
             cache.put(i, future);
-            if (cache.size() > 16) cache.keySet().removeIf(k -> k < i - 8 || k > i + 8);
+            if (cache.size() > 24) cache.keySet().removeIf(k -> k < i - 8 || k > i + 8);
             return future;
         }
 
@@ -161,7 +211,7 @@ final class YouTube {
             for (int done = 0, fails = 0; done < count; ) {
                 int i = (int) ((offset + done) / CHUNK), from = (int) ((offset + done) % CHUNK);
                 var future = chunk(i);
-                if ((long) (i + 1) * CHUNK < length) chunk(i + 1);
+                for (int k = 1; k <= 3 && (long) (i + k) * CHUNK < length; k++) chunk(i + k);
                 byte[] data;
                 try {
                     data = future.get();
