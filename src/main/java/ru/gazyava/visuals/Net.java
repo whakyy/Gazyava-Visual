@@ -116,9 +116,10 @@ final class Net {
         try {
             plain.connect(Bypass.address(), 2000);
             plain.setTcpNoDelay(true);
-            plain.setSoTimeout(12000);
+            plain.setSoTimeout(30000);
             plain.getOutputStream().write(("CONNECT " + host + ":" + port + " " + mode.split + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
-            if (!line(plain.getInputStream()).contains("200")) throw new IOException("сервер недоступен");
+            String answer = line(plain.getInputStream());
+            if (!answer.contains("200")) throw new IOException("нет соединения " + answer.substring(answer.indexOf(' ') + 1));
             while (!line(plain.getInputStream()).isEmpty()) {}
             plain.setSoTimeout(8000);
             SSLSocket tls = (SSLSocket) factory.createSocket(plain, host, port, true);

@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -16,9 +17,15 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Обход блокировки без VPN: локальный CONNECT-прокси внутри игры. Адреса берёт через DNS-over-HTTPS,
@@ -28,8 +35,13 @@ import java.util.concurrent.ConcurrentHashMap;
 final class Bypass {
     private static final HttpClient DNS = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
         .proxy(HttpClient.Builder.NO_PROXY).build();
-    private static final String[] RESOLVERS = {"https://dns.google/resolve", "https://8.8.8.8/resolve", "https://1.1.1.1/dns-query", "https://9.9.9.9:5053/dns-query"};
-    private static final Map<String, List<InetAddress>> IPS = new ConcurrentHashMap<>();
+    static String[] RESOLVERS = {"https://dns.google/resolve", "https://8.8.8.8/resolve", "https://1.1.1.1/dns-query", "https://9.9.9.9:5053/dns-query"};
+    private static final Map<String, CompletableFuture<List<InetAddress>>> IPS = new ConcurrentHashMap<>();
+    private static final ExecutorService POOL = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "misery-dns");
+        t.setDaemon(true);
+        return t;
+    });
     private static InetSocketAddress local;
 
     /** Адрес локального прокси; поднимается при первом обращении. */
@@ -65,7 +77,15 @@ final class Bypass {
                 head.append((char) b);
             }
             String[] words = head.toString().split("\\s+"), target = words[1].split(":");
-            try (Socket server = connect(target[0], Integer.parseInt(target[1]))) {
+            Socket upstream;
+            try {
+                upstream = connect(target[0], Integer.parseInt(target[1]));
+            } catch (IOException e) { // причину отказа передаём игре
+                client.getOutputStream().write(("HTTP/1.1 502 " + e.getClass().getSimpleName() + "\r\n\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+                return;
+            }
+            try (Socket server = upstream) {
                 client.getOutputStream().write("HTTP/1.1 200 Connection established\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
                 byte[] record = in.readNBytes(5);
                 byte[] hello = in.readNBytes((record[3] & 255) << 8 | record[4] & 255);
@@ -127,7 +147,7 @@ final class Bypass {
             Socket s = new Socket();
             try {
                 s.setTcpNoDelay(true);
-                s.connect(new InetSocketAddress(ip, port), 5000);
+                s.connect(new InetSocketAddress(ip, port), 4000);
                 return s;
             } catch (IOException e) {
                 s.close();
@@ -137,34 +157,73 @@ final class Bypass {
         throw last;
     }
 
-    /** Провайдерский DNS может не знать youtube, поэтому сначала спрашиваем по HTTPS. */
+    /** Что ответили DNS — показываем в проверке связи. */
+    static volatile String dns = "";
+
     private static List<InetAddress> resolve(String host) throws IOException {
-        var cached = IPS.get(host);
-        if (cached != null) return cached;
-        var found = new ArrayList<InetAddress>();
+        var future = IPS.computeIfAbsent(host, h -> CompletableFuture.supplyAsync(() -> lookup(h), POOL));
+        try {
+            var found = future.get(10, TimeUnit.SECONDS);
+            if (!found.isEmpty()) return found;
+        } catch (Exception ignored) {
+            // ниже сообщим, что адреса нет
+        }
+        IPS.remove(host, future);
+        throw new java.net.UnknownHostException("DNS не дал адрес " + host);
+    }
+
+    /**
+     * Защищённые DNS спрашиваем все сразу и ждём не дольше трёх секунд: у многих провайдеров они
+     * просто молчат, и по очереди это съедало всё время на соединение.
+     */
+    private static List<InetAddress> lookup(String host) {
+        var secure = new CompletableFuture<List<InetAddress>>();
         if (host.endsWith(".com"))
             for (String resolver : RESOLVERS) {
-                try {
-                    var request = HttpRequest.newBuilder(URI.create(resolver + "?type=A&name=" + host))
-                        .timeout(Duration.ofSeconds(4)).header("Accept", "application/dns-json").build();
-                    var answer = JsonParser.parseString(DNS.send(request, HttpResponse.BodyHandlers.ofString()).body())
-                        .getAsJsonObject().getAsJsonArray("Answer");
-                    for (var e : answer)
-                        if (e.getAsJsonObject().get("type").getAsInt() == 1)
-                            found.add(InetAddress.getByName(e.getAsJsonObject().get("data").getAsString()));
-                } catch (Exception ignored) {
-                    // следующий сервер
-                }
-                if (!found.isEmpty()) break;
+                var request = HttpRequest.newBuilder(URI.create(resolver + "?type=A&name=" + host))
+                    .timeout(Duration.ofSeconds(3)).header("Accept", "application/dns-json").build();
+                DNS.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenAccept(r -> {
+                    var list = new ArrayList<InetAddress>();
+                    try {
+                        for (var e : JsonParser.parseString(r.body()).getAsJsonObject().getAsJsonArray("Answer"))
+                            if (e.getAsJsonObject().get("type").getAsInt() == 1)
+                                list.add(InetAddress.getByName(e.getAsJsonObject().get("data").getAsString()));
+                    } catch (Exception ignored) {
+                        // не тот ответ
+                    }
+                    if (!list.isEmpty()) secure.complete(list);
+                });
             }
+        else secure.complete(List.of());
+        var system = system(host);
+        // у youtube и googleapis общий фронт с google: его адреса — запасные
+        var front = host.endsWith("youtube.com") || host.endsWith("googleapis.com") ? system("www.google.com")
+            : CompletableFuture.completedFuture(List.<InetAddress>of());
+        var found = new LinkedHashSet<InetAddress>();
+        var first = await(secure, 3);
+        var plain = await(system, 4);
+        found.addAll(first.subList(0, Math.min(2, first.size())));
+        found.addAll(plain.subList(0, Math.min(2, plain.size())));
+        found.addAll(await(front, 2).stream().limit(1).toList());
+        dns = "DNS: защищённый " + first.size() + ", обычный " + plain.size();
+        return List.copyOf(found);
+    }
+
+    private static CompletableFuture<List<InetAddress>> system(String host) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return Arrays.stream(InetAddress.getAllByName(host)).filter(a -> a instanceof Inet4Address).toList();
+            } catch (IOException e) {
+                return List.of();
+            }
+        }, POOL);
+    }
+
+    private static List<InetAddress> await(CompletableFuture<List<InetAddress>> future, int seconds) {
         try {
-            if (found.isEmpty()) found.addAll(List.of(InetAddress.getAllByName(host)));
-            if (host.endsWith("youtube.com") || host.endsWith("googleapis.com"))
-                found.addAll(List.of(InetAddress.getAllByName("www.google.com")));
-        } catch (java.net.UnknownHostException e) {
-            if (found.isEmpty()) throw e;
+            return future.get(seconds, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            return List.of();
         }
-        IPS.put(host, found);
-        return found;
     }
 }

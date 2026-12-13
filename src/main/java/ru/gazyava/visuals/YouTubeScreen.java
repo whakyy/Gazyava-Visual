@@ -30,18 +30,24 @@ public class YouTubeScreen extends GameScreen {
     private void check() {
         if (checking) return;
         checking = true;
+        problem = "";
         report.clear();
         Thread thread = new Thread(() -> {
+            // контроль: если не открывается даже google.com, дело не в блокировке ютуба
+            report.add("контроль google.com " + test("https://www.google.com/generate_204", Net.MODES.length - 1));
             for (int i = 0; i < Net.MODES.length; i++) {
                 String api = test("https://youtubei.googleapis.com/generate_204", i);
                 String video = test("https://redirector.googlevideo.com/generate_204", i);
                 report.add(Net.MODES[i].label() + ":  сайт " + api + "   видео " + video);
             }
+            report.add(Bypass.dns + (problem.isEmpty() ? "" : "  •  " + problem));
             checking = false;
         }, "misery-check");
         thread.setDaemon(true);
         thread.start();
     }
+
+    private static volatile String problem = "";
 
     private static String test(String url, int mode) {
         try {
@@ -49,6 +55,7 @@ public class YouTubeScreen extends GameScreen {
             return "✔";
         } catch (Exception e) {
             System.err.println("[MiseryClient] check " + mode + " " + url + ": " + e);
+            problem = e.getClass().getSimpleName() + ": " + e.getMessage();
             return "✘";
         }
     }
@@ -65,7 +72,7 @@ public class YouTubeScreen extends GameScreen {
         button(g, "♫ YouTube Music", width / 2 - 70, 110, 140, 20, mx, my, true);
         button(g, checking ? "Проверяю…" : "Проверка связи", width / 2 - 70, 134, 140, 18, mx, my, false);
         for (int i = 0; i < report.size(); i++)
-            center(g, report.get(i), width / 2, 156 + i * 10, report.get(i).contains("✔") ? 0xFF77DD99 : 0xFFFF8899);
+            center(g, Ui.fit(font, report.get(i), width - 8), width / 2, 156 + i * 10, report.get(i).contains("✔") ? 0xFF77DD99 : 0xFFFF8899);
         VideoWindow.draw(g);
     }
 
