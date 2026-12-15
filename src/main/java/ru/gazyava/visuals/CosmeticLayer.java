@@ -47,7 +47,7 @@ public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
     @Override
     public void submit(PoseStack pose, SubmitNodeCollector collector, int light, AvatarRenderState state,
                        float yRot, float xRot) {
-        if (state.isInvisible || state.isSpectator) return;
+        if (state.isSpectator) return; // в невидимости косметика остаётся
         var player = playerOf(state);
         if (player == null) return;
         if (Module.TEAM_ARMOR.enabled && Social.isTeammate(player)) teamArmor(pose, collector, light, player);
