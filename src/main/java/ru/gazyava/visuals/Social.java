@@ -75,6 +75,13 @@ public final class Social {
         });
     }
 
+    /** Тиммейт: игрок из твоей команды (scoreboard team) или друг из списка. */
+    static boolean isTeammate(net.minecraft.world.entity.player.Player p) {
+        var me = net.minecraft.client.Minecraft.getInstance().player;
+        if (me == null || p == me) return false;
+        return me.isAlliedTo(p) || isFriend(p.getName().getString());
+    }
+
     static boolean isFriend(String name) {
         for (String f : friends) if (f.equalsIgnoreCase(name)) return true;
         return false;

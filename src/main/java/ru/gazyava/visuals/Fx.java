@@ -82,7 +82,7 @@ public final class Fx {
     static void render(GuiGraphicsExtractor graphics, Minecraft mc, float partial) {
         boolean body = !mc.options.getCameraType().isFirstPerson()
             && (Module.HALO.enabled || Module.AURA.enabled || Module.WINGS.enabled);
-        if (!body && !Module.TRAIL.enabled && !Module.TARGET_RING.enabled && !Module.ESP.enabled
+        if (!body && !Module.TRAIL.enabled && !Module.TARGET_RING.enabled && !Module.ESP.enabled && !Module.TEAM_OUTLINE.enabled
             && !Module.BLOCK_GLOW.enabled && !Module.AMBIENT.enabled && !Module.ARROW_TRAIL.enabled && More.emotes.isEmpty()
             && !Module.NAMETAGS.enabled && !Module.TOTEM_POP.enabled && !Module.MARKS.enabled
             && jumps.isEmpty() && hits.isEmpty() && pending.isEmpty() && numbers.isEmpty() && bursts.isEmpty()) {
@@ -158,6 +158,7 @@ public final class Fx {
         if (Module.MARKS.enabled && !Social.marks.isEmpty()) drawMarks(mc);
         if (Module.NAMETAGS.enabled) drawNametags(mc, partial);
         if (Module.ESP.enabled) drawEsp(mc, partial);
+        if (Module.TEAM_OUTLINE.enabled) drawTeam(mc, partial);
         drawMore(mc, partial, now, p, top);
         if (!numbers.isEmpty()) drawNumbers(mc, now);
 
@@ -342,6 +343,33 @@ public final class Fx {
             else if (mode == 1) star(now, 6, c);
             else heart(now, c);
         }
+    }
+
+    /** Контур тиммейтов (своя команда и друзья). Сквозь стены не показываем. */
+    private static void drawTeam(Minecraft mc, float partial) {
+        style(Module.TEAM_OUTLINE, null);
+        boolean custom = Module.TEAM_OUTLINE.color != -1;
+        double maxDist = Module.LITE_FX.enabled ? 32 : 64;
+        int shown = 0;
+        for (var e : mc.level.players()) {
+            if (!Social.isTeammate(e) || e.isInvisible() || !e.isAlive() || e.distanceTo(mc.player) > maxDist
+                || !mc.player.hasLineOfSight(e)) continue;
+            if (++shown > 16) break;
+            Vec3 pos = e.getPosition(partial);
+            double dist = pos.distanceTo(mc.player.position());
+            int alpha = (int) (240 * Math.max(0.35, 1 - dist / maxDist));
+            int color = custom ? Config.accent(alpha) : (alpha << 24) | 0x55FF77;
+            var box = e.getBoundingBox().move(pos.subtract(e.position()));
+            double[] xs = {box.minX, box.maxX}, ys = {box.minY, box.maxY}, zs = {box.minZ, box.maxZ};
+            for (int i = 0; i < 2; i++) {
+                for (int j = 0; j < 2; j++) {
+                    line(new Vec3(xs[0], ys[i], zs[j]), new Vec3(xs[1], ys[i], zs[j]), color, 2.5f);
+                    line(new Vec3(xs[j], ys[i], zs[0]), new Vec3(xs[j], ys[i], zs[1]), color, 2.5f);
+                    line(new Vec3(xs[i], ys[0], zs[j]), new Vec3(xs[i], ys[1], zs[j]), color, 2.5f);
+                }
+            }
+        }
+        noStyle();
     }
 
     /** Контуры и линии к видимым целям. Сквозь стены не показываем. */

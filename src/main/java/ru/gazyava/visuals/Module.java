@@ -41,6 +41,8 @@ public enum Module {
     AUTO_SPRINT("Движение", "Автоспринт", "Сам бежишь, пока держишь вперёд"),
     ESP("Бой", "Контуры целей", "Только видимые цели. ПКМ: вид", "Бокс", "Трейсеры", "Бокс и трейсеры"),
 
+    TEAM_OUTLINE("Бой", "Подсветка тиммейтов", "Контур у игроков твоей команды и друзей. ПКМ: цвет"),
+    TEAM_ARMOR("Бой", "Цвет брони тиммейтов", "Броня тиммейтов окрашена. ПКМ: цвет"),
     HIT_SOUND("Бой", "Звук удара", "ПКМ: виды", "Колокольчик", "Опыт", "Щелчок"),
 
     PAUSE_MENU("Экран", "Меню паузы", "Своё меню по Esc"),
@@ -80,7 +82,7 @@ public enum Module {
 
     boolean styled() {
         return this == HAT3D || this == CAPE || this == PET || this == SCARF || this == HALO || this == JUMP_CIRCLE || this == WINGS || this == AURA
-            || this == TRAIL || this == TARGET_RING || this == HIT_PARTICLES || this == ESP || this == KILL_FX;
+            || this == TRAIL || this == TARGET_RING || this == HIT_PARTICLES || this == ESP || this == KILL_FX || this == TEAM_OUTLINE || this == TEAM_ARMOR;
     }
 
     Module(String category, String title, String description, String... modes) {

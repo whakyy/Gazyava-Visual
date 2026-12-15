@@ -50,6 +50,7 @@ public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
         if (state.isInvisible || state.isSpectator) return;
         var player = playerOf(state);
         if (player == null) return;
+        if (Module.TEAM_ARMOR.enabled && Social.isTeammate(player)) teamArmor(pose, collector, light, player);
         var look = Share.of(player.getName().getString(), isSelf(state));
         if (look.isEmpty()) return;
         Body body = bodies.computeIfAbsent(state.id, id -> new Body());
@@ -162,6 +163,50 @@ public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
         }
     }
 
+    /** Окраска брони тиммейтов: полупрозрачные цветные оболочки поверх надетых частей брони. */
+    private void teamArmor(PoseStack pose, SubmitNodeCollector collector, int light,
+                           net.minecraft.world.entity.player.Player p) {
+        boolean head = !p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).isEmpty();
+        boolean chest = !p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty();
+        boolean legs = !p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS).isEmpty();
+        boolean feet = !p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).isEmpty();
+        if (!(head || chest || legs || feet)) return;
+        int base = Module.TEAM_ARMOR.color == -1 ? 0x55FF77 : Module.TEAM_ARMOR.color & 0xFFFFFF;
+        int c = (0x99 << 24) | base;
+        var m = getParentModel();
+        final float e = 0.075f, l = 0.045f;
+        Identifier tex = material("felt");
+        if (head) {
+            pose.pushPose();
+            m.head.translateAndRotate(pose);
+            glass(pose, collector, tex, light, mesh -> mesh.box(-0.25f - e, -0.5f - e, -0.25f - e, 0.25f + e, 0.0f + e, 0.25f + e, c));
+            pose.popPose();
+        }
+        if (chest) {
+            pose.pushPose();
+            m.body.translateAndRotate(pose);
+            glass(pose, collector, tex, light, mesh -> mesh.box(-0.25f - e, -0.02f, -0.125f - e, 0.25f + e, 0.75f + 0.0f, 0.125f + e, c));
+            pose.popPose();
+            for (var arm : new net.minecraft.client.model.geom.ModelPart[]{m.rightArm, m.leftArm}) {
+                boolean right = arm == m.rightArm;
+                pose.pushPose();
+                arm.translateAndRotate(pose);
+                float x0 = right ? -0.1875f - e : -0.0625f, x1 = right ? 0.0625f : 0.1875f + e;
+                glass(pose, collector, tex, light, mesh -> mesh.box(x0, -0.125f - e, -0.125f - e, x1, 0.4f, 0.125f + e, c));
+                pose.popPose();
+            }
+        }
+        if (legs || feet) {
+            for (var leg : new net.minecraft.client.model.geom.ModelPart[]{m.rightLeg, m.leftLeg}) {
+                pose.pushPose();
+                leg.translateAndRotate(pose);
+                if (legs) glass(pose, collector, tex, light, mesh -> mesh.box(-0.125f - l, -0.02f, -0.125f - l, 0.125f + l, 0.5f, 0.125f + l, c));
+                if (feet) glass(pose, collector, tex, light, mesh -> mesh.box(-0.125f - e, 0.5f, -0.125f - e, 0.125f + e, 0.75f + 0.01f, 0.125f + e, c));
+                pose.popPose();
+            }
+        }
+    }
+
     private static Identifier material(String name) {
         return GazyavaVisual.id("textures/cosmetic/mat_" + name + ".png");
     }
@@ -169,6 +214,12 @@ public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
     private static void draw(PoseStack pose, SubmitNodeCollector collector, Identifier texture, int light,
                              Consumer<Mesh> shape) {
         collector.submitCustomGeometry(pose, RenderTypes.entityCutout(texture),
+            (entry, buffer) -> shape.accept(new Mesh(entry, buffer, light)));
+    }
+
+    private static void glass(PoseStack pose, SubmitNodeCollector collector, Identifier texture, int light,
+                              Consumer<Mesh> shape) {
+        collector.submitCustomGeometry(pose, RenderTypes.entityTranslucent(texture),
             (entry, buffer) -> shape.accept(new Mesh(entry, buffer, light)));
     }
 }
