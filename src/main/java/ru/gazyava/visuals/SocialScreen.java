@@ -173,7 +173,7 @@ public class SocialScreen extends Screen {
         button(g, x + 266, y + 52, 70, mouseX, mouseY, "Я здесь");
         for (int i = 0; i < Social.ITEMS.length; i++) {
             int ix = x + 14 + i * 19;
-            Ui.tile(g, ix, y + 74, 18, 18, 0f, i == item ? Config.accent(200) : in(mouseX, mouseY, ix, y + 74, 18, 18));
+            Ui.tile(g, ix, y + 74, 18, 18, i == item ? 1f : 0f, in(mouseX, mouseY, ix, y + 74, 18, 18));
             g.item(Social.stack(Social.ITEMS[i]), ix + 1, y + 75);
         }
         button(g, x + 14, y + 98, 120, mouseX, mouseY, "Добавить метку");

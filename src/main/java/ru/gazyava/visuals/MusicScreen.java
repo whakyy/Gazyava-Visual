@@ -79,7 +79,7 @@ public class MusicScreen extends GameScreen {
             Music.Song s = list.get(page * rows() + i);
             int y = 40 + i * ROW;
             boolean playing = now != null && now.id().equals(s.id());
-            Ui.tile(g, x, y, w, ROW - 2, 0f, playing ? Ui.alpha(Config.accent(255), 0.3f) : in(mx, my, x, y, w, ROW - 2));
+            Ui.tile(g, x, y, w, ROW - 2, playing ? 1f : 0f, in(mx, my, x, y, w, ROW - 2));
             text(g, Ui.fit(font, s.title() + (s.artist().isEmpty() ? "" : " — " + s.artist()), w - 28), x + 5, y + 5, Hud.TEXT);
             text(g, Music.isFavorite(s) ? "★" : "☆", x + w - 14, y + 5, Config.accent(255));
         }
