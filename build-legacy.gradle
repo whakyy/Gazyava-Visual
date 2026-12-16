@@ -1,0 +1,32 @@
+plugins { id 'fabric-loom' version '1.17-SNAPSHOT' }
+def mc = '1.21.11'
+def fabricApi = findProperty('fapi') ?: '0.141.3+1.21.11'
+version = '4.16.0'
+group = 'ru.gazyava'
+base { archivesName = "misery-client-${mc}" }
+repositories { mavenCentral() }
+dependencies {
+    minecraft "com.mojang:minecraft:${mc}"
+    mappings loom.officialMojangMappings()
+    modImplementation 'net.fabricmc:fabric-loader:0.18.4'
+    implementation 'org.jcodec:jcodec:0.2.5'
+    include 'org.jcodec:jcodec:0.2.5'
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabricApi}"
+}
+def gen = layout.buildDirectory.dir('legacy-src')
+tasks.register('legacySources', Copy) {
+    from('src/main/java')
+    into(gen)
+    filter { line ->
+        line.replace('GuiGraphicsExtractor', 'GuiGraphics')
+            .replace('extractRenderState', 'render')
+            .replace('extractBackground', 'renderBackground')
+    }
+}
+sourceSets.main.java.srcDirs = [gen, 'src/mc12111/java']
+compileJava.dependsOn legacySources
+processResources {
+    filesMatching('fabric.mod.json') { filter { it.replace('~26.3', "~${mc}").replace('>=25', '>=21') } }
+}
+java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21; options.compilerArgs += ['-Xmaxerrs', '5000'] }
