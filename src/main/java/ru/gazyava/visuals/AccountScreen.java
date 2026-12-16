@@ -58,8 +58,7 @@ public class AccountScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         Ui.bg(g, width, height, minecraft.level != null);
         int x = (width - W) / 2, y = (height - H) / 2;
-        Hud.round(g, x - 1, y - 1, W + 2, H + 2, 0x30FFFFFF);
-        Hud.round(g, x, y, W, H, 0xF6101015);
+        Ui.glass(g, x, y, W, H, 0.55f);
         g.fill(x + 8, y + 24, x + W - 8, y + 25, 0x20FFFFFF);
         Hud.logo(g, x + 8, y + 3, 30, 18);
         text(g, "←", x + 46, y + 7, Hud.MUTED);
@@ -83,7 +82,7 @@ public class AccountScreen extends Screen {
             Accounts.Acc a = Accounts.list.get(i);
             int ry = y + 146 + i * 22 - Math.round(scroll);
             boolean active = a.name().equalsIgnoreCase(Accounts.current());
-            Hud.round(g, x + 14, ry, W - 28, 20, in(mouseX, mouseY, x + 14, ry, W - 28, 20) || active ? 0xFF23232C : 0xFF191920);
+            Ui.tile(g, x + 14, ry, W - 28, 20, 0f, in(mouseX, mouseY, x + 14, ry, W - 28, 20) || active);
             Hud.round(g, x + 22, ry + 7, 7, 7, active ? 0xFF55FF77 : 0xFF55555F);
             text(g, a.name(), x + 36, ry + 6, Hud.TEXT);
             text(g, a.ms() ? "Microsoft" : "Локальный", x + 170, ry + 6, a.ms() ? 0xFF7FB8FF : Hud.MUTED);

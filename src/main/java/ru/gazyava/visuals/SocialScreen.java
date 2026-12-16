@@ -127,8 +127,7 @@ public class SocialScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         Ui.bg(g, width, height, minecraft.level != null);
         int x = (width - W) / 2, y = (height - H) / 2;
-        Hud.round(g, x - 1, y - 1, W + 2, H + 2, 0x30FFFFFF);
-        Hud.round(g, x, y, W, H, 0xF6101015);
+        Ui.glass(g, x, y, W, H, 0.55f);
         g.fill(x + 8, y + 24, x + W - 8, y + 25, 0x20FFFFFF);
         Hud.logo(g, x + 8, y + 3, 30, 18);
         text(g, "←", x + 46, y + 7, Hud.MUTED);
@@ -153,7 +152,7 @@ public class SocialScreen extends Screen {
             String name = list.get(i);
             boolean online = Social.isOnline(name);
             boolean opened = name.equalsIgnoreCase(open);
-            Hud.round(g, x + 14, ry, W - 28, rowH(name) - 3, in(mouseX, mouseY, x + 14, ry, W - 28, 21) || opened ? 0xFF23232C : 0xFF191920);
+            Ui.tile(g, x + 14, ry, W - 28, rowH(name) - 3, 0f, in(mouseX, mouseY, x + 14, ry, W - 28, 21) || opened);
             Hud.round(g, x + 22, ry + 7, 7, 7, online ? 0xFF55FF77 : 0xFF55555F);
             text(g, name, x + 36, ry + 6, Hud.TEXT);
             text(g, online ? "в сети" : "не в сети", x + 130, ry + 6, online ? 0xFF55FF77 : Hud.MUTED);
@@ -174,7 +173,7 @@ public class SocialScreen extends Screen {
         button(g, x + 266, y + 52, 70, mouseX, mouseY, "Я здесь");
         for (int i = 0; i < Social.ITEMS.length; i++) {
             int ix = x + 14 + i * 19;
-            Hud.round(g, ix, y + 74, 18, 18, i == item ? Config.accent(200) : in(mouseX, mouseY, ix, y + 74, 18, 18) ? 0xFF23232C : 0xFF191920);
+            Ui.tile(g, ix, y + 74, 18, 18, 0f, i == item ? Config.accent(200) : in(mouseX, mouseY, ix, y + 74, 18, 18));
             g.item(Social.stack(Social.ITEMS[i]), ix + 1, y + 75);
         }
         button(g, x + 14, y + 98, 120, mouseX, mouseY, "Добавить метку");
@@ -185,7 +184,7 @@ public class SocialScreen extends Screen {
         for (int i = 0; i < Social.marks.size(); i++) {
             Social.Mark m = Social.marks.get(i);
             int ry = y + 118 + i * 22 - Math.round(scroll);
-            Hud.round(g, x + 14, ry, W - 28, 20, in(mouseX, mouseY, x + 14, ry, W - 28, 20) ? 0xFF23232C : 0xFF191920);
+            Ui.tile(g, x + 14, ry, W - 28, 20, 0f, in(mouseX, mouseY, x + 14, ry, W - 28, 20));
             g.item(Social.stack(m.item()), x + 17, ry + 2);
             text(g, m.name(), x + 38, ry + 6, Hud.TEXT);
             text(g, (int) m.x() + " " + (int) m.y() + " " + (int) m.z() + "  " + Social.dimName(m.dim()), x + 130, ry + 6, Hud.MUTED);

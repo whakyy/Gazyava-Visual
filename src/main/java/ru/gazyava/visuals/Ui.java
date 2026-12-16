@@ -1,7 +1,9 @@
 package ru.gazyava.visuals;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -25,13 +27,15 @@ final class Ui {
     /** Фон вне мира выбранного стиля; в мире просто затемнение. */
     static void bg(GuiGraphicsExtractor g, int w, int h, boolean inWorld) {
         if (inWorld) {
-            g.fillGradient(0, 0, w, h, 0x90000000, 0xC8000000);
+            g.fillGradient(0, 0, w, h, 0x70000000, 0xB0000000);
+            orbs(g, w, h, 0.5f);
             return;
         }
         long t = System.currentTimeMillis();
         int acc = Config.accent(255) & 0xFFFFFF;
         g.fillGradient(0, 0, w, h, 0xFF0B0B10, 0xFF15121F);
         g.fillGradient(0, 0, w, h / 2, (0x14 << 24) | acc, 0x00000000);
+        orbs(g, w, h, 1f);
         switch (Config.bg) {
             case 0 -> {
                 for (int i = 0; i < 30; i++) {
@@ -82,15 +86,112 @@ final class Ui {
         g.fillGradient(0, h - 40, w, h, 0x00000000, 0x90000000);
     }
 
+    static final int ROW = 0xA01A1B2A, ROW_HI = 0xB4282A3E, ROW_ON = 0xC83A3F5C;
+    private static net.minecraft.resources.Identifier glowTex;
+
+    /** Мягкое светящееся пятно: радиальный градиент из одной картинки. */
+    static void glow(GuiGraphicsExtractor g, float cx, float cy, float radius, int color) {
+        if ((color >>> 24) == 0 || radius < 2) return;
+        if (glowTex == null) {
+            int n = 128;
+            var image = new com.mojang.blaze3d.platform.NativeImage(n, n, false);
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++) {
+                    double d = Math.hypot(x + 0.5 - n / 2.0, y + 0.5 - n / 2.0) / (n / 2.0);
+                    double a = Math.max(0, Math.min(1, 1 - d));
+                    a = a * a * (3 - 2 * a);
+                    image.setPixel(x, y, (int) (a * 255) << 24 | 0xFFFFFF);
+                }
+            var id = GazyavaVisual.id("glow");
+            Minecraft.getInstance().getTextureManager().register(id,
+                new net.minecraft.client.renderer.texture.DynamicTexture(() -> "glow", image));
+            glowTex = id;
+        }
+        float k = radius * 2 / 128f;
+        g.pose().pushMatrix();
+        g.pose().translate(cx - radius, cy - radius);
+        g.pose().scale(k, k);
+        g.blit(RenderPipelines.GUI_TEXTURED, glowTex, 0, 0, 0f, 0f, 128, 128, 128, 128, color);
+        g.pose().popMatrix();
+    }
+
+    /** Медленно плывущие цветные пятна: за стеклом они дают объём. */
+    static void orbs(GuiGraphicsExtractor g, int w, int h, float k) {
+        long t = System.currentTimeMillis();
+        double a = t / 5200.0;
+        int acc = Config.accent(255) & 0xFFFFFF;
+        int alt = Hud.mix(0xFF000000 | acc, 0xFF4F7CFF, 0.55f) & 0xFFFFFF;
+        int third = Hud.mix(0xFF000000 | acc, 0xFFE05AD8, 0.55f) & 0xFFFFFF;
+        float big = Math.max(w, h);
+        glow(g, (float) (w * (0.22 + 0.10 * Math.sin(a))), (float) (h * (0.30 + 0.14 * Math.cos(a * 0.8))), big * 0.55f, ((int) (0x58 * k) << 24) | acc);
+        glow(g, (float) (w * (0.80 + 0.08 * Math.cos(a * 0.7))), (float) (h * (0.72 + 0.12 * Math.sin(a * 1.1))), big * 0.50f, ((int) (0x4C * k) << 24) | alt);
+        glow(g, (float) (w * (0.55 + 0.18 * Math.sin(a * 0.5 + 2))), (float) (h * (0.10 + 0.10 * Math.cos(a * 0.9))), big * 0.34f, ((int) (0x3C * k) << 24) | third);
+    }
+
+    /** Стеклянная панель: мягкая тень, матовое тело, блик сверху, светлая кромка и редкий проблеск. */
+    static void glass(GuiGraphicsExtractor g, int x, int y, int w, int h, float density) {
+        int acc = soft() & 0xFFFFFF;
+        int body = ((int) (0x70 + 0x70 * Math.max(0f, Math.min(1f, density))) << 24) | (Hud.mix(0xFF0C0D16, 0xFF000000 | acc, 0.10f) & 0xFFFFFF);
+        Hud.round(g, x - 4, y - 1, w + 8, h + 8, 0x0C000000);
+        Hud.round(g, x - 2, y, w + 4, h + 4, 0x16000000);
+        Hud.round(g, x - 1, y - 1, w + 2, h + 2, 0x30FFFFFF);
+        Hud.round(g, x, y, w, h, body);
+        g.fillGradient(x + 4, y + 3, x + w - 4, y + 3 + Math.max(6, h / 3), 0x2CFFFFFF, 0x00FFFFFF);
+        g.fillGradient(x + 4, y + h - 16, x + w - 4, y + h - 3, 0x00000000, (0x1C << 24) | acc);
+        g.fill(x + 7, y, x + w - 7, y + 1, 0xA0FFFFFF);
+        g.fillGradient(x, y + 7, x + 1, y + h - 7, 0x80FFFFFF, 0x0CFFFFFF);
+        g.fillGradient(x + w - 1, y + 7, x + w, y + h - 7, 0x30FFFFFF, 0x04FFFFFF);
+        g.fill(x + 7, y + h - 1, x + w - 7, y + h, 0x1CFFFFFF);
+        long t = System.currentTimeMillis();
+        double phase = (t % 8000) / 8000.0;
+        if (phase < 0.3 && w > 60 && h > 30) {
+            float sx = (float) (x - 30 + (w + 60) * (phase / 0.3));
+            g.enableScissor(x + 3, y + 2, x + w - 3, y + h - 2);
+            Fx.segment(g, sx, y + h + 8, sx + h * 0.7f, y - 8, 0x12FFFFFF, 12f);
+            g.disableScissor();
+        }
+    }
+
+    /** Вдавленное стекло внутри панели: боковая колонка, группы. */
+    static void inset(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        Hud.round(g, x - 1, y - 1, w + 2, h + 2, 0x16FFFFFF);
+        Hud.round(g, x, y, w, h, 0x40000000);
+        g.fill(x + 6, y, x + w - 6, y + 1, 0x1CFFFFFF);
+    }
+
+    /** Стеклянная плитка; on — насколько она «включена» (0..1), hover — наведение. */
+    static void tile(GuiGraphicsExtractor g, int x, int y, int w, int h, float on, boolean hover) {
+        int acc = soft() & 0xFFFFFF;
+        int rim = on > 0.02f ? Hud.mix(hover ? 0x44FFFFFF : 0x24FFFFFF, (0x8C << 24) | acc, on) : hover ? 0x48FFFFFF : 0x22FFFFFF;
+        int body = Hud.mix(hover ? ROW_HI : ROW, (0xC8 << 24) | (Hud.mix(0xFF1A1B2A, 0xFF000000 | acc, 0.34f) & 0xFFFFFF), on);
+        Hud.round(g, x - 1, y - 1, w + 2, h + 2, rim);
+        Hud.round(g, x, y, w, h, body);
+        if (h > 10) g.fillGradient(x + 3, y + 2, x + w - 3, y + Math.max(4, h / 2), hover ? 0x2CFFFFFF : 0x1CFFFFFF, 0x00FFFFFF);
+        g.fill(x + 6, y, x + w - 6, y + 1, hover || on > 0.5f ? 0x70FFFFFF : 0x38FFFFFF);
+    }
+
+    /** Стеклянный переключатель 24x10; on — положение 0..1. */
+    static void toggle(GuiGraphicsExtractor g, int x, int y, float on) {
+        int acc = soft() & 0xFFFFFF;
+        if (on > 0.05f) glow(g, x + 6 + 12 * on, y + 5, 15, ((int) (0x50 * on) << 24) | acc);
+        Hud.round(g, x - 1, y - 1, 26, 12, Hud.mix(0x30FFFFFF, (0x90 << 24) | acc, on));
+        Hud.round(g, x, y, 24, 10, Hud.mix(0xB0202234, 0xFF000000 | acc, on));
+        g.fill(x + 5, y, x + 19, y + 1, 0x40FFFFFF);
+        Hud.round(g, x + 1 + Math.round(on * 14), y + 1, 8, 8, 0xFFF4F5FF);
+    }
+
     static void button(GuiGraphicsExtractor g, Font font, String label, int x, int y, int w, int h,
                        boolean hover, boolean primary, boolean danger) {
-        int base = danger ? 0xFFC85C6C : soft();
-        int color = primary || danger ? (hover ? base : alpha(base, 0.85f)) : (hover ? Hud.mix(0xFF2A2839, base, 0.3f) : 0xFF242232);
-        Hud.round(g, x, y + 1, w, h, 0x38000000);
-        Hud.round(g, x, y, w, h, color);
-        if (w > 12) g.fill(x + 6, y + 1, x + w - 6, y + 2, 0x18FFFFFF);
+        int base = (danger ? 0xFFC85C6C : soft()) & 0xFFFFFF;
+        boolean accent = primary || danger;
+        Hud.round(g, x, y + 2, w, h, 0x34000000);
+        Hud.round(g, x - 1, y - 1, w + 2, h + 2, accent ? ((hover ? 0xB0 : 0x70) << 24) | base : hover ? 0x58FFFFFF : 0x2AFFFFFF);
+        int body = accent ? ((hover ? 0xF4 : 0xD2) << 24) | base : hover ? Hud.mix(0xC0222438, (0xC0 << 24) | base, 0.30f) : 0xB41C1E2E;
+        Hud.round(g, x, y, w, h, body);
+        if (h > 8) g.fillGradient(x + 3, y + 2, x + w - 3, y + Math.max(4, h / 2), accent ? 0x3CFFFFFF : 0x22FFFFFF, 0x00FFFFFF);
+        if (w > 12) g.fill(x + 6, y, x + w - 6, y + 1, accent ? 0x80FFFFFF : 0x44FFFFFF);
         var c = Hud.t(label);
-        g.text(font, c, x + (w - font.width(c)) / 2, y + (h - 8) / 2, primary || danger ? 0xFF111117 : Hud.TEXT, false);
+        g.text(font, c, x + (w - font.width(c)) / 2, y + (h - 8) / 2, accent ? 0xFF111117 : Hud.TEXT, false);
     }
 
     /** Буква на цветном круге: «аватар» сервера или мира. */

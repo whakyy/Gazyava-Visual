@@ -72,8 +72,7 @@ public class ConfigScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         Ui.bg(g, width, height, minecraft.level != null);
         int x = left(), y = top();
-        Hud.round(g, x - 1, y - 1, W + 2, H + 2, 0x30FFFFFF);
-        Hud.round(g, x, y, W, H, 0xF6101015);
+        Ui.glass(g, x, y, W, H, 0.55f);
     }
 
     @Override
@@ -91,8 +90,7 @@ public class ConfigScreen extends Screen {
             String name = names.get(i + scroll);
             int ry = y + 56 + i * ROW;
             boolean hover = mouseX >= x + 12 && mouseX < x + W - 12 && mouseY >= ry && mouseY < ry + ROW - 3;
-            Hud.round(g, x + 12, ry, W - 24, ROW - 3,
-                name.equals(selected) ? 0xFF2C2C38 : hover ? 0xFF22222B : 0xFF191920);
+            Ui.tile(g, x + 12, ry, W - 24, ROW - 3, name.equals(selected) ? 1f : 0f, hover);
             if (name.equals(selected)) Hud.round(g, x + 20, ry + 8, 6, 6, Config.accent(255));
             g.text(font, Hud.t(name), x + 32, ry + 5, Hud.TEXT, false);
         }

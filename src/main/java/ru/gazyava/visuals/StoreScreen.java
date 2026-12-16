@@ -143,7 +143,7 @@ public class StoreScreen extends Screen {
         for (int i = 0; i < perPage() && page + i < items.size(); i++) {
             Modrinth.Item item = items.get(page + i);
             int y = 60 + i * ROW;
-            Hud.round(g, x, y, w(), ROW - 3, 0xFF191920);
+            Ui.tile(g, x, y, w(), ROW - 3, 0f, false);
             line(g, item.title(), x + 7, y + 3, w() - 84, Hud.TEXT);
             line(g, item.description(), x + 7, y + 14, w() - 84, Hud.MUTED);
             String state = STATE.getOrDefault(item.id(), "Скачать");

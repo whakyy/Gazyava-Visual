@@ -52,7 +52,7 @@ public class MenuScreen extends Screen {
 
     private void miniSlider(GuiGraphicsExtractor g, String label, int y, float v) {
         text(g, label, popupX + 9, y + 3, Hud.MUTED);
-        Hud.round(g, popupX + 62, y + 6, 58, 4, 0xFF3A3A44);
+        Hud.round(g, popupX + 62, y + 6, 58, 4, 0x50FFFFFF);
         Hud.round(g, popupX + 62 + Math.round(52 * v), y + 4, 8, 8, Ui.soft());
     }
 
@@ -120,7 +120,7 @@ public class MenuScreen extends Screen {
             int rx = x + 96, ry = y + 30 + i * ROW - Math.round(scroll);
             boolean hover = inside(mouseX, mouseY, rx, ry, W - 104, ROW - 4)
                 && inside(mouseX, mouseY, rx, y + 30, W - 104, LIST_H);
-            Hud.round(g, rx, ry, W - 104, ROW - 4, hover ? 0xFF23232C : 0xFF191920);
+            Ui.tile(g, rx, ry, W - 104, ROW - 4, 0f, hover);
             if (i >= opts.length) {
                 String label = ACTIONS[i - opts.length];
                 if (i == rowCount() - 1)
@@ -133,16 +133,16 @@ public class MenuScreen extends Screen {
             text(g, o.title, rx + 9, ry + 6, Hud.TEXT);
             if (o.slider) {
                 int sx = x + W - 116;
-                Hud.round(g, sx, ry + 10, 100, 4, 0xFF3A3A44);
+                Hud.round(g, sx, ry + 10, 100, 4, 0x50FFFFFF);
                 if (o == Opt.HUE || o == Opt.HUE2) {
                     for (int px = 0; px < 100; px += 2)
                         g.fill(sx + px, ry + 10, sx + px + 2, ry + 14, 0xFF000000 | Config.hsb(px / 100f));
                 } else Hud.round(g, sx, ry + 10, Math.max(4, Math.round(100 * o.value)), 4, Ui.soft());
-                Hud.round(g, sx + Math.round(92 * o.value), ry + 8, 8, 8, 0xFFEDEDF0);
+                Ui.glow(g, sx + Math.round(92 * o.value) + 4, ry + 12, 10, 0x30FFFFFF);
+                Hud.round(g, sx + Math.round(92 * o.value), ry + 8, 8, 8, 0xFFF4F5FF);
             } else {
                 int sx = x + W - 40;
-                Hud.round(g, sx, ry + 6, 24, 12, o.on() ? Ui.soft() : 0xFF3A3A44);
-                Hud.round(g, sx + (o.on() ? 14 : 2), ry + 8, 8, 8, o.on() ? 0xFF111117 : 0xFFEDEDF0);
+                Ui.toggle(g, sx, ry + 7, o.on() ? 1f : 0f);
             }
         }
     }
@@ -197,9 +197,11 @@ public class MenuScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         if (minecraft.level == null) {
-            g.fillGradient(0, 0, width, height, 0xFF0B0B0F, 0xFF120F1A);
+            Ui.bg(g, width, height, false);
         } else {
-            g.fillGradient(0, 0, width, height, 0x80000000, 0xA0000000);
+            if (Opt.BLUR.on()) super.extractBackground(g, mouseX, mouseY, delta); // настоящее размытие мира
+            g.fillGradient(0, 0, width, height, 0x38000000, 0x78000000);
+            Ui.orbs(g, width, height, 0.55f);
         }
     }
 
@@ -226,25 +228,26 @@ public class MenuScreen extends Screen {
         g.pose().scale(zoom, zoom);
         g.pose().translate(-(x + W / 2f), -(y + H / 2f));
 
-        Hud.round(g, x - 3, y - 1, W + 6, H + 6, 0x30000000);
-        Hud.round(g, x - 1, y - 1, W + 2, H + 2, 0x16FFFFFF);
-        Hud.round(g, x, y, W, H, 0xF816151F);
-        g.fill(x + 8, y + 24, x + W - 8, y + 25, 0x12FFFFFF);
+        Ui.glass(g, x, y, W, H, 0.55f);
+        g.fillGradient(x + 8, y + 24, x + W - 8, y + 25, 0x38FFFFFF, 0x08FFFFFF);
         Hud.logo(g, x + 8, y + 3, 30, 18);
         text(g, "Misery Client", x + 43, y + 7, Hud.TEXT);
         text(g, "✕", x + W - 16, y + 7, Hud.MUTED);
 
-        Hud.round(g, x + 6, y + 29, 80, H - 66, 0x08FFFFFF);
+        Ui.inset(g, x + 6, y + 29, 80, H - 66);
         float target = y + 31 + CATEGORIES.indexOf(selected) * 20;
         markY = markY < 0 || Math.abs(markY - target) > H ? target : markY + (target - markY) * step;
-        Hud.round(g, x + 8, Math.round(markY), 76, 19, Ui.alpha(Ui.soft(), 0.22f));
-        g.fill(x + 8, Math.round(markY) + 5, x + 10, Math.round(markY) + 14, Ui.soft());
+        int my = Math.round(markY);
+        Hud.round(g, x + 7, my - 1, 78, 21, Ui.alpha(Ui.soft(), 0.38f));
+        Hud.round(g, x + 8, my, 76, 19, Hud.mix(0xD0181A2A, Ui.alpha(Ui.soft(), 0.8f), 0.30f));
+        g.fillGradient(x + 10, my + 2, x + 82, my + 9, 0x30FFFFFF, 0x00FFFFFF);
+        g.fill(x + 8, my + 5, x + 10, my + 14, Ui.soft());
         for (int i = 0; i < CATEGORIES.size(); i++) {
             String c = CATEGORIES.get(i);
             int cy = y + 31 + i * 20;
             boolean active = c.equals(selected);
-            if (!active && inside(mouseX, mouseY, x + 8, cy, 76, 19)) Hud.round(g, x + 8, cy, 76, 19, 0x18FFFFFF);
-            Hud.round(g, x + 15, cy + 7, 5, 5, active ? Ui.soft() : 0xFF55556A);
+            if (!active && inside(mouseX, mouseY, x + 8, cy, 76, 19)) Hud.round(g, x + 8, cy, 76, 19, 0x22FFFFFF);
+            Hud.round(g, x + 15, cy + 7, 5, 5, active ? Ui.soft() : 0x66FFFFFF);
             text(g, Ui.fit(font, c, 58), x + 25, cy + 5, active ? Hud.TEXT : Hud.MUTED);
         }
         long on = Arrays.stream(Module.values()).filter(m -> m.enabled).count();
@@ -266,21 +269,19 @@ public class MenuScreen extends Screen {
             boolean hover = popup == null && inside(mouseX, mouseY, cx, cy, CW, CH)
                 && inside(mouseX, mouseY, cx, y + 30, CW, LIST_H);
             if (hover) cy--;
-            int card = hover || popup == m ? 0xFF282637 : 0xFF1F1D2B;
-            Hud.round(g, cx, cy, CW, CH, Hud.mix(card, Ui.soft(), m.anim * 0.22f));
+            Ui.tile(g, cx, cy, CW, CH, m.anim, hover || popup == m);
             if (m.anim > 0.02f) g.fill(cx, cy + 8, cx + 2, cy + CH - 8, Ui.alpha(Ui.soft(), m.anim));
             boolean fav = Config.favorites.contains(m.name());
-            text(g, fav ? "★" : "☆", cx + CW - 13, cy + 5, fav ? Ui.soft() : 0xFF5C5C68);
+            text(g, fav ? "★" : "☆", cx + CW - 13, cy + 5, fav ? Ui.soft() : 0x66FFFFFF);
             text(g, Ui.fit(font, m.title, CW - 26), cx + 8, cy + 5, Hud.mix(Hud.MUTED, Hud.TEXT, hover ? 1f : Math.max(0.75f, m.anim)));
-            text(g, Ui.fit(font, clean(m.description), CW - 14), cx + 8, cy + 16, 0xFF83838F);
+            text(g, Ui.fit(font, clean(m.description), CW - 14), cx + 8, cy + 16, 0xFFA3A6B8);
             String mode = modeLabel(m);
             if (!mode.isEmpty()) {
-                Hud.round(g, cx + 6, cy + 26, font.width(Hud.t(mode)) + 10, 12, popup == m ? 0x30FFFFFF : 0x1CFFFFFF);
+                Hud.round(g, cx + 6, cy + 26, font.width(Hud.t(mode)) + 10, 12, popup == m ? 0x44FFFFFF : 0x26FFFFFF);
                 text(g, mode, cx + 11, cy + 28, Hud.TEXT);
             }
             int sx = cx + CW - 30, sy = cy + 27;
-            Hud.round(g, sx, sy, 24, 10, Hud.mix(0xFF39374A, Ui.soft(), m.anim));
-            Hud.round(g, sx + 1 + Math.round(m.anim * 14), sy + 1, 8, 8, Hud.mix(0xFFEDEDF0, 0xFF111117, m.anim));
+            Ui.toggle(g, sx, sy, m.anim);
         }
         if (selected.equals(OPTIONS) && !searching()) drawOptions(g, x, y, mouseX, mouseY);
         if (list.isEmpty() && !selected.equals(OPTIONS)) text(g, selected.equals(FAV) && !searching() ? "Нажми ☆ у модуля, чтобы закрепить" : "Ничего не найдено", x + 104, y + 40, Hud.MUTED);
@@ -292,7 +293,10 @@ public class MenuScreen extends Screen {
         }
 
         // кружок — быстрая смена цвета темы
+        Ui.glow(g, x + 126, y + 12, 14, Ui.alpha(Ui.soft(), 0.45f));
+        Hud.round(g, x + 119, y + 5, 14, 14, 0x50FFFFFF);
         Hud.round(g, x + 120, y + 6, 12, 12, Ui.soft());
+        g.fillGradient(x + 122, y + 7, x + 130, y + 11, 0x60FFFFFF, 0x00FFFFFF);
         g.pose().popMatrix();
         search.setX(x + 140);
         search.setY(y + 4);
@@ -303,8 +307,7 @@ public class MenuScreen extends Screen {
             float k = Math.min(1f, (now - popupAt) / 160f);
             int full = popupHeight(popup);
             int ph = Math.max(12, Math.round(full * (1f - (1f - k) * (1f - k))));
-            Hud.round(g, popupX - 1, popupY - 1, 132, ph + 2, 0x50FFFFFF);
-            Hud.round(g, popupX, popupY, 130, ph, 0xFF15151B);
+            Ui.glass(g, popupX, popupY, 130, ph, 1f);
             g.enableScissor(popupX, popupY, popupX + 130, popupY + ph);
             for (int i = 0; i < popup.modes.length; i++) {
                 int oy = popupY + 4 + i * OPT;

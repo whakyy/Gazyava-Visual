@@ -41,7 +41,7 @@ public class WeatherScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
         int x = (width - W) / 2, y = (height - H) / 2;
-        Hud.round(g, x, y, W, H, 0xF2101016);
+        Ui.glass(g, x, y, W, H, 0.55f);
         text(g, "Воронеж", x + 10, y + 8, Config.accent(255));
         text(g, "✕", x + W - 16, y + 8, Hud.MUTED);
         Weather.Data d = Weather.data;

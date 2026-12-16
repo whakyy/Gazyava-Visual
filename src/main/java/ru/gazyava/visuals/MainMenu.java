@@ -88,8 +88,8 @@ public class MainMenu extends Screen {
             int x = bx(i), y = by(i) + Math.round((1f - ease) * 30) - Math.round(hover[i] * 2), w = bw(i), h = bh(i);
             int a = (int) (ease * 255);
             if (a < 8) continue;
-            if (hover[i] > 0.05f) Hud.round(g, x - 2, y - 2, w + 4, h + 4, Config.accent((int) (70 * hover[i])));
-            Hud.round(g, x, y, w, h, Hud.mix(Ui.alpha(0xD016161E, ease), Ui.alpha(0xF0262633, ease), hover[i]));
+            if (hover[i] > 0.05f) Ui.glow(g, x + w / 2f, y + h / 2f, Math.max(w, h) * 0.8f, Config.accent((int) (64 * hover[i])));
+            Ui.tile(g, x, y, w, h, hover[i] * 0.3f, hover[i] > 0.5f);
             int color = a << 24 | 0xEDEDF0;
             if (i < 4) {
                 Hud.round(g, x + 7, y + h / 2 - 10, 20, 20, Config.accent((int) (a * 0.28f)));

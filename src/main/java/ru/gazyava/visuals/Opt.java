@@ -13,7 +13,8 @@ public enum Opt {
     HUE2("Второй оттенок", true, 0.82f),
     WIND("Сила ветра", true, 0.35f),
     SOUNDS("Звуки меню", false, 1f),
-    TOASTS("Уведомления", false, 1f);
+    TOASTS("Уведомления", false, 1f),
+    BLUR("Размытие фона (стекло)", false, 1f);
 
     public final String title;
     public final boolean slider;

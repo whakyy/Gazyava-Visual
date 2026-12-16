@@ -165,13 +165,12 @@ public class ServersScreen extends Screen {
             boolean hov = !dialog && in(mouseX, mouseY, x, cy, w, CH) && mouseY >= TOP && mouseY < height - 36;
             e.hover += ((hov ? 1f : 0f) - e.hover) * step;
             boolean sel = e == selected;
-            if (sel) Hud.round(g, cxo - 1, cy - 1, w + 2, CH + 2, Ui.alpha(Config.accent(255), 0.7f * ease));
-            Hud.round(g, cxo, cy, w, CH, Ui.alpha(Hud.mix(0xFF16161D, 0xFF24242F, e.hover), ease));
+            Ui.tile(g, cxo, cy, w, CH, sel ? 1f : 0f, e.hover > 0.5f);
             Ping pg = e.ping;
             int pc = pingColor(pg);
             g.fill(cxo + 2, cy + 6, cxo + 4, cy + CH - 6, Ui.alpha(pc, ease));
             Ui.avatar(g, font, e.data.name, cxo + 9, cy + 6, 34);
-            Hud.round(g, cxo + 36, cy + 33, 8, 8, 0xFF16161D);
+            Hud.round(g, cxo + 36, cy + 33, 8, 8, 0xFF12131C);
             Hud.round(g, cxo + 37, cy + 34, 6, 6, pc);
             int right = cxo + w - 10, leftText = cxo + 52, avail = w - 52 - 118;
             boolean fav = Config.favServers.contains(e.data.ip);
@@ -184,7 +183,7 @@ public class ServersScreen extends Screen {
             text(g, Ui.fit(font, sub, avail), leftText, cy + 31, Ui.alpha(0xFF6E6E7A, ease));
             if (pg != null && pg.ok) {
                 textRight(g, pg.online + " / " + pg.max, right, cy + 7, Ui.alpha(Hud.TEXT, ease));
-                Hud.round(g, right - 70, cy + 19, 70, 4, 0xFF2C2C38);
+                Hud.round(g, right - 70, cy + 19, 70, 4, 0x50FFFFFF);
                 float fill = pg.max <= 0 ? 0f : Math.min(1f, pg.online / (float) pg.max);
                 Hud.round(g, right - 70, cy + 19, Math.max(3, Math.round(70 * fill)), 4, Config.accent(255));
                 textRight(g, pg.ms + " мс", right - 22, cy + 29, Ui.alpha(pc, ease));
@@ -221,7 +220,7 @@ public class ServersScreen extends Screen {
             g.fill(0, 0, width, height, 0xB0000000);
             int dx = (width - 280) / 2, dy = (height - 100) / 2;
             Hud.round(g, dx - 1, dy - 1, 282, 102, Config.accent(110));
-            Hud.round(g, dx, dy, 280, 100, 0xFF101015);
+            Ui.glass(g, dx, dy, 280, 100, 0.6f);
             text(g, editing == null ? "Новый сервер" : "Изменить сервер", dx + 14, dy + 10, Hud.TEXT);
             Ui.button(g, font, "Сохранить", dx + 14, dy + 76, 100, 18, in(mouseX, mouseY, dx + 14, dy + 76, 100, 18), true, false);
             Ui.button(g, font, "Отмена", dx + 120, dy + 76, 70, 18, in(mouseX, mouseY, dx + 120, dy + 76, 70, 18), false, false);

@@ -49,18 +49,18 @@ public class PauseMenu extends Screen {
         float p = Math.min(1f, (now - openedAt) / 220f);
         int slide = Math.round((1f - p) * (1f - p) * 18);
         int x = (width - PW) / 2, y = (height - PH) / 2 + slide;
-        Hud.round(g, x - 1, y - 1, PW + 2, PH + 2, 0x30FFFFFF);
-        Hud.round(g, x, y, PW, PH, 0xF0101015);
+        Ui.glass(g, x, y, PW, PH, 0.5f);
         Hud.logo(g, (width - 36) / 2, y + 7, 36, 22);
         Component title = Hud.t("Пауза");
         g.text(font, title, (width - font.width(title)) / 2, y + 34, Hud.MUTED, false);
         for (int i = 0; i < BUTTONS.length; i++) {
             hover[i] += ((over(i, mouseX, mouseY) ? 1f : 0f) - hover[i]) * step;
             int x0 = bx(i), top = by(i) + slide, w = bw(i);
-            Hud.round(g, x0, top, w, BH, Hud.mix(i == 0 ? Config.accent(0x60) : 0x20FFFFFF, i == 5 ? 0xFFE0566A : Config.accent(255), hover[i]));
+            if (hover[i] > 0.05f) Ui.glow(g, x0 + w / 2f, top + BH / 2f, w * 0.7f, Ui.alpha(i == 5 ? 0xFFE0566A : Config.accent(255), 0.25f * hover[i]));
+            Ui.tile(g, x0, top, w, BH, i == 0 ? 0.55f + 0.2f * hover[i] : hover[i] * 0.4f, hover[i] > 0.5f);
             Component label = Hud.t(BUTTONS[i]);
             g.text(font, label, x0 + (w - font.width(label)) / 2, top + 8,
-                Hud.mix(Hud.TEXT, 0xFF0B0B0E, hover[i]), false);
+                Hud.TEXT, false);
         }
     }
 

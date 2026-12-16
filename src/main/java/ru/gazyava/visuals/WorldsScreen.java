@@ -131,7 +131,7 @@ public class WorldsScreen extends Screen {
             hover.put(s.getLevelId(), h);
             boolean sel = s == selected || (selected != null && selected.getLevelId().equals(s.getLevelId()));
             if (sel) Hud.round(g, cxo - 1, cy - 1, w + 2, CH + 2, Ui.alpha(Config.accent(255), 0.7f * ease));
-            Hud.round(g, cxo, cy, w, CH, Ui.alpha(Hud.mix(0xFF16161D, 0xFF24242F, h), ease));
+            Ui.tile(g, cxo, cy, w, CH, 0f, h > 0.5f);
             boolean hard = s.isHardcore();
             Ui.avatar(g, font, s.getLevelName(), cxo + 9, cy + 5, 34);
             int left = cxo + 52, avail = w - 52 - 12;
