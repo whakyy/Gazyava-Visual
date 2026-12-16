@@ -17,15 +17,22 @@ def gen = layout.buildDirectory.dir('legacy-src')
 tasks.register('legacySources', Copy) {
     from('src/main/java')
     into(gen)
-    filter { line ->
-        line.replace('GuiGraphicsExtractor', 'GuiGraphics')
+    exclude '**/ProjectionMixin.java'
+    filter { String line ->
+        line.replaceAll('\\bg\\.text\\(', 'g.drawString(')
+            .replaceAll('\\bg\\.item\\(', 'g.renderItem(')
+            .replace('GuiGraphicsExtractor', 'GuiGraphics')
             .replace('extractRenderState', 'render')
             .replace('extractBackground', 'renderBackground')
+            .replace('client.keymapping.v1.KeyMappingHelper', 'client.keybinding.v1.KeyBindingHelper')
+            .replace('KeyMappingHelper.registerKeyMapping(', 'KeyBindingHelper.registerKeyBinding(')
+            .replace('LivingEntityRenderLayerRegistrationCallback', 'LivingEntityFeatureRendererRegistrationCallback')
     }
 }
 sourceSets.main.java.srcDirs = [gen, 'src/mc12111/java']
 compileJava.dependsOn legacySources
 processResources {
+    filesMatching('gazyavavisual.mixins.json') { filter { it.replace('"ProjectionMixin", ', '').replace('"defaultRequire": 1', '"defaultRequire": 0').replace('"required": true', '"required": false') } }
     filesMatching('fabric.mod.json') { filter { it.replace('~26.3', "~${mc}").replace('>=25', '>=21') } }
 }
 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
