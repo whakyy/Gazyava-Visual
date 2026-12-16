@@ -32,8 +32,8 @@ tasks.register('legacySources', Copy) {
 sourceSets.main.java.srcDirs = [gen, 'src/mc12111/java']
 compileJava.dependsOn legacySources
 processResources {
-    filesMatching('gazyavavisual.mixins.json') { filter { it.replace('"ProjectionMixin", ', '').replace('"defaultRequire": 1', '"defaultRequire": 0').replace('"required": true', '"required": false') } }
-    filesMatching('fabric.mod.json') { filter { it.replace('~26.3', "~${mc}").replace('>=25', '>=21') } }
+    filesMatching('gazyavavisual.mixins.json') { filter { it.replace('"ProjectionMixin", ', '').replace('"HandMixin", ', '').replace('"defaultRequire": 1', '"defaultRequire": 0').replace('"required": true', '"required": false') } }
+    filesMatching('fabric.mod.json') { filter { it.replace('~26.3', "~${mc}").replace('>=25', '>=21').replace('>=0.19.5', '>=0.18.0') } }
 }
 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21; options.compilerArgs += ['-Xmaxerrs', '5000'] }
