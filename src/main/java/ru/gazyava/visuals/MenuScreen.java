@@ -216,12 +216,13 @@ public class MenuScreen extends Screen {
         g.pose().scale(k0, k0);
         g.pose().translate(-width / 2f, -height / 2f);
         long now = System.currentTimeMillis();
+        float dt = (now - lastFrame) / 1000f;
         float step = Math.min(1f, (now - lastFrame) / 90f);
         lastFrame = now;
         scroll += (scrollTarget - scroll) * step;
 
-        float p = Math.min(1f, (now - openedAt) / 250f);
-        float zoom = 0.9f + 0.1f * (1f - (1f - p) * (1f - p) * (1f - p));
+        float p = Math.min(1f, (now - openedAt) / 380f);
+        float zoom = 0.84f + 0.16f * Ui.easeBack(p);
         int x = left(), y = top();
         g.pose().pushMatrix();
         g.pose().translate(x + W / 2f, y + H / 2f);
@@ -263,8 +264,9 @@ public class MenuScreen extends Screen {
         for (int i = 0; i < list.size(); i++) {
             Module m = list.get(i);
             m.anim += ((m.enabled ? 1f : 0f) - m.anim) * step;
-            float in = Math.max(0f, Math.min(1f, (now - switchedAt - Math.min(i, 10) * 30L) / 220f));
-            int cx = cardX(i), cy = cardY(i) + Math.round((1 - in) * (1 - in) * 30);
+            Ui.spring(m, m.enabled ? 1f : 0f, dt);
+            float in = Math.max(0f, Math.min(1f, (now - switchedAt - Math.min(i, 10) * 38L) / 320f));
+            int cx = cardX(i), cy = cardY(i) + Math.round((1 - Ui.easeBack(in)) * 30);
             if (cy > y + 30 + LIST_H || cy + CH < y + 30) continue; // за краем списка не рисуем
             boolean hover = popup == null && inside(mouseX, mouseY, cx, cy, CW, CH)
                 && inside(mouseX, mouseY, cx, y + 30, CW, LIST_H);
@@ -281,7 +283,7 @@ public class MenuScreen extends Screen {
                 text(g, mode, cx + 11, cy + 28, Hud.TEXT);
             }
             int sx = cx + CW - 30, sy = cy + 27;
-            Ui.toggle(g, sx, sy, m.anim);
+            Ui.toggle(g, sx, sy, m.anim, m.spring);
         }
         if (selected.equals(OPTIONS) && !searching()) drawOptions(g, x, y, mouseX, mouseY);
         if (list.isEmpty() && !selected.equals(OPTIONS)) text(g, selected.equals(FAV) && !searching() ? "Нажми ☆ у модуля, чтобы закрепить" : "Ничего не найдено", x + 104, y + 40, Hud.MUTED);

@@ -85,7 +85,7 @@ public class MainMenu extends Screen {
             float p = Math.max(0f, Math.min(1f, (now - openedAt - i * 50L) / 350f));
             float ease = 1f - (1f - p) * (1f - p) * (1f - p);
             hover[i] += ((over(i, mouseX, mouseY) ? 1f : 0f) - hover[i]) * step;
-            int x = bx(i), y = by(i) + Math.round((1f - ease) * 30) - Math.round(hover[i] * 2), w = bw(i), h = bh(i);
+            int x = bx(i), y = by(i) + Math.round((1f - Ui.easeBack(p)) * 30) - Math.round(hover[i] * 2), w = bw(i), h = bh(i);
             int a = (int) (ease * 255);
             if (a < 8) continue;
             if (hover[i] > 0.05f) Ui.glow(g, x + w / 2f, y + h / 2f, Math.max(w, h) * 0.8f, Config.accent((int) (64 * hover[i])));

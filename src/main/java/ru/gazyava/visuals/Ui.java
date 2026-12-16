@@ -19,6 +19,20 @@ final class Ui {
         return Config.theme == 0 ? 0xFFA797F5 : Hud.mix(Config.accent(255), 0xFFB4B0C8, 0.25f);
     }
 
+    static float easeBack(float t) {
+        t = Math.max(0f, Math.min(1f, t)) - 1f;
+        return 1f + 2.70158f * t * t * t + 1.70158f * t * t;
+    }
+
+    /** Шаг пружины: стремится к цели с лёгким перелётом. */
+    static void spring(Module m, float target, float dt) {
+        dt = Math.min(dt, 0.05f);
+        float a = (target - m.spring) * 380f - m.springV * 22f;
+        m.springV += a * dt;
+        m.spring += m.springV * dt;
+        if (Math.abs(target - m.spring) < 0.002f && Math.abs(m.springV) < 0.02f) { m.spring = target; m.springV = 0f; }
+    }
+
     static int alpha(int color, float k) {
         int a = Math.round((color >>> 24) * Math.max(0f, Math.min(1f, k)));
         return (a << 24) | (color & 0xFFFFFF);
@@ -171,13 +185,18 @@ final class Ui {
     }
 
     /** Стеклянный переключатель 24x10; on — положение 0..1. */
-    static void toggle(GuiGraphicsExtractor g, int x, int y, float on) {
+    static void toggle(GuiGraphicsExtractor g, int x, int y, float on) { toggle(g, x, y, on, on); }
+
+    static void toggle(GuiGraphicsExtractor g, int x, int y, float on, float knob) {
+        on = Math.max(0f, Math.min(1f, on));
+        knob = Math.max(-0.12f, Math.min(1.12f, knob));
         int acc = soft() & 0xFFFFFF;
         if (on > 0.05f) glow(g, x + 6 + 12 * on, y + 5, 15, ((int) (0x50 * on) << 24) | acc);
         Hud.round(g, x - 1, y - 1, 26, 12, Hud.mix(0x30FFFFFF, (0x90 << 24) | acc, on));
         Hud.round(g, x, y, 24, 10, Hud.mix(0xB0202234, 0xFF000000 | acc, on));
         g.fill(x + 5, y, x + 19, y + 1, 0x40FFFFFF);
-        Hud.round(g, x + 1 + Math.round(on * 14), y + 1, 8, 8, 0xFFF4F5FF);
+        float squash = Math.min(1f, Math.abs(knob - on) * 6f); // при перелёте шарик чуть вытягивается
+        Hud.round(g, x + 1 + Math.round(knob * 14) - Math.round(squash), y + 1, 8 + Math.round(squash * 2), 8, 0xFFF4F5FF);
     }
 
     static void button(GuiGraphicsExtractor g, Font font, String label, int x, int y, int w, int h,

@@ -279,6 +279,7 @@ public final class Hud {
         float ease = 1f - (1f - in) * (1f - in) * (1f - in);
         int tw = mc.font.width(t(toast)) + 30;
         int x = g.guiWidth() - Math.round((tw + 6) * ease), y = g.guiHeight() - 58;
+        if (!Module.LITE_FX.enabled) Ui.glow(g, x + tw / 2f, y + 10, tw * 0.7f, Ui.alpha(Ui.soft(), 0.22f * ease));
         panel(g, x, y, tw, 20);
         round(g, x + 8, y + 7, 6, 6, Config.accent(255));
         g.text(mc.font, t(toast), x + 20, y + 6, TEXT, false);
@@ -313,6 +314,7 @@ public final class Hud {
         int music = MusicBar.height();
         if (music > 0) width = Math.max(width, MusicBar.MIN_WIDTH);
         int[] at = Layout.WATERMARK.place(g, width, 30 + music);
+        if (!Module.LITE_FX.enabled) Ui.glow(g, at[0] + width / 2f, at[1] + (30 + music) / 2f, width * 0.6f, Ui.alpha(Ui.soft(), 0.16f));
         panel(g, at[0], at[1], width, 30 + music);
         MusicBar.draw(g, mc.font, at[0], at[1] + 30, width, music);
         logo(g, at[0] + 6, at[1] + 4, 36, 22);
@@ -446,10 +448,15 @@ public final class Hud {
 
     static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         float a = Opt.OPACITY.range(0.25f, 1f);
-        round(g, x - 1, y - 1, w + 2, h + 2, (int) (a * 46) << 24 | 0xFFFFFF);
-        round(g, x, y, w, h, (int) (a * 205) << 24 | 0x0E0F18);
-        if (h >= 12) g.fillGradient(x + 3, y + 2, x + w - 3, y + 2 + Math.max(3, h / 3), (int) (a * 44) << 24 | 0xFFFFFF, 0x00FFFFFF);
-        g.fill(x + 6, y, x + w - 6, y + 1, (int) (a * 120) << 24 | 0xFFFFFF);
+        int acc = Ui.soft() & 0xFFFFFF;
+        boolean full = !Module.LITE_FX.enabled;
+        if (full) round(g, x - 2, y, w + 4, h + 4, (int) (a * 34) << 24);
+        round(g, x - 1, y - 1, w + 2, h + 2, (int) (a * 60) << 24 | 0xFFFFFF);
+        round(g, x, y, w, h, (int) (a * 200) << 24 | mix(0xFF0E0F18, 0xFF000000 | acc, 0.10f) & 0xFFFFFF);
+        if (h >= 12) g.fillGradient(x + 3, y + 2, x + w - 3, y + 2 + Math.max(3, h / 3), (int) (a * 52) << 24 | 0xFFFFFF, 0x00FFFFFF);
+        if (full && h >= 14) g.fillGradient(x + 4, y + h - 6, x + w - 4, y + h - 1, 0x00000000, (int) (a * 40) << 24 | acc);
+        g.fill(x + 6, y, x + w - 6, y + 1, (int) (a * 140) << 24 | 0xFFFFFF);
+        g.fill(x + 8, y + h - 1, x + w - 8, y + h, (int) (a * 150) << 24 | acc);
     }
 
     static int mix(int a, int b, float k) {

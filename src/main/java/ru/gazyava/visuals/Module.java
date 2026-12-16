@@ -77,6 +77,8 @@ public enum Module {
     public int mode;
     public boolean enabled; // по умолчанию всё выключено
     public float anim;
+    /** Пружинное положение переключателя: может чуть вылетать за 0..1. */
+    public float spring, springV;
     public float size = 0.5f, height = 0.5f; // 0.5 — как задумано
     public int color = -1;                   // -1 — цвет темы
 
