@@ -93,7 +93,7 @@ public final class Fx {
         Camera camera = Compat.camera(mc);
         cam = camera.position();
         mcFirstPerson = mc.options.getCameraType().isFirstPerson();
-        camera.getViewRotationProjectionMatrix(matrix);
+        Compat.viewProjection(mc, camera, matrix);
         scale = Math.max(1, (int) mc.getWindow().getGuiScale());
         sw = g.guiWidth() * scale;
         sh = g.guiHeight() * scale;

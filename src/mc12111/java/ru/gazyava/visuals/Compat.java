@@ -14,4 +14,10 @@ public final class Compat {
     public static Camera camera(Minecraft mc) { return mc.gameRenderer.getMainCamera(); }
     public static InputConstants.Type keyType() { return InputConstants.Type.KEYSYM; }
     public static Screen options(Screen parent, Minecraft mc, boolean inGame) { return new OptionsScreen(parent, mc.options); }
+    public static void viewProjection(Minecraft mc, Camera camera, org.joml.Matrix4f m) {
+        float fov = mc.options.fov().get() / Math.max(1f, CameraControl.zoomFactor());
+        float aspect = (float) mc.getWindow().getWidth() / Math.max(1, mc.getWindow().getHeight());
+        m.identity().perspective((float) Math.toRadians(fov), aspect, 0.05f, 1024f)
+            .mul(new org.joml.Matrix4f().rotation(camera.rotation().conjugate(new org.joml.Quaternionf())));
+    }
 }

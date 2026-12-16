@@ -14,4 +14,7 @@ public final class Compat {
     public static Camera camera(Minecraft mc) { return mc.gameRenderer.getMainCamera(); }
     public static InputConstants.Type keyType() { return InputConstants.Type.KEYSYM; }
     public static Screen options(Screen parent, Minecraft mc, boolean inGame) { return new OptionsScreen(parent, mc.options, inGame); }
+    public static void viewProjection(Minecraft mc, Camera camera, org.joml.Matrix4f m) {
+        camera.getViewRotationProjectionMatrix(m);
+    }
 }
