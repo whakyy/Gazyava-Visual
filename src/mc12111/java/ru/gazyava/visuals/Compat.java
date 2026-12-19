@@ -9,6 +9,10 @@ import net.minecraft.client.gui.screens.options.OptionsScreen;
 /** Различия API между версиями Minecraft: эта реализация для 1.21.11. */
 public final class Compat {
     private Compat() {}
+    public static void click(Minecraft mc, net.minecraft.world.entity.player.Player p, int slot, int button, boolean swap) {
+        mc.gameMode.handleInventoryMouseClick(p.inventoryMenu.containerId, slot, button,
+            swap ? net.minecraft.world.inventory.ClickType.SWAP : net.minecraft.world.inventory.ClickType.PICKUP, p);
+    }
     public static Screen screen(Minecraft mc) { return mc.screen; }
     public static void setScreen(Minecraft mc, Screen s) { mc.setScreen(s); }
     public static Camera camera(Minecraft mc) { return mc.gameRenderer.getMainCamera(); }

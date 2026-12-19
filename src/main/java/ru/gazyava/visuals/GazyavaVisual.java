@@ -63,9 +63,13 @@ public class GazyavaVisual implements ClientModInitializer {
             "key.gazyavavisual.cinema", Compat.keyType(), InputConstants.KEY_O, category));
         emoteKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.gazyavavisual.emote", Compat.keyType(), InputConstants.KEY_H, category));
-
+        Swap.totemKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.gazyavavisual.swap_totem", Compat.keyType(), InputConstants.KEY_G, category));
+        Swap.elytraKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.gazyavavisual.swap_elytra", Compat.keyType(), InputConstants.KEY_R, category));
 
         ClientTickEvents.END_CLIENT_TICK.register(Movement::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(Swap::tick);
 
         HudElementRegistry.addLast(id("hud"), Hud::render);
         HudElementRegistry.addLast(id("youtube"), (graphics, delta) -> {
