@@ -379,30 +379,65 @@ public final class Fx {
         int shown = 0;
         double maxDist = Module.LITE_FX.enabled ? 24 : 40;
         for (LivingEntity e : mc.level.getEntitiesOfClass(LivingEntity.class, mc.player.getBoundingBox().inflate(maxDist))) {
-            if (e == mc.player || e.isInvisible() || !e.isAlive() || !mc.player.hasLineOfSight(e)) continue;
+            if (e == mc.player || e.isInvisible() || !e.isAlive()) continue;
+            boolean friend = e instanceof net.minecraft.world.entity.player.Player fp && Social.isFriend(fp.getName().getString());
+            boolean seen = mc.player.hasLineOfSight(e);
+            // друзей видно стрелкой и сквозь стены, чужих только на виду
+            if (!seen && !(friend && mode != 0)) continue;
             if (++shown > 24) break;
             Vec3 pos = e.getPosition(partial);
             double dist = pos.distanceTo(mc.player.position());
-            int alpha = (int) (235 * Math.max(0.25, 1 - dist / maxDist));
+            if (dist > (friend ? maxDist * 1.6 : maxDist)) continue;
+            int alpha = (int) (235 * Math.max(friend ? 0.55 : 0.25, 1 - dist / (friend ? maxDist * 1.6 : maxDist)));
             int color = e.hurtTime > 0 ? (alpha << 24) | 0xFFFFFF
-                : e instanceof net.minecraft.world.entity.player.Player fp && Social.isFriend(fp.getName().getString()) ? (alpha << 24) | 0x55FF77 : Config.accent(alpha);
-            if (mode != 1) {
+                : friend ? (Math.max(alpha, 200) << 24) | 0x55FF77 : Config.accent(alpha);
+            if (mode != 1 && seen) {
                 var box = e.getBoundingBox().move(pos.subtract(e.position()));
                 double[] xs = {box.minX, box.maxX}, ys = {box.minY, box.maxY}, zs = {box.minZ, box.maxZ};
                 for (int i = 0; i < 2; i++) {
                     for (int j = 0; j < 2; j++) {
-                        line(new Vec3(xs[0], ys[i], zs[j]), new Vec3(xs[1], ys[i], zs[j]), color, 2f);
-                        line(new Vec3(xs[j], ys[i], zs[0]), new Vec3(xs[j], ys[i], zs[1]), color, 2f);
-                        line(new Vec3(xs[i], ys[0], zs[j]), new Vec3(xs[i], ys[1], zs[j]), color, 2f);
+                        line(new Vec3(xs[0], ys[i], zs[j]), new Vec3(xs[1], ys[i], zs[j]), color, friend ? 3.4f : 2f);
+                        line(new Vec3(xs[j], ys[i], zs[0]), new Vec3(xs[j], ys[i], zs[1]), color, friend ? 3.4f : 2f);
+                        line(new Vec3(xs[i], ys[0], zs[j]), new Vec3(xs[i], ys[1], zs[j]), color, friend ? 3.4f : 2f);
                     }
                 }
             }
-            if (mode != 0) {
-                float[] q = project(pos.add(0, e.getBbHeight() / 2, 0));
-                if (q != null) segment(g, sw / 2f, sh * 0.92f, q[0], q[1], color, 2f * scale / 3f * widthK);
-            }
+            if (mode != 0) arrow(mc, pos.add(0, e.getBbHeight() / 2, 0), color, friend, dist,
+                friend ? e.getName().getString() : null);
         }
         noStyle();
+    }
+
+    /** Стрелка вокруг прицела в сторону цели. Друзья: зелёные, крупнее, дальше от центра, с пульсом и именем. */
+    private static void arrow(Minecraft mc, Vec3 target, int color, boolean friend, double dist, String name) {
+        Vector4f q = new Vector4f((float) (target.x - cam.x), (float) (target.y - cam.y), (float) (target.z - cam.z), 1f).mul(matrix);
+        float dx = q.x, dy = -q.y;
+        float len = (float) Math.hypot(dx, dy);
+        if (len < 1e-4f) { dx = 0; dy = 1; len = 1; } // строго сзади: показываем вниз
+        dx /= len;
+        dy /= len;
+        float pulse = friend ? 1f + 0.18f * (float) Math.sin(System.currentTimeMillis() / 160.0) : 1f;
+        float size = (friend ? 11f : 7f) * scale * pulse * (float) Math.max(0.75, Math.min(1.25, 14 / Math.max(6, dist)));
+        float r = (friend ? 46f : 36f) * scale;
+        float cx = sw / 2f, cy = sh / 2f;
+        float tx = cx + dx * (r + size), ty = cy + dy * (r + size);
+        float bx = cx + dx * r, by = cy + dy * r;
+        float px = -dy * size * 0.62f, py = dx * size * 0.62f;
+        float w = (friend ? 2.6f : 2f) * scale / 3f * widthK;
+        segment(g, tx, ty, bx + px, by + py, color, w);
+        segment(g, tx, ty, bx - px, by - py, color, w);
+        segment(g, bx + px, by + py, bx - px, by - py, color, w);
+        // середина стрелки, чтобы читалась как заливка
+        segment(g, tx, ty, bx, by, (color & 0xFFFFFF) | (((color >>> 24) / 2) << 24), w * 1.4f);
+        if (name != null) {
+            var text = net.minecraft.network.chat.Component.literal("★ " + name + " " + Math.round(dist) + "м");
+            float lx = cx + dx * (r + size * 2.4f), ly = cy + dy * (r + size * 2.4f);
+            g.pose().pushMatrix();
+            g.pose().translate(lx, ly);
+            g.pose().scale(scale * 0.8f, scale * 0.8f);
+            g.text(mc.font, text, -mc.font.width(text) / 2, -4, 0xFF55FF77, true);
+            g.pose().popMatrix();
+        }
     }
 
     /** Цифры урона всплывают над целью и тают. */
