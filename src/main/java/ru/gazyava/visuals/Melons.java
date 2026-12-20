@@ -29,6 +29,11 @@ public final class Melons {
 
     private static final int AHEAD = 48;
 
+    /** Автосбор в виде «Арбузы». */
+    static boolean active() {
+        return Module.AUTO_FARM.enabled && Module.AUTO_FARM.mode == 1;
+    }
+
     private static BlockPos block;
     private static ItemEntity drop;
     private static int scanWait, aimWait, stuckTicks, stuckCount, jumpTicks;
@@ -41,11 +46,11 @@ public final class Melons {
 
     public static void tick(Minecraft mc) {
         Player p = mc.player;
-        if (p == null || mc.level == null || mc.gameMode == null || !Module.AUTO_MELON.enabled || Compat.screen(mc) != null) {
+        if (p == null || mc.level == null || mc.gameMode == null || !active() || Compat.screen(mc) != null) {
             release(mc);
             block = null;
             drop = null;
-            if (!Module.AUTO_MELON.enabled) laneSet = false;
+            if (!active()) laneSet = false;
             return;
         }
         if (Movement.eating()) { // пока едим, не ходим и не бьём

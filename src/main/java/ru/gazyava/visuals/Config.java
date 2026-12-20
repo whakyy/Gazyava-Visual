@@ -46,6 +46,11 @@ public final class Config {
             for (Module m : Module.values())
                 if (m.modes.length > 0)
                     m.mode = Math.floorMod(Integer.parseInt(p.getProperty(m.name() + ".mode", "0")), m.modes.length);
+            for (Module m : Module.values()) {
+                String f = p.getProperty(m.name() + ".flags", "");
+                if (m.flags.length > 0 && f.length() == m.flags.length)
+                    for (int i = 0; i < f.length(); i++) m.flagOn[i] = f.charAt(i) == '1';
+            }
             for (Layout l : Layout.values()) {
                 l.fx = Float.parseFloat(p.getProperty(l.name() + ".x", String.valueOf(l.fx)));
                 l.fy = Float.parseFloat(p.getProperty(l.name() + ".y", String.valueOf(l.fy)));
@@ -59,12 +64,37 @@ public final class Config {
                 int c = Integer.parseInt(p.getProperty(m.name() + ".color", "-1"));
                 m.color = c >= -1 && c < THEMES.length ? c : -1;
             }
+            migrate(p);
             bg = Math.floorMod(Integer.parseInt(p.getProperty("menuBg", "0")), Ui.BACKGROUNDS.length);
             favServers.clear();
             for (String n : p.getProperty("favServers", "").split(",")) if (!n.isEmpty()) favServers.add(n);
             favorites.clear();
             for (String n : p.getProperty("favorites", "").split(",")) if (!n.isEmpty()) favorites.add(n);
             theme = Math.floorMod(Integer.parseInt(p.getProperty("theme", "0")), THEMES.length);
+    }
+
+    /** Старые отдельные модули стали галочками внутри одного. */
+    private static void migrate(Properties p) {
+        if (Boolean.parseBoolean(p.getProperty("AUTO_MELON", "false")) && !p.containsKey("AUTO_FARM.migrated")) {
+            Module.AUTO_FARM.enabled = true;
+            Module.AUTO_FARM.mode = 1;
+        }
+        if (!p.containsKey("TEAM") && (p.containsKey("TEAM_OUTLINE") || p.containsKey("TEAM_ARMOR"))) {
+            boolean outline = Boolean.parseBoolean(p.getProperty("TEAM_OUTLINE", "false"));
+            boolean armor = Boolean.parseBoolean(p.getProperty("TEAM_ARMOR", "false"));
+            Module.TEAM.enabled = outline || armor;
+            Module.TEAM.flagOn[0] = outline;
+            Module.TEAM.flagOn[1] = armor;
+            int c = Integer.parseInt(p.getProperty("TEAM_OUTLINE.color", "-1"));
+            Module.TEAM.color = c >= -1 && c < THEMES.length ? c : -1;
+        }
+        if (!p.containsKey("SWAP") && (p.containsKey("SWAP_TOTEM") || p.containsKey("SWAP_ELYTRA"))) {
+            boolean totem = Boolean.parseBoolean(p.getProperty("SWAP_TOTEM", "false"));
+            boolean elytra = Boolean.parseBoolean(p.getProperty("SWAP_ELYTRA", "false"));
+            Module.SWAP.enabled = totem || elytra;
+            Module.SWAP.flagOn[0] = totem;
+            Module.SWAP.flagOn[1] = elytra;
+        }
     }
 
     public static void save() {
@@ -87,6 +117,12 @@ public final class Config {
             p.setProperty(l.name() + ".y", String.valueOf(l.fy));
         }
         for (Opt o : Opt.values()) p.setProperty("opt." + o.name(), String.valueOf(o.value));
+        for (Module m : Module.values()) {
+            if (m.flags.length == 0) continue;
+            StringBuilder bits = new StringBuilder();
+            for (boolean on : m.flagOn) bits.append(on ? '1' : '0');
+            p.setProperty(m.name() + ".flags", bits.toString());
+        }
         for (Module m : Module.values()) {
             if (!m.styled()) continue;
             p.setProperty(m.name() + ".size", String.valueOf(m.size));

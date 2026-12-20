@@ -35,7 +35,7 @@ public final class Movement {
         boolean ready = mc.level != null && Compat.screen(mc) == null && !p.isSpectator();
         if (useSlot >= 0) {
             useTicks++;
-            boolean allowed = ready && (potion ? Module.AUTO_INVIS.enabled : Module.AUTO_EAT.enabled && !p.isCreative());
+            boolean allowed = ready && (potion ? Module.AUTO_USE.on(1) : Module.AUTO_USE.on(0) && !p.isCreative());
             boolean done = !allowed || (useTicks > 6 && !p.isUsingItem()) || useTicks > 90;
             if (done) {
                 mc.options.keyUse.setDown(false);
@@ -48,7 +48,7 @@ public final class Movement {
             }
             return;
         }
-        if (!Module.AUTO_INVIS.enabled) {
+        if (!Module.AUTO_USE.on(1)) {
             hadInvis = false;
             pendingInvis = false;
         } else {
@@ -66,7 +66,7 @@ public final class Movement {
             }
         }
         if (usePause > 0) usePause--;
-        if (!Module.AUTO_EAT.enabled || !ready || p.isCreative() || usePause > 0 || p.isUsingItem()
+        if (!Module.AUTO_USE.on(0) || !ready || p.isCreative() || usePause > 0 || p.isUsingItem()
             || p.getFoodData().getFoodLevel() > 12) return;
         int slot = foodSlot(p);
         if (slot >= 0) start(p, slot, false);

@@ -7,8 +7,10 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Меню колонками: колонка на категорию, в ней строки модулей с переключателем справа.
@@ -16,7 +18,9 @@ import java.util.Locale;
  * Колонки не влезают: тяни вбок. Список в колонке тянется вверх и вниз.
  */
 public class ClickGuiScreen extends Screen {
-    private static final int CW = 108, GAP = 6, HEAD = 24, ROWH = 17, SEARCH_W = 130, BTN_W = 66;
+    private static final int CW = 108, GAP = 6, HEAD = 24, ROWH = 17, SUBH = 15, SEARCH_W = 130, BTN_W = 66, SW = 40;
+    /** Виды строк: основная, вид, цвет, размер, высота; 0 и больше: номер галочки. */
+    private static final int MAIN = -1, MODE = -2, COLOR = -3, SIZE = -4, HEIGHT = -5;
     private static final String[] ORDER = {"Бой", "Движение", "Визуалы", "Экран", "HUD", "Косметика", "Оптимизация"};
 
     private final Screen parent;
@@ -27,6 +31,9 @@ public class ClickGuiScreen extends Screen {
     private long lastFrame = System.currentTimeMillis();
     private int panelH, panelTop;
     private Module hovered;
+    private final Set<Module> open = new HashSet<>();
+    private Line sliding;
+    private int slideX;
 
     private boolean pressing;
     private int pressCat = -1, dragAxis;
@@ -83,6 +90,35 @@ public class ClickGuiScreen extends Screen {
         return out;
     }
 
+    private record Line(Module m, int kind) {}
+
+    private boolean expandable(Module m) { return m.flags.length > 0 || m.styled(); }
+
+    /** Строки колонки: модуль, а у раскрытого ещё его настройки. */
+    private List<Line> lines(String cat) {
+        List<Line> out = new ArrayList<>();
+        for (Module m : modules(cat)) {
+            out.add(new Line(m, MAIN));
+            if (!open.contains(m) || !expandable(m)) continue;
+            if (m.modes.length > 0) out.add(new Line(m, MODE));
+            for (int i = 0; i < m.flags.length; i++) out.add(new Line(m, i));
+            if (m.styled()) {
+                out.add(new Line(m, COLOR));
+                out.add(new Line(m, SIZE));
+                out.add(new Line(m, HEIGHT));
+            }
+        }
+        return out;
+    }
+
+    private static int lineH(Line l) { return l.kind() == MAIN ? ROWH : SUBH; }
+
+    private int contentH(String cat) {
+        int h = 0;
+        for (Line l : lines(cat)) h += lineH(l);
+        return h;
+    }
+
     private List<String> visible() {
         List<String> out = new ArrayList<>();
         for (String c : cats) if (!modules(c).isEmpty()) out.add(c);
@@ -90,9 +126,9 @@ public class ClickGuiScreen extends Screen {
     }
 
     private void layout(List<String> vis) {
-        int rows = 1;
-        for (String c : vis) rows = Math.max(rows, modules(c).size());
-        panelH = Math.max(HEAD + ROWH + 8, Math.min(height - 66, HEAD + 8 + rows * ROWH));
+        int content = ROWH;
+        for (String c : vis) content = Math.max(content, contentH(c));
+        panelH = Math.max(HEAD + ROWH + 8, Math.min(height - 66, HEAD + 8 + content));
         panelTop = Math.max(16, (height - panelH - 24) / 2);
         hscroll = Math.max(0, Math.min(maxH(vis.size()), hscroll));
     }
@@ -107,7 +143,7 @@ public class ClickGuiScreen extends Screen {
     }
 
     private float maxScroll(String cat) {
-        return Math.max(0, modules(cat).size() * ROWH - (panelH - HEAD - 4));
+        return Math.max(0, contentH(cat) - (panelH - HEAD - 4));
     }
 
     private int searchX() { return (width - (SEARCH_W + 6 + BTN_W)) / 2; }
@@ -150,7 +186,7 @@ public class ClickGuiScreen extends Screen {
         hovered = null;
         for (int i = 0; i < n; i++) {
             String cat = vis.get(i);
-            List<Module> list = modules(cat);
+            List<Line> list = lines(cat);
             int x = colX(i, n), top = panelTop;
             if (x + CW < 0 || x > width) continue;
             int ci = cats.indexOf(cat);
@@ -159,27 +195,21 @@ public class ClickGuiScreen extends Screen {
             Hud.round(g, x, top, CW, panelH, 0xE6100F16);
             text(g, cat, x + 9, top + 8, Hud.TEXT);
             int on = 0;
-            for (Module m : list) if (m.enabled) on++;
+            for (Module m : modules(cat)) if (m.enabled) on++;
             String count = String.valueOf(on);
             text(g, count, x + CW - 9 - font.width(Hud.t(count)), top + 8, Config.accent(255));
             g.fill(x + 8, top + HEAD - 2, x + CW - 8, top + HEAD - 1, 0x14FFFFFF);
             g.enableScissor(x, top + HEAD, x + CW, top + panelH - 4);
-            for (int j = 0; j < list.size(); j++) {
-                Module m = list.get(j);
-                int ry = top + HEAD + j * ROWH - Math.round(scroll[ci]);
-                if (ry + ROWH < top + HEAD || ry > top + panelH - 4) continue;
-                boolean hover = inside(mouseX, mouseY, x + 3, ry, CW - 6, ROWH - 1)
-                    && mouseY >= top + HEAD && mouseY < top + panelH - 4;
-                if (hover) hovered = m;
-                Ui.spring(m, m.enabled ? 1f : 0f, dt);
-                float k = Math.max(0f, Math.min(1f, m.spring));
-                if (hover) Hud.round(g, x + 3, ry, CW - 6, ROWH - 1, 0x16FFFFFF);
-                if (k > 0.02f) Hud.round(g, x + 3, ry, CW - 6, ROWH - 1, ((int) (0x26 * k) << 24) | 0xFFFFFF);
-                text(g, Ui.fit(font, m.title, CW - 52), x + 9, ry + 4, Hud.mix(0xFF9A9AA6, Hud.TEXT, k));
-                if (m.modes.length > 0) text(g, "···", x + CW - 42, ry + 4, hover ? Hud.TEXT : 0xFF6A6A78);
-                int tx = x + CW - 24, ty = ry + 4;
-                Hud.round(g, tx, ty, 18, 9, Hud.mix(0x40FFFFFF, Config.accent(255), k));
-                Hud.round(g, tx + 1 + Math.round(9 * k), ty + 1, 7, 7, 0xFFF4F5FF);
+            int ry = top + HEAD - Math.round(scroll[ci]);
+            for (Line l : list) {
+                int h = lineH(l);
+                if (ry + h >= top + HEAD && ry <= top + panelH - 4) {
+                    boolean hover = inside(mouseX, mouseY, x + 3, ry, CW - 6, h - 1)
+                        && mouseY >= top + HEAD && mouseY < top + panelH - 4;
+                    if (hover) hovered = l.m();
+                    drawLine(g, l, x, ry, hover, dt);
+                }
+                ry += h;
             }
             g.disableScissor();
         }
@@ -200,10 +230,55 @@ public class ClickGuiScreen extends Screen {
         Hud.toasts(g, minecraft);
     }
 
+    private static String sizeLabel(Module m) {
+        return m == Module.TRAIL ? "Толщина" : m == Module.CAPE || m == Module.SCARF ? "Длина" : "Размер";
+    }
+
+    private void drawLine(GuiGraphicsExtractor g, Line l, int x, int ry, boolean hover, float dt) {
+        Module m = l.m();
+        int kind = l.kind();
+        if (kind == MAIN) {
+            Ui.spring(m, m.enabled ? 1f : 0f, dt);
+            float k = Math.max(0f, Math.min(1f, m.spring));
+            if (hover) Hud.round(g, x + 3, ry, CW - 6, ROWH - 1, 0x16FFFFFF);
+            if (k > 0.02f) Hud.round(g, x + 3, ry, CW - 6, ROWH - 1, ((int) (0x26 * k) << 24) | 0xFFFFFF);
+            text(g, Ui.fit(font, m.title, CW - 52), x + 9, ry + 4, Hud.mix(0xFF9A9AA6, Hud.TEXT, k));
+            if (expandable(m) || m.modes.length > 0)
+                text(g, "···", x + CW - 42, ry + 4, open.contains(m) ? Config.accent(255) : hover ? Hud.TEXT : 0xFF6A6A78);
+            int tx = x + CW - 24, ty = ry + 4;
+            Hud.round(g, tx, ty, 18, 9, Hud.mix(0x40FFFFFF, Config.accent(255), k));
+            Hud.round(g, tx + 1 + Math.round(9 * k), ty + 1, 7, 7, 0xFFF4F5FF);
+            return;
+        }
+        if (hover) Hud.round(g, x + 8, ry, CW - 16, SUBH - 1, 0x12FFFFFF);
+        int right = x + CW - 9;
+        if (kind == MODE) {
+            text(g, "Вид", x + 16, ry + 3, 0xFF9A9AA6);
+            String v = Ui.fit(font, m.modes[m.mode], 60);
+            text(g, v, right - font.width(Hud.t(v)), ry + 3, Hud.TEXT);
+        } else if (kind == COLOR) {
+            text(g, "Цвет", x + 16, ry + 3, 0xFF9A9AA6);
+            String v = m.color < 0 ? "Тема" : Config.THEMES[m.color];
+            int w = font.width(Hud.t(v));
+            text(g, v, right - w, ry + 3, Hud.TEXT);
+            Hud.round(g, right - w - 10, ry + 4, 6, 6, 0xFF000000 | Config.rgb(m.color < 0 ? Config.theme : m.color));
+        } else if (kind == SIZE || kind == HEIGHT) {
+            text(g, kind == SIZE ? sizeLabel(m) : "Высота", x + 16, ry + 3, 0xFF9A9AA6);
+            float v = kind == SIZE ? m.size : m.height;
+            Hud.round(g, x + 58, ry + 6, SW, 3, 0x50FFFFFF);
+            Hud.round(g, x + 58 + Math.round((SW - 6) * v), ry + 4, 6, 7, Config.accent(255));
+        } else {
+            boolean flag = m.flagOn[kind];
+            text(g, Ui.fit(font, m.flags[kind], CW - 44), x + 16, ry + 3, flag ? Hud.TEXT : 0xFF8A8A96);
+            Hud.round(g, right - 9, ry + 2, 9, 9, flag ? Config.accent(255) : 0x30FFFFFF);
+            if (flag) Hud.round(g, right - 7, ry + 4, 5, 5, 0xFFF4F5FF);
+        }
+    }
+
     // ---------- ввод ----------
 
-    /** Колонка под курсором: индекс в видимых и модуль (может быть null на шапке). */
-    private record Hit(int col, String cat, Module module, int x) {}
+    /** Колонка и строка под курсором (строка может быть null на шапке). */
+    private record Hit(int col, String cat, Line line, int x) {}
 
     private Hit hit(double mx, double my) {
         List<String> vis = visible();
@@ -213,15 +288,27 @@ public class ClickGuiScreen extends Screen {
             int x = colX(i, n);
             if (!inside(mx, my, x, panelTop, CW, panelH)) continue;
             String cat = vis.get(i);
-            Module found = null;
+            Line found = null;
             if (my >= panelTop + HEAD && my < panelTop + panelH - 4) {
-                List<Module> list = modules(cat);
-                int j = (int) Math.floor((my - panelTop - HEAD + Math.round(scroll[cats.indexOf(cat)])) / ROWH);
-                if (j >= 0 && j < list.size()) found = list.get(j);
+                int ry = panelTop + HEAD - Math.round(scroll[cats.indexOf(cat)]);
+                for (Line l : lines(cat)) {
+                    int h = lineH(l);
+                    if (my >= ry && my < ry + h) {
+                        found = l;
+                        break;
+                    }
+                    ry += h;
+                }
             }
             return new Hit(i, cat, found, x);
         }
         return null;
+    }
+
+    private void applySlide(double mx) {
+        float v = (float) Math.max(0, Math.min(1, (mx - (slideX + 58) - 3) / (SW - 6)));
+        if (sliding.kind() == SIZE) sliding.m().size = v;
+        else sliding.m().height = v;
     }
 
     private void cycle(Module m) {
@@ -247,7 +334,14 @@ public class ClickGuiScreen extends Screen {
         if (!right && event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
         Hit h = hit(mx, my);
         if (right) {
-            if (h != null && h.module() != null) cycle(h.module());
+            if (h != null && h.line() != null) cycle(h.line().m());
+            return true;
+        }
+        if (h != null && h.line() != null && (h.line().kind() == SIZE || h.line().kind() == HEIGHT)
+            && mx >= h.x() + 50 && mx < h.x() + CW - 4) {
+            sliding = h.line();
+            slideX = h.x();
+            applySlide(mx);
             return true;
         }
         pressing = true;
@@ -262,6 +356,10 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (sliding != null) {
+            applySlide(event.x());
+            return true;
+        }
         if (!pressing) return super.mouseDragged(event, dx, dy);
         double moveX = event.x() - pressX, moveY = event.y() - pressY;
         if (dragAxis == 0) {
@@ -278,6 +376,10 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (sliding != null) {
+            sliding = null;
+            Config.save();
+        }
         if (pressing) {
             pressing = false;
             if (dragAxis == 0) tap(pressX, pressY);
@@ -287,16 +389,37 @@ public class ClickGuiScreen extends Screen {
 
     private void tap(double mx, double my) {
         Hit h = hit(mx, my);
-        if (h == null || h.module() == null) return;
-        Module m = h.module();
-        if (m.modes.length > 0 && inside(mx, my, h.x() + CW - 46, panelTop, 22, height)) {
-            cycle(m);
-            return;
+        if (h == null || h.line() == null) return;
+        Line l = h.line();
+        Module m = l.m();
+        switch (l.kind()) {
+            case MAIN -> {
+                boolean dots = inside(mx, my, h.x() + CW - 46, panelTop, 22, height);
+                if (dots && expandable(m)) {
+                    if (!open.remove(m)) open.add(m);
+                    MainMenu.click(1.2f);
+                } else if (dots && m.modes.length > 0) {
+                    cycle(m);
+                } else {
+                    m.enabled = !m.enabled;
+                    MainMenu.click(m.enabled ? 1.25f : 0.9f);
+                    Hud.notify(m.title + (m.enabled ? " — включено" : " — выключено"));
+                    Config.save();
+                }
+            }
+            case MODE -> cycle(m);
+            case COLOR -> {
+                m.color = m.color + 1 >= Config.THEMES.length ? -1 : m.color + 1;
+                MainMenu.click(1.1f);
+                Config.save();
+            }
+            case SIZE, HEIGHT -> { }
+            default -> {
+                m.flagOn[l.kind()] = !m.flagOn[l.kind()];
+                MainMenu.click(m.flagOn[l.kind()] ? 1.25f : 0.9f);
+                Config.save();
+            }
         }
-        m.enabled = !m.enabled;
-        MainMenu.click(m.enabled ? 1.25f : 0.9f);
-        Hud.notify(m.title + (m.enabled ? " — включено" : " — выключено"));
-        Config.save();
     }
 
     @Override

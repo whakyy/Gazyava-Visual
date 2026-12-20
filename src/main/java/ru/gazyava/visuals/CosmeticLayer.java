@@ -50,7 +50,7 @@ public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
         if (state.isSpectator) return; // в невидимости косметика остаётся
         var player = playerOf(state);
         if (player == null) return;
-        if (Module.TEAM_ARMOR.enabled && Social.isTeammate(player)) teamArmor(pose, collector, light, player);
+        if (Module.TEAM.on(1) && Social.isTeammate(player)) teamArmor(pose, collector, light, player);
         var look = Share.of(player.getName().getString(), isSelf(state));
         if (look.isEmpty()) return;
         Body body = bodies.computeIfAbsent(state.id, id -> new Body());
@@ -171,7 +171,7 @@ public class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
         boolean legs = !p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS).isEmpty();
         boolean feet = !p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).isEmpty();
         if (!(head || chest || legs || feet)) return;
-        int base = Module.TEAM_ARMOR.color == -1 ? 0x55FF77 : Module.TEAM_ARMOR.color & 0xFFFFFF;
+        int base = Module.TEAM.color == -1 ? 0x55FF77 : Module.TEAM.color & 0xFFFFFF;
         int c = (0x99 << 24) | base;
         var m = getParentModel();
         final float e = 0.075f, l = 0.045f;

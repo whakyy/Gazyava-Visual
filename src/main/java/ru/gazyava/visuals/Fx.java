@@ -82,7 +82,7 @@ public final class Fx {
     static void render(GuiGraphicsExtractor graphics, Minecraft mc, float partial) {
         boolean body = !mc.options.getCameraType().isFirstPerson()
             && (Module.HALO.enabled || Module.AURA.enabled || Module.WINGS.enabled);
-        if (!body && !Module.TRAIL.enabled && !Module.TARGET_RING.enabled && !Module.ESP.enabled && !Module.TEAM_OUTLINE.enabled
+        if (!body && !Module.TRAIL.enabled && !Module.TARGET_RING.enabled && !Module.ESP.enabled && !Module.TEAM.on(0)
             && !Module.BLOCK_GLOW.enabled && !Module.AMBIENT.enabled && !Module.ARROW_TRAIL.enabled && More.emotes.isEmpty()
             && !Module.NAMETAGS.enabled && !Module.TOTEM_POP.enabled && !Module.MARKS.enabled
             && jumps.isEmpty() && hits.isEmpty() && pending.isEmpty() && numbers.isEmpty() && bursts.isEmpty()) {
@@ -158,7 +158,7 @@ public final class Fx {
         if (Module.MARKS.enabled && !Social.marks.isEmpty()) drawMarks(mc);
         if (Module.NAMETAGS.enabled) drawNametags(mc, partial);
         if (Module.ESP.enabled) drawEsp(mc, partial);
-        if (Module.TEAM_OUTLINE.enabled) drawTeam(mc, partial);
+        if (Module.TEAM.on(0)) drawTeam(mc, partial);
         drawMore(mc, partial, now, p, top);
         if (!numbers.isEmpty()) drawNumbers(mc, now);
 
@@ -347,8 +347,8 @@ public final class Fx {
 
     /** Контур тиммейтов (своя команда и друзья). Сквозь стены не показываем. */
     private static void drawTeam(Minecraft mc, float partial) {
-        style(Module.TEAM_OUTLINE, null);
-        boolean custom = Module.TEAM_OUTLINE.color != -1;
+        style(Module.TEAM, null);
+        boolean custom = Module.TEAM.color != -1;
         double maxDist = Module.LITE_FX.enabled ? 32 : 64;
         int shown = 0;
         for (var e : mc.level.players()) {
@@ -374,16 +374,16 @@ public final class Fx {
 
     /** Тип цели для стрелок: 0 не показываем, 1 игрок, 2 животное, 3 моб, 4 житель, 5 предмет. */
     private static int espKind(Entity e) {
-        if (e instanceof net.minecraft.world.entity.player.Player) return Module.ESP_PLAYERS.enabled ? 1 : 0;
-        if (e instanceof net.minecraft.world.entity.item.ItemEntity) return Module.ESP_ITEMS.enabled ? 5 : 0;
+        if (e instanceof net.minecraft.world.entity.player.Player) return Module.ESP.flagOn[0] ? 1 : 0;
+        if (e instanceof net.minecraft.world.entity.item.ItemEntity) return Module.ESP.flagOn[4] ? 5 : 0;
         if (!(e instanceof LivingEntity)) return 0;
         String path = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath();
         if (path.equals("armor_stand")) return 0;
-        if (path.equals("villager") || path.equals("wandering_trader")) return Module.ESP_NPC.enabled ? 4 : 0;
+        if (path.equals("villager") || path.equals("wandering_trader")) return Module.ESP.flagOn[3] ? 4 : 0;
         String category = e.getType().getCategory().name();
-        if (category.equals("MONSTER")) return Module.ESP_MOBS.enabled ? 3 : 0;
+        if (category.equals("MONSTER")) return Module.ESP.flagOn[2] ? 3 : 0;
         if (category.equals("MISC")) return 0;
-        return Module.ESP_ANIMALS.enabled ? 2 : 0;
+        return Module.ESP.flagOn[1] ? 2 : 0;
     }
 
     private static final int[] ESP_COLORS = {0, 0xFF2A2A, 0x4FC3FF, 0xFF9F2A, 0xC77DFF, 0xFFE14A};

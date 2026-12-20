@@ -37,8 +37,8 @@ public final class Swap {
         while (totemKey.consumeClick()) totem = true;
         while (elytraKey.consumeClick()) elytra = true;
         if (wait > 0) return;
-        if (totem && Module.SWAP_TOTEM.enabled) swapOffhand(mc, p);
-        else if (elytra && Module.SWAP_ELYTRA.enabled) swapElytra(mc, p);
+        if (totem && Module.SWAP.on(0)) swapOffhand(mc, p);
+        else if (elytra && Module.SWAP.on(1)) swapElytra(mc, p);
     }
 
     /** В левой руке тотем — кладём сферу, сфера или пусто — кладём тотем. */

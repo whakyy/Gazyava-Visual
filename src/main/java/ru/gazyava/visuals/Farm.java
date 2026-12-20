@@ -41,7 +41,7 @@ public final class Farm {
 
     public static void tick(Minecraft mc) {
         Player p = mc.player;
-        if (p == null || mc.level == null || mc.gameMode == null || !Module.AUTO_FARM.enabled || Compat.screen(mc) != null
+        if (p == null || mc.level == null || mc.gameMode == null || !Module.AUTO_FARM.enabled || Module.AUTO_FARM.mode != 0 || Compat.screen(mc) != null
             || Movement.eating()) return;
         if (cooldown-- > 0) return;
         double reach = Math.min(4.2, p.blockInteractionRange() - 0.4);
