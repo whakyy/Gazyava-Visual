@@ -75,7 +75,6 @@ public final class Farm {
             Item seed = seedFor(mc.level.getBlockState(harvest));
             if (seed != null) lastSeed = seed;
             mc.gameMode.startDestroyBlock(harvest, Direction.UP);
-            p.swing(InteractionHand.MAIN_HAND);
             cooldown = 2;
         } else if (plant != null) {
             BlockPos soil = plant.below();
@@ -85,7 +84,6 @@ public final class Farm {
             p.getInventory().setSelectedSlot(slot);
             mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(soil).add(0, 0.5, 0), Direction.UP, soil, false));
-            p.swing(InteractionHand.MAIN_HAND);
             p.getInventory().setSelectedSlot(prev);
             cooldown = 2;
         }
