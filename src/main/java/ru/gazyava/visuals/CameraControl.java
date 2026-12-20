@@ -24,7 +24,8 @@ public final class CameraControl {
         boolean held = Module.ZOOM.enabled && zoomKey.isDown() && Compat.screen(Minecraft.getInstance()) == null;
         float target = held ? ZOOMS[Module.ZOOM.mode] : 1f;
         long now = System.currentTimeMillis();
-        zoom += (target - zoom) * Math.min(1f, (now - zoomTime) / 80f);
+        float dt = Math.min(100, now - zoomTime); // экспоненциально: без рывков при любом FPS
+        zoom += (target - zoom) * (1f - (float) Math.exp(-dt / 70f));
         zoomTime = now;
         return zoom;
     }

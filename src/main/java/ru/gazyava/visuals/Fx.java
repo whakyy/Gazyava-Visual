@@ -402,7 +402,9 @@ public final class Fx {
                     }
                 }
             }
-            if (mode != 0) arrow(mc, pos.add(0, e.getBbHeight() / 2, 0), color, friend, dist,
+            // стрелки: чужие красные, друзья зелёные
+            int arrowColor = (Math.max(alpha, 190) << 24) | (friend ? 0x55FF77 : 0xFF2A2A);
+            if (mode != 0) arrow(mc, pos.add(0, e.getBbHeight() / 2, 0), arrowColor, friend, dist,
                 friend ? e.getName().getString() : null);
         }
         noStyle();

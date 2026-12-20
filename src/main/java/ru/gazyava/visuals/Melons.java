@@ -3,6 +3,8 @@ package ru.gazyava.visuals;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import ru.gazyava.visuals.mixin.GameModeAccessor;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Blocks;
@@ -50,12 +52,14 @@ public final class Melons {
         double dx = c.x - p.getX(), dz = c.z - p.getZ();
         float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90);
         float pitch = (float) -Math.toDegrees(Math.atan2(c.y - eye.y, Math.hypot(dx, dz)));
-        p.setYRot(yaw);
-        p.setXRot(Math.max(-60, Math.min(60, pitch)));
+        // камера плавно доворачивается, а не прыгает на цель
+        p.setYRot(p.getYRot() + clamp(Mth.wrapDegrees(yaw - p.getYRot()) * 0.22f, 14f));
+        p.setXRot(p.getXRot() + clamp((Math.max(-60, Math.min(60, pitch)) - p.getXRot()) * 0.22f, 10f));
         if (dist <= Math.min(4.2, p.blockInteractionRange() - 0.4)) {
             stopWalk(mc);
             int axe = axeSlot(p);
             if (axe >= 0) p.getInventory().setSelectedSlot(axe);
+            ((GameModeAccessor) mc.gameMode).gazyava$setDestroyDelay(0); // без паузы между арбузами
             mc.gameMode.startDestroyBlock(target, Direction.UP);
             mc.gameMode.continueDestroyBlock(target, Direction.UP);
             return;
@@ -91,6 +95,10 @@ public final class Melons {
                     }
                 }
         return best;
+    }
+
+    private static float clamp(float v, float max) {
+        return Math.max(-max, Math.min(max, v));
     }
 
     private static int axeSlot(Player p) {
