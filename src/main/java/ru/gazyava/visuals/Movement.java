@@ -2,53 +2,95 @@ package ru.gazyava.visuals;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
 
-/** Движение: автоспринт и автоеда. */
+/** Движение: автоспринт, автоеда и автоинвиз. */
 public final class Movement {
     private Movement() {}
 
-    /** Слот, в котором сейчас едим (-1 — не едим), прежний слот и сколько тиков едим. */
-    private static int eatSlot = -1, prevSlot, eatTicks, eatPause;
+    /** Слот, из которого сейчас пьём или едим (-1 — нет), прежний слот, тики и пауза. */
+    private static int useSlot = -1, prevSlot, useTicks, usePause;
+    /** Что используем: false еду, true зелье невидимости. */
+    private static boolean potion;
+    private static boolean hadInvis, pendingInvis;
 
-    /** Идёт автоеда: остальные автоматы на это время стоят. */
+    /** Идёт автоеда или автоинвиз: остальные автоматы на это время стоят. */
     public static boolean eating() {
-        return eatSlot >= 0;
+        return useSlot >= 0;
     }
 
     public static void tick(Minecraft mc) {
         Player p = mc.player;
         if (p == null) return;
-        eat(mc, p);
+        use(mc, p);
         if (!Module.AUTO_SPRINT.enabled) return;
         if (mc.options.keyUp.isDown() && !p.isUsingItem() && !p.horizontalCollision && p.getFoodData().getFoodLevel() > 6)
             p.setSprinting(true);
     }
 
-    private static void eat(Minecraft mc, Player p) {
-        boolean on = Module.AUTO_EAT.enabled && mc.level != null && Compat.screen(mc) == null && !p.isCreative() && !p.isSpectator();
-        if (eatSlot >= 0) {
-            eatTicks++;
-            boolean done = !on || (eatTicks > 6 && !p.isUsingItem()) || eatTicks > 90;
+    private static void use(Minecraft mc, Player p) {
+        boolean ready = mc.level != null && Compat.screen(mc) == null && !p.isSpectator();
+        if (useSlot >= 0) {
+            useTicks++;
+            boolean allowed = ready && (potion ? Module.AUTO_INVIS.enabled : Module.AUTO_EAT.enabled && !p.isCreative());
+            boolean done = !allowed || (useTicks > 6 && !p.isUsingItem()) || useTicks > 90;
             if (done) {
                 mc.options.keyUse.setDown(false);
                 p.getInventory().setSelectedSlot(prevSlot);
-                eatSlot = -1;
-                eatPause = 12;
+                useSlot = -1;
+                usePause = potion ? 80 : 12;
             } else {
-                p.getInventory().setSelectedSlot(eatSlot);
+                p.getInventory().setSelectedSlot(useSlot);
                 mc.options.keyUse.setDown(true);
             }
             return;
         }
-        if (eatPause > 0) eatPause--;
-        if (!on || eatPause > 0 || p.getFoodData().getFoodLevel() > 12) return;
+        if (!Module.AUTO_INVIS.enabled) {
+            hadInvis = false;
+            pendingInvis = false;
+        } else {
+            MobEffectInstance invis = p.getEffect(MobEffects.INVISIBILITY);
+            if (invis == null && hadInvis) pendingInvis = true; // кончилась сама
+            if (invis != null) pendingInvis = false;
+            hadInvis = invis != null;
+            if (usePause == 0 && ready && !p.isUsingItem()
+                && (pendingInvis || (invis != null && !invis.isInfiniteDuration() && invis.getDuration() <= 600))) {
+                int slot = invisSlot(p);
+                if (slot >= 0) {
+                    start(p, slot, true);
+                    return;
+                }
+            }
+        }
+        if (usePause > 0) usePause--;
+        if (!Module.AUTO_EAT.enabled || !ready || p.isCreative() || usePause > 0 || p.isUsingItem()
+            || p.getFoodData().getFoodLevel() > 12) return;
         int slot = foodSlot(p);
-        if (slot < 0) return;
+        if (slot >= 0) start(p, slot, false);
+    }
+
+    private static void start(Player p, int slot, boolean drinkPotion) {
         prevSlot = p.getInventory().getSelectedSlot();
-        eatSlot = slot;
-        eatTicks = 0;
+        useSlot = slot;
+        useTicks = 0;
+        potion = drinkPotion;
+        if (drinkPotion) pendingInvis = false;
+    }
+
+    /** Питьевое зелье с невидимостью на панели быстрого доступа. */
+    private static int invisSlot(Player p) {
+        for (int i = 0; i < 9; i++) {
+            var s = p.getInventory().getItem(i);
+            if (!s.is(Items.POTION)) continue;
+            var contents = s.get(DataComponents.POTION_CONTENTS);
+            if (contents == null) continue;
+            for (MobEffectInstance e : contents.getAllEffects())
+                if (e.getEffect().equals(MobEffects.INVISIBILITY)) return i;
+        }
+        return -1;
     }
 
     private static int foodSlot(Player p) {
