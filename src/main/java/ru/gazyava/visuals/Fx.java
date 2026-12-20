@@ -372,26 +372,50 @@ public final class Fx {
         noStyle();
     }
 
-    /** Контуры и линии к видимым целям. Сквозь стены не показываем. */
+    /** Тип цели для стрелок: 0 не показываем, 1 игрок, 2 животное, 3 моб, 4 житель, 5 предмет. */
+    private static int espKind(Entity e) {
+        if (e instanceof net.minecraft.world.entity.player.Player) return Module.ESP_PLAYERS.enabled ? 1 : 0;
+        if (e instanceof net.minecraft.world.entity.item.ItemEntity) return Module.ESP_ITEMS.enabled ? 5 : 0;
+        if (!(e instanceof LivingEntity)) return 0;
+        String path = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath();
+        if (path.equals("armor_stand")) return 0;
+        if (path.equals("villager") || path.equals("wandering_trader")) return Module.ESP_NPC.enabled ? 4 : 0;
+        String category = e.getType().getCategory().name();
+        if (category.equals("MONSTER")) return Module.ESP_MOBS.enabled ? 3 : 0;
+        if (category.equals("MISC")) return 0;
+        return Module.ESP_ANIMALS.enabled ? 2 : 0;
+    }
+
+    private static final int[] ESP_COLORS = {0, 0xFF2A2A, 0x4FC3FF, 0xFF9F2A, 0xC77DFF, 0xFFE14A};
+
+    /** Контуры и стрелки к целям. Игроков показываем только на виду (друзей и сквозь стены), остальных и сквозь стены. */
     private static void drawEsp(Minecraft mc, float partial) {
         style(Module.ESP, null);
         int mode = Module.ESP.mode;
-        int shown = 0;
-        double maxDist = Module.LITE_FX.enabled ? 24 : 40;
-        for (LivingEntity e : mc.level.getEntitiesOfClass(LivingEntity.class, mc.player.getBoundingBox().inflate(maxDist))) {
+        int shown = 0, items = 0;
+        double maxDist = Opt.ARROW_RANGE.range(16f, 96f);
+        if (Module.LITE_FX.enabled) maxDist = Math.min(maxDist, 24);
+        for (Entity e : mc.level.getEntitiesOfClass(Entity.class, mc.player.getBoundingBox().inflate(maxDist * 1.6))) {
             if (e == mc.player || e.isInvisible() || !e.isAlive()) continue;
-            boolean friend = e instanceof net.minecraft.world.entity.player.Player fp && Social.isFriend(fp.getName().getString());
+            int kind = espKind(e);
+            if (kind == 0) continue;
+            boolean friend = kind == 1 && Social.isFriend(e.getName().getString());
             boolean seen = mc.player.hasLineOfSight(e);
-            // друзей видно стрелкой и сквозь стены, чужих только на виду
-            if (!seen && !(friend && mode != 0)) continue;
-            if (++shown > 24) break;
+            // игроков: друзей видно стрелкой и сквозь стены, чужих только на виду
+            if (kind == 1 && !seen && !(friend && mode != 0)) continue;
+            if (kind == 5 && ++items > 8) continue;
+            if (++shown > 32) break;
             Vec3 pos = e.getPosition(partial);
             double dist = pos.distanceTo(mc.player.position());
-            if (dist > (friend ? maxDist * 1.6 : maxDist)) continue;
-            int alpha = (int) (235 * Math.max(friend ? 0.55 : 0.25, 1 - dist / (friend ? maxDist * 1.6 : maxDist)));
-            int color = e.hurtTime > 0 ? (alpha << 24) | 0xFFFFFF
-                : friend ? (Math.max(alpha, 200) << 24) | 0x55FF77 : Config.accent(alpha);
-            if (mode != 1 && seen) {
+            double limit = friend ? maxDist * 1.6 : kind == 5 ? Math.min(maxDist, 24) : maxDist;
+            if (dist > limit) continue;
+            int alpha = (int) (235 * Math.max(friend ? 0.55 : 0.25, 1 - dist / limit));
+            int rgb = friend ? 0x55FF77 : ESP_COLORS[kind];
+            boolean hurt = e instanceof LivingEntity living && living.hurtTime > 0;
+            int color = hurt ? (alpha << 24) | 0xFFFFFF
+                : friend ? (Math.max(alpha, 200) << 24) | 0x55FF77
+                : kind == 1 ? Config.accent(alpha) : (alpha << 24) | rgb;
+            if (mode != 1 && seen && kind != 5) {
                 var box = e.getBoundingBox().move(pos.subtract(e.position()));
                 double[] xs = {box.minX, box.maxX}, ys = {box.minY, box.maxY}, zs = {box.minZ, box.maxZ};
                 for (int i = 0; i < 2; i++) {
@@ -402,8 +426,7 @@ public final class Fx {
                     }
                 }
             }
-            // стрелки: чужие красные, друзья зелёные
-            int arrowColor = (Math.max(alpha, 190) << 24) | (friend ? 0x55FF77 : 0xFF2A2A);
+            int arrowColor = (Math.max(alpha, 190) << 24) | rgb;
             if (mode != 0) arrow(mc, pos.add(0, e.getBbHeight() / 2, 0), arrowColor, friend, dist,
                 friend ? e.getName().getString() : null);
         }
@@ -419,8 +442,8 @@ public final class Fx {
         dx /= len;
         dy /= len;
         float pulse = friend ? 1f + 0.18f * (float) Math.sin(System.currentTimeMillis() / 160.0) : 1f;
-        float size = (friend ? 11f : 7f) * scale * pulse * (float) Math.max(0.75, Math.min(1.25, 14 / Math.max(6, dist)));
-        float r = (friend ? 46f : 36f) * scale;
+        float size = (friend ? 11f : 7f) * scale * pulse * Opt.ARROW_SIZE.range(0.5f, 1.5f) * (float) Math.max(0.75, Math.min(1.25, 14 / Math.max(6, dist)));
+        float r = (friend ? 46f : 36f) * scale * Opt.ARROW_RADIUS.range(0.5f, 1.5f);
         float cx = sw / 2f, cy = sh / 2f;
         float tx = cx + dx * (r + size), ty = cy + dy * (r + size);
         float bx = cx + dx * r, by = cy + dy * r;

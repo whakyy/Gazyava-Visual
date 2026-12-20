@@ -49,6 +49,7 @@ public final class Hud {
         boolean edit = Layout.editing();
         if (Module.WATERMARK.enabled) watermark(g, mc);
         else island(g, mc);
+        if (Module.INFO_BAR.enabled) infoBar(g, mc);
         More.hud(g, mc, edit);
 
         LivingEntity target = mc.crosshairPickEntity instanceof LivingEntity living ? living : null;
@@ -283,6 +284,43 @@ public final class Hud {
         panel(g, x, y, tw, 20);
         round(g, x + 8, y + 7, 6, 6, Config.accent(255));
         g.text(mc.font, t(toast), x + 20, y + 6, TEXT, false);
+    }
+
+    /** Плашка по центру сверху: название сервера, ниже FPS, пинг, время и TPS (по настройке сервера). */
+    private static void infoBar(GuiGraphicsExtractor g, Minecraft mc) {
+        var net = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(mc.player.getUUID());
+        int ping = net == null ? 0 : net.getLatency();
+        float tps = mc.level == null ? 20f : mc.level.tickRateManager().tickrate();
+        String[] parts = {mc.getFps() + " FPS", ping + " ms", LocalTime.now().format(CLOCK), String.format(Locale.ROOT, "%.1f TPS", tps)};
+        int good = 0xFF7CE0A0, mid = 0xFFFFD060, bad = 0xFFFF6B6B;
+        int[] colors = {TEXT, ping < 80 ? good : ping < 160 ? mid : bad, TEXT, tps >= 19.5f ? good : mid};
+        int gap = 16, total = gap * (parts.length - 1);
+        int[] widths = new int[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            widths[i] = mc.font.width(t(parts[i]));
+            total += widths[i];
+        }
+        var server = mc.getCurrentServer();
+        Component banner = server == null ? null : t("Вы играете на " + server.name + "!");
+        int width = Math.max(total + 22, banner == null ? 0 : mc.font.width(banner) + 22);
+        int height = banner == null ? 18 : 32;
+        int[] at = Layout.INFO.place(g, width, height);
+        panel(g, at[0], at[1], width, height);
+        int y = at[1] + 5;
+        if (banner != null) {
+            g.text(mc.font, banner, at[0] + (width - mc.font.width(banner)) / 2, y, Config.accent(255), false);
+            g.fill(at[0] + 12, at[1] + 16, at[0] + width - 12, at[1] + 17, Config.accent(110));
+            y += 14;
+        }
+        int x = at[0] + (width - total) / 2;
+        for (int i = 0; i < parts.length; i++) {
+            g.text(mc.font, t(parts[i]), x, y, colors[i], false);
+            x += widths[i];
+            if (i < parts.length - 1) {
+                g.fill(x + gap / 2, y, x + gap / 2 + 1, y + 8, 0x40FFFFFF);
+                x += gap;
+            }
+        }
     }
 
     /** Без ватермарки: только песня и её текст. */

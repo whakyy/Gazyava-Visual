@@ -48,6 +48,10 @@ public final class Melons {
             if (!Module.AUTO_MELON.enabled) laneSet = false;
             return;
         }
+        if (Movement.eating()) { // пока едим, не ходим и не бьём
+            release(mc);
+            return;
+        }
         ((GameModeAccessor) mc.gameMode).gazyava$setDestroyDelay(0); // без паузы между блоками
         long now = System.currentTimeMillis();
         skip.values().removeIf(t -> now > t);
