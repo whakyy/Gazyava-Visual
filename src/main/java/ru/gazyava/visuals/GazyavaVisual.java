@@ -70,6 +70,7 @@ public class GazyavaVisual implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(Movement::tick);
         ClientTickEvents.END_CLIENT_TICK.register(Swap::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(Farm::tick);
 
         HudElementRegistry.addLast(id("hud"), Hud::render);
         HudElementRegistry.addLast(id("youtube"), (graphics, delta) -> {
