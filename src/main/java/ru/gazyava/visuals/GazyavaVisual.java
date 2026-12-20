@@ -133,7 +133,7 @@ public class GazyavaVisual implements ClientModInitializer {
                     && Compat.screen(client) instanceof PauseScreen pause && pause.showsPauseMenu())
                 Compat.setScreen(client, new PauseMenu());
             while (menu.consumeClick()) {
-                if (Compat.screen(client) == null) Compat.setScreen(client, new MenuScreen());
+                if (Compat.screen(client) == null) Compat.setScreen(client, ClickGuiScreen.create(null));
             }
             Boost.tick(client);
             Effects.tick(client);

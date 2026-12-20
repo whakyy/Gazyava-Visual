@@ -149,7 +149,7 @@ public class MainMenu extends Screen {
                     case 0 -> Compat.setScreen(minecraft, new WorldsScreen(this));
                     case 1 -> Compat.setScreen(minecraft, new ServersScreen(this));
                     case 2 -> Compat.setScreen(minecraft, new GamesScreen(this));
-                    case 3 -> Compat.setScreen(minecraft, new MenuScreen(this));
+                    case 3 -> Compat.setScreen(minecraft, ClickGuiScreen.create(this));
                     case 4 -> Compat.setScreen(minecraft, new StoreScreen(this));
                     case 5 -> Compat.setScreen(minecraft, Compat.options(this, minecraft, false));
                     case 6 -> {

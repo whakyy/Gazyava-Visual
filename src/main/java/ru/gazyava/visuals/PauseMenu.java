@@ -72,7 +72,7 @@ public class PauseMenu extends Screen {
                 MainMenu.click(1f);
                 switch (i) {
                     case 0 -> onClose();
-                    case 1 -> Compat.setScreen(minecraft, new MenuScreen(this));
+                    case 1 -> Compat.setScreen(minecraft, ClickGuiScreen.create(this));
                     case 2 -> Compat.setScreen(minecraft, new GamesScreen(this));
                     case 3 -> Compat.setScreen(minecraft, Compat.options(this, minecraft, true));
                     case 4 -> {

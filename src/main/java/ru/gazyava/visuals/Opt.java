@@ -15,6 +15,7 @@ public enum Opt {
     SOUNDS("Звуки меню", false, 1f),
     TOASTS("Уведомления", false, 1f),
     BLUR("Размытие фона (стекло)", false, 1f),
+    COLUMN_MENU("Меню колонками (как в клиентах)", false, 1f),
     ARROW_SIZE("Стрелки: размер", true, 0.5f),
     ARROW_RADIUS("Стрелки: радиус от прицела", true, 0.5f),
     ARROW_RANGE("Стрелки: дальность", true, 0.3f);
