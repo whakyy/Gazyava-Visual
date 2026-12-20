@@ -1,0 +1,21 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mc: ['26.3', '26.1.2', '1.21.11']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 25 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '9.6.0' }
+      - run: gradle compileJava -q -Pmc=${{ matrix.mc }} || true
+      - run: |
+          for F in $(find /home/runner/.gradle/caches/fabric-loom -name 'minecraft-client*.jar' -o -name 'minecraft-merged*.jar' | head -6); do
+            echo "== $F"
+            javap -cp $F -p net.minecraft.client.multiplayer.MultiPlayerGameMode 2>&1 | grep -iE 'destroyDelay|class '
+          done
