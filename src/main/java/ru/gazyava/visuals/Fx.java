@@ -443,7 +443,7 @@ public final class Fx {
         for (Spawners.Hit h : Spawners.found) {
             if (++n > (Module.LITE_FX.enabled ? 8 : 24)) break;
             int rgb = h.trial() ? 0xFF9F2A : 0xB070FF;
-            int alpha = (int) (235 * Math.max(0.35, 1 - h.dist() / Spawners.radius()));
+            int alpha = (int) ((h.live() ? 235 : 150) * Math.max(0.35, 1 - h.dist() / Spawners.radius()));
             int color = (alpha << 24) | rgb;
             var c = h.pos();
             if (boxes) {
@@ -457,7 +457,7 @@ public final class Fx {
                 }
                 float[] p = project(Spawners.center(c).add(0, 0.9, 0));
                 if (p != null) {
-                    var text = net.minecraft.network.chat.Component.literal((h.trial() ? "испыт. " : "спавнер ") + Math.round(h.dist()) + "м");
+                    var text = net.minecraft.network.chat.Component.literal((h.trial() ? "испыт. " : "спавнер ") + Math.round(h.dist()) + "м" + (h.live() ? "" : " ~"));
                     g.pose().pushMatrix();
                     g.pose().translate(p[0], p[1]);
                     g.pose().scale(scale * 0.8f, scale * 0.8f);

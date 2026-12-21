@@ -12,57 +12,125 @@ import net.minecraft.world.phys.Vec3;
 
 /** Спавнеры вокруг: поиск среди загруженных чанков (то, что прислал сервер), контуры, стрелки и плашка-трекер. */
 final class Spawners {
-    record Hit(BlockPos pos, boolean trial, double dist) {}
+    record Hit(BlockPos pos, boolean trial, double dist, boolean live) {}
 
     /** Ближайшие первыми. */
     static final List<Hit> found = new ArrayList<>();
-    private static long lastScan;
+    /** Память: спавнеры, которые уже видели (позиция → испытательный). Показываем и там, где чанк уже выгружен. */
+    private static final java.util.Map<Long, Boolean> memory = new java.util.HashMap<>();
+    private static final java.nio.file.Path FILE = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("gazyavavisual-spawners.txt");
+    private static String world;
+    private static long lastScan, lastSave;
+    private static boolean dirty;
 
     static int radius() { return Math.round(Opt.SPAWNER_RADIUS.range(64f, 256f)); }
 
-    /** Пересчёт раз в 0.5 с: дёшево даже на 256 блоков. */
+    private static String worldKey(Minecraft mc) {
+        var s = mc.getCurrentServer();
+        return (s == null ? "single" : s.ip) + "|" + mc.level.dimension();
+    }
+
+    private static void load() {
+        memory.clear();
+        try {
+            if (!java.nio.file.Files.exists(FILE)) return;
+            for (String line : java.nio.file.Files.readAllLines(FILE)) {
+                int i = line.lastIndexOf('|');
+                int j = line.lastIndexOf('|', i - 1);
+                if (j < 0 || !line.substring(0, j).equals(world)) continue;
+                memory.put(Long.parseLong(line.substring(j + 1, i)), line.endsWith("|1"));
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static void save() {
+        dirty = false;
+        try {
+            List<String> keep = new ArrayList<>();
+            if (java.nio.file.Files.exists(FILE))
+                for (String line : java.nio.file.Files.readAllLines(FILE)) {
+                    int i = line.lastIndexOf('|');
+                    int j = i < 1 ? -1 : line.lastIndexOf('|', i - 1);
+                    if (j >= 0 && !line.substring(0, j).equals(world)) keep.add(line);
+                }
+            for (var e : memory.entrySet()) keep.add(world + "|" + e.getKey() + "|" + (e.getValue() ? 1 : 0));
+            java.nio.file.Files.write(FILE, keep);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Пересчёт раз в 0.5 с. Загруженные чанки обновляют память, выгруженные остаются из неё. */
     static void scan(Minecraft mc) {
         long now = System.currentTimeMillis();
         if (now - lastScan < 500) return;
         lastScan = now;
         found.clear();
         if (mc.level == null || mc.player == null) return;
+        String key = worldKey(mc);
+        if (!key.equals(world)) {
+            if (dirty && world != null) save();
+            world = key;
+            load();
+        }
         int r = radius();
         double r2 = (double) r * r;
         var me = mc.player.position();
         int cx = mc.player.blockPosition().getX() >> 4, cz = mc.player.blockPosition().getZ() >> 4;
         int cr = r / 16 + 1;
+        java.util.Set<Long> loaded = new java.util.HashSet<>();
+        java.util.Set<Long> live = new java.util.HashSet<>();
         for (int x = cx - cr; x <= cx + cr; x++) {
             for (int z = cz - cr; z <= cz + cr; z++) {
                 LevelChunk chunk = mc.level.getChunkSource().getChunkNow(x, z);
                 if (chunk == null) continue;
+                loaded.add(((long) x << 32) | (z & 0xFFFFFFFFL));
                 for (var be : chunk.getBlockEntities().values()) {
                     var state = be.getBlockState();
                     boolean spawner = state.is(Blocks.SPAWNER), trial = state.is(Blocks.TRIAL_SPAWNER);
                     if (!spawner && !trial) continue;
-                    BlockPos p = be.getBlockPos();
-                    double d2 = center(p).distanceToSqr(me);
-                    if (d2 <= r2) found.add(new Hit(p.immutable(), trial, Math.sqrt(d2)));
+                    long p = be.getBlockPos().asLong();
+                    live.add(p);
+                    if (!Boolean.valueOf(trial).equals(memory.put(p, trial))) dirty = true;
                 }
             }
         }
+        // сломанные спавнеры в загруженных чанках забываем
+        if (memory.keySet().removeIf(p -> {
+            BlockPos b = BlockPos.of(p);
+            return !live.contains(p) && loaded.contains(((long) (b.getX() >> 4) << 32) | ((b.getZ() >> 4) & 0xFFFFFFFFL));
+        })) dirty = true;
+        for (var e : memory.entrySet()) {
+            BlockPos p = BlockPos.of(e.getKey());
+            double d2 = center(p).distanceToSqr(me);
+            if (d2 <= r2) found.add(new Hit(p, e.getValue(), Math.sqrt(d2), live.contains(e.getKey())));
+        }
         found.sort((a, b) -> Double.compare(a.dist, b.dist));
+        if (dirty && now - lastSave > 5000) {
+            lastSave = now;
+            save();
+        }
     }
 
     static Vec3 center(BlockPos p) { return new Vec3(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5); }
 
-    static void clear() { found.clear(); lastScan = 0; }
+    static void clear() {
+        if (dirty && world != null) save();
+        found.clear();
+        lastScan = 0;
+        world = null;
+    }
 
     /** Трекер: сколько найдено и пять ближайших с координатами. */
     static void hud(GuiGraphicsExtractor g, Minecraft mc, boolean edit) {
         if (!Module.SPAWNER_ESP.on(2) || mc.player == null) return;
         scan(mc);
         List<String> rows = new ArrayList<>();
-        rows.add("Спавнеры: " + found.size() + "   радиус " + radius());
+        rows.add("Спавнеры: " + found.size() + "   радиус " + radius() + "  (в памяти)");
         for (int i = 0; i < Math.min(5, found.size()); i++) {
             Hit h = found.get(i);
             rows.add(Math.round(h.dist) + "м  " + dir(mc, h.pos) + "  " + h.pos.getX() + " " + h.pos.getY() + " " + h.pos.getZ()
-                + (h.trial ? "  (испыт.)" : ""));
+                + (h.trial ? "  (испыт.)" : "") + (h.live ? "" : "  ~"));
         }
         if (found.isEmpty() && edit) rows.add("120м  С  100 64 -200");
         int w = 0;
