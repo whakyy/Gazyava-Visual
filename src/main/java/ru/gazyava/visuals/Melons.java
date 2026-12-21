@@ -137,25 +137,40 @@ public final class Melons {
             aim = drop.position().add(0, 0.2, 0);
         } else if (block != null) {
             aim = findAim(mc, p, eye, block, reach);
+            // вплотную и ничего не видно: целимся прямо в центр арбуза
+            if (aim == null && eye.distanceTo(Vec3.atCenterOf(block)) < 2.6) aim = Vec3.atCenterOf(block);
             mining = aim != null;
         }
 
         if (mining) {
-            // стоим и бьём, пока перекрестие именно на арбузе
+            // бьём на ходу: не встаём, пока арбуз не вплотную; перекрестие должно быть именно на арбузе
             lookAt(p, eye, aim);
-            walk(mc, false, false, false);
-            moving = false;
             int axe = axeSlot(p);
             if (axe >= 0 && p.getInventory().getSelectedSlot() != axe) p.getInventory().setSelectedSlot(axe);
             boolean onMelon = mc.hitResult instanceof BlockHitResult bh
                 && bh.getType() == HitResult.Type.BLOCK
                 && mc.level.getBlockState(bh.getBlockPos()).is(Blocks.MELON);
             press(mc, onMelon);
+            double ahead = fwd(block.getX() + 0.5, block.getZ() + 0.5, p);
+            double off = perp(p.getX(), p.getZ()) - (laneCoord + 0.5);
+            boolean forward = ahead > 1.4 && Math.abs(off) < 1.0;
+            boolean sprint = forward && p.getFoodData().getFoodLevel() > 6;
+            walk(mc, forward, sprint, forward && p.horizontalCollision && frontMelon(mc, p) == null);
+            moving = forward;
             aimWait = onMelon ? 0 : aimWait + 1;
-            if (aimWait > 50) giveUp(now);
+            if (aimWait > 60) giveUp(now);
             return;
         }
         press(mc, false);
+        if (drop == null && p.horizontalCollision) { // уткнулись в арбуз: он важнее пропущенных, бьём его
+            BlockPos fm = frontMelon(mc, p);
+            if (fm != null && !fm.equals(block)) {
+                skip.remove(fm);
+                block = fm;
+                aimWait = 0;
+                return;
+            }
+        }
 
         float yaw, pitch;
         boolean freeWalk = false;
@@ -177,17 +192,26 @@ public final class Melons {
             pitch = 15f;
         }
         turn(p, yaw, pitch, freeWalk);
-        boolean aligned = Math.abs(Mth.wrapDegrees(yaw - p.getYRot())) < 8f;
+        boolean aligned = Math.abs(Mth.wrapDegrees(yaw - p.getYRot())) < 25f;
         double dist = drop != null ? eye.distanceTo(aim) : block != null ? eye.distanceTo(Vec3.atCenterOf(block)) : 99;
         boolean sprint = dist > 6 && p.getFoodData().getFoodLevel() > 6;
         if (jumpTicks > 0) jumpTicks--;
-        boolean jump = aligned && (p.horizontalCollision || jumpTicks > 0);
+        boolean jump = aligned && (p.horizontalCollision || jumpTicks > 0) && frontMelon(mc, p) == null;
         walk(mc, aligned, sprint, jump);
         moving = aligned;
         if (moving && ++stuckTicks >= 12) {
             if (p.position().distanceTo(lastPos) < 0.5) {
                 jumpTicks = 12;
-                if (++stuckCount > 3) giveUp(now);
+                if (++stuckCount > 3) {
+                    BlockPos fm = frontMelon(mc, p);
+                    if (fm != null) { // арбуз прямо перед нами: ломаем его, а не бросаем
+                        skip.remove(fm);
+                        block = fm;
+                        drop = null;
+                        stuckCount = 0;
+                        aimWait = 0;
+                    } else giveUp(now);
+                }
             } else stuckCount = 0;
             lastPos = p.position();
             stuckTicks = 0;
@@ -327,13 +351,29 @@ public final class Melons {
         turn(p, yawOf(dx, dz), Mth.clamp(pitch, -85f, 85f), true);
     }
 
-    /** Камера плавно, как рукой; при ходьбе по полосе без дрожания, чтобы шли ровно. */
+    private static float yawVel, pitchVel;
+
+    /** Камера как рукой: скорость разгоняется и гасится плавно (без рывков и перелёта); шум почти незаметный. */
     private static void turn(Player p, float yaw, float pitch, boolean jitter) {
         float dyaw = Mth.wrapDegrees(yaw - p.getYRot()), dpitch = pitch - p.getXRot();
+        float wantY = Mth.clamp(dyaw * 0.2f, -12f, 12f), wantP = Mth.clamp(dpitch * 0.2f, -8f, 8f);
+        yawVel += (wantY - yawVel) * 0.5f;
+        pitchVel += (wantP - pitchVel) * 0.5f;
         var rnd = ThreadLocalRandom.current();
-        float k = 0.28f;
-        p.setYRot(p.getYRot() + Mth.clamp(dyaw * k, -22f, 22f) + (jitter ? (float) (rnd.nextGaussian() * 0.12) : 0f));
-        p.setXRot(p.getXRot() + Mth.clamp(dpitch * k, -14f, 14f) + (jitter ? (float) (rnd.nextGaussian() * 0.08) : 0f));
+        float ny = jitter ? (float) (rnd.nextGaussian() * 0.04) : 0f, np = jitter ? (float) (rnd.nextGaussian() * 0.03) : 0f;
+        p.setYRot(p.getYRot() + yawVel + ny);
+        p.setXRot(Mth.clamp(p.getXRot() + pitchVel + np, -90f, 90f));
+    }
+
+    /** Арбуз прямо на пути: на уровне ног или головы в одном-двух блоках впереди по полосе. */
+    private static BlockPos frontMelon(Minecraft mc, Player p) {
+        BlockPos b = p.blockPosition();
+        for (int k = 1; k <= 2; k++)
+            for (int dy = 0; dy <= 1; dy++) {
+                BlockPos pos = b.offset(stepX * k, dy, stepZ * k);
+                if (mc.level.getBlockState(pos).is(Blocks.MELON)) return pos;
+            }
+        return null;
     }
 
     /** Только вперёд, бег и прыжок. Без боковых шагов. Клавиши трогаем только если сами их держали. */
@@ -370,6 +410,8 @@ public final class Melons {
             o.keyJump.setDown(false);
         }
         moving = false;
+        yawVel = 0f;
+        pitchVel = 0f;
     }
 
     private static void giveUp(long now) {
