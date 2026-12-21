@@ -29,6 +29,7 @@ public class ClickGuiScreen extends Screen {
     private float hscroll;
     private EditBox search;
     private long lastFrame = System.currentTimeMillis();
+    private final long openedAt = System.currentTimeMillis();
     private int panelH, panelTop;
     private Module hovered;
     private final Set<Module> open = new HashSet<>();
@@ -169,8 +170,9 @@ public class ClickGuiScreen extends Screen {
             Ui.bg(g, width, height, false);
         } else {
             if (Opt.BLUR.on()) super.extractBackground(g, mouseX, mouseY, delta);
-            g.fillGradient(0, 0, width, height, 0x38000000, 0x78000000);
-            Ui.orbs(g, width, height, 0.4f);
+            float bp = Math.min(1f, (System.currentTimeMillis() - openedAt) / 260f);
+            g.fillGradient(0, 0, width, height, Ui.alpha(0x38000000, bp), Ui.alpha(0x78000000, bp));
+            Ui.orbs(g, width, height, 0.4f * bp);
         }
     }
 
@@ -189,6 +191,13 @@ public class ClickGuiScreen extends Screen {
             List<Line> list = lines(cat);
             int x = colX(i, n), top = panelTop;
             if (x + CW < 0 || x > width) continue;
+            // колонки выезжают сверху по очереди с лёгким отскоком
+            float e = Ui.easeBack(Math.max(0f, Math.min(1f, (now - openedAt - i * 45L) / 360f)));
+            float pcx = x + CW / 2f, pcy = top + panelH / 2f;
+            g.pose().pushMatrix();
+            g.pose().translate(pcx, pcy - (1f - e) * 30f);
+            g.pose().scale(0.86f + 0.14f * e, 0.86f + 0.14f * e);
+            g.pose().translate(-pcx, -pcy);
             int ci = cats.indexOf(cat);
             scroll[ci] = Math.max(0, Math.min(maxScroll(cat), scroll[ci]));
             Hud.round(g, x - 1, top - 1, CW + 2, panelH + 2, 0x1CFFFFFF);
@@ -212,6 +221,7 @@ public class ClickGuiScreen extends Screen {
                 ry += h;
             }
             g.disableScissor();
+            g.pose().popMatrix();
         }
         String desc = "Misery Client";
         if (hovered != null) {

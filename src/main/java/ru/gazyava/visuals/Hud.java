@@ -26,7 +26,34 @@ public final class Hud {
         .toArray(Style[]::new);
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
 
+    private static long introAt, lastRender;
+    /** Насколько проявлен элемент HUD сейчас (1 — полностью). */
+    static float fade = 1f;
+
+    static int fadeC(int color) { return fade >= 1f ? color : Ui.alpha(color, fade); }
+
+    /** Прогресс появления HUD, 0..1, с задержкой в миллисекундах; в правке HUD и без анимации всегда 1. */
+    static float intro(float delayMs) {
+        if (!Opt.HUD_INTRO.on() || Layout.editing()) return 1f;
+        float t = (System.currentTimeMillis() - introAt - delayMs) / 520f;
+        if (t >= 1f) return 1f;
+        t = Math.max(0f, t);
+        return 1f - (1f - t) * (1f - t) * (1f - t);
+    }
+
     public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
+        if (Minecraft.getInstance().player == null) return;
+        long now = System.currentTimeMillis();
+        if (now - lastRender > 600) introAt = now; // HUD появился заново: вход в мир, снова включили F1
+        lastRender = now;
+        try {
+            renderHud(g, delta);
+        } finally {
+            fade = 1f;
+        }
+    }
+
+    private static void renderHud(GuiGraphicsExtractor g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         int w = g.guiWidth(), h = g.guiHeight();
@@ -62,8 +89,8 @@ public final class Hud {
             String name = target.getName().getString();
             while (!name.isEmpty() && mc.font.width(t(name)) > 70) name = name.substring(0, name.length() - 1);
             panel(g, x, y, 124, 30);
-            g.text(mc.font, t(name), x + 8, y + 7, TEXT, true);
-            g.text(mc.font, hp, x + 116 - mc.font.width(hp), y + 7, MUTED, true);
+            g.text(mc.font, t(name), x + 8, y + 7, fadeC(TEXT), true);
+            g.text(mc.font, hp, x + 116 - mc.font.width(hp), y + 7, fadeC(MUTED), true);
             g.fill(x + 8, y + 21, x + 116, y + 23, 0x30FFFFFF);
             // белый «шлейф» показывает только что снятое здоровье
             long now = System.currentTimeMillis();
@@ -97,8 +124,8 @@ public final class Hud {
                 int y = at[1];
                 for (String[] r : rows) {
                     panel(g, at[0], y, pw, 15);
-                    g.text(mc.font, t(r[0]), at[0] + 7, y + 3, TEXT, true);
-                    g.text(mc.font, t(r[1]), at[0] + pw - 7 - mc.font.width(t(r[1])), y + 3, MUTED, true);
+                    g.text(mc.font, t(r[0]), at[0] + 7, y + 3, fadeC(TEXT), true);
+                    g.text(mc.font, t(r[1]), at[0] + pw - 7 - mc.font.width(t(r[1])), y + 3, fadeC(MUTED), true);
                     y += 17;
                 }
             }
@@ -115,7 +142,7 @@ public final class Hud {
                 int[] at = Layout.ARMOR.place(g, 61, Math.max(1, items.size()) * 22 - 2);
                 if (items.isEmpty()) {
                     panel(g, at[0], at[1], 61, 20);
-                    g.text(mc.font, t("Броня"), at[0] + 8, at[1] + 6, MUTED, true);
+                    g.text(mc.font, t("Броня"), at[0] + 8, at[1] + 6, fadeC(MUTED), true);
                 }
                 int y = at[1];
                 for (ItemStack stack : items) {
@@ -123,7 +150,7 @@ public final class Hud {
                         ? String.valueOf(stack.getMaxDamage() - stack.getDamageValue()) : "x" + stack.getCount();
                     panel(g, at[0], y, 61, 20);
                     g.item(stack, at[0] + 3, y + 2);
-                    g.text(mc.font, t(info), at[0] + 23, y + 5, TEXT, true);
+                    g.text(mc.font, t(info), at[0] + 23, y + 5, fadeC(TEXT), true);
                     y += 22;
                 }
             }
@@ -140,7 +167,7 @@ public final class Hud {
                 int px = at[0] + 80 + Math.round(diff);
                 if (i % 3 == 0) {
                     Component c = t(sides[i / 3]);
-                    g.text(mc.font, c, px - mc.font.width(c) / 2, at[1] + 4, i % 6 == 0 ? TEXT : MUTED, true);
+                    g.text(mc.font, c, px - mc.font.width(c) / 2, at[1] + 4, fadeC(i % 6 == 0 ? TEXT : MUTED), true);
                 } else g.fill(px, at[1] + 7, px + 1, at[1] + 11, 0x60FFFFFF);
             }
             g.fill(at[0] + 80, at[1] + 15, at[0] + 81, at[1] + 18, Config.accent(255));
@@ -174,14 +201,14 @@ public final class Hud {
                 g.pose().popMatrix();
             }
             if (spin) g.pose().popMatrix();
-            g.text(mc.font, t("x" + count), at[0] + 23, at[1] + 5, TEXT, true);
+            g.text(mc.font, t("x" + count), at[0] + 23, at[1] + 5, fadeC(TEXT), true);
         }
         if (Module.COMBO.enabled && (Effects.combo > 0 || edit)) {
             Component c = t("Комбо x" + Effects.combo);
             int cw = mc.font.width(c) + 16;
             int[] at = Layout.COMBO.place(g, cw, 18);
             panel(g, at[0], at[1], cw, 18);
-            g.text(mc.font, c, at[0] + 8, at[1] + 4, TEXT, true);
+            g.text(mc.font, c, at[0] + 8, at[1] + 4, fadeC(TEXT), true);
         }
         if (Module.KILLFEED.enabled && (!Extras.feed.isEmpty() || edit)) {
             List<Extras.Line> lines = Extras.feed.isEmpty() ? List.of(new Extras.Line("−4.5  Игрок", 0xFFC947, 0), new Extras.Line("☠ Игрок", 0xFF5566, 0)) : Extras.feed;
@@ -191,7 +218,7 @@ public final class Hud {
             for (int i = 0; i < lines.size(); i++) {
                 Extras.Line l = lines.get(i);
                 panel(g, at[0], at[1] + i * 13, fw, 12);
-                g.text(mc.font, t(l.text()), at[0] + 6, at[1] + i * 13 + 2, 0xFF000000 | l.color(), true);
+                g.text(mc.font, t(l.text()), at[0] + 6, at[1] + i * 13 + 2, fadeC(0xFF000000 | l.color()), true);
             }
         }
         More.over(g, mc);
@@ -248,7 +275,7 @@ public final class Hud {
                 Component c = t("Почти сломано: " + worst.getHoverName().getString());
                 int cw = mc.font.width(c) + 16;
                 panel(g, (w - cw) / 2, h - 78, cw, 18);
-                g.text(mc.font, c, (w - cw) / 2 + 8, h - 74, 0xFFFF8A8A, true);
+                g.text(mc.font, c, (w - cw) / 2 + 8, h - 74, fadeC(0xFFFF8A8A), true);
             }
         }
         if (Module.SCOPE.enabled && mc.player.isScoping() && mc.options.getCameraType().isFirstPerson()) {
@@ -283,7 +310,7 @@ public final class Hud {
         if (!Module.LITE_FX.enabled) Ui.glow(g, x + tw / 2f, y + 10, tw * 0.7f, Ui.alpha(Ui.soft(), 0.22f * ease));
         panel(g, x, y, tw, 20);
         round(g, x + 8, y + 7, 6, 6, Config.accent(255));
-        g.text(mc.font, t(toast), x + 20, y + 6, TEXT, true);
+        g.text(mc.font, t(toast), x + 20, y + 6, fadeC(TEXT), true);
     }
 
     /** Плашка по центру сверху: название сервера, ниже FPS, пинг, время и TPS (по настройке сервера). */
@@ -308,13 +335,13 @@ public final class Hud {
         panel(g, at[0], at[1], width, height);
         int y = at[1] + 5;
         if (banner != null) {
-            g.text(mc.font, banner, at[0] + (width - mc.font.width(banner)) / 2, y, Config.accent(255), true);
+            g.text(mc.font, banner, at[0] + (width - mc.font.width(banner)) / 2, y, fadeC(Config.accent(255)), true);
             g.fill(at[0] + 12, at[1] + 16, at[0] + width - 12, at[1] + 17, Config.accent(110));
             y += 14;
         }
         int x = at[0] + (width - total) / 2;
         for (int i = 0; i < parts.length; i++) {
-            g.text(mc.font, t(parts[i]), x, y, colors[i], true);
+            g.text(mc.font, t(parts[i]), x, y, fadeC(colors[i]), true);
             x += widths[i];
             if (i < parts.length - 1) {
                 g.fill(x + gap / 2, y, x + gap / 2 + 1, y + 8, 0x40FFFFFF);
@@ -356,8 +383,8 @@ public final class Hud {
         panel(g, at[0], at[1], width, 30 + music);
         MusicBar.draw(g, mc.font, at[0], at[1] + 30, width, music);
         logo(g, at[0] + 6, at[1] + 4, 36, 22);
-        g.text(mc.font, top, at[0] + 48, at[1] + 5, TEXT, true);
-        g.text(mc.font, bottom, at[0] + 48, at[1] + 17, MUTED, true);
+        g.text(mc.font, top, at[0] + 48, at[1] + 5, fadeC(TEXT), true);
+        g.text(mc.font, bottom, at[0] + 48, at[1] + 17, fadeC(MUTED), true);
     }
 
     /** Поддерживаемые размеры: 36x22, 30x18, 110x68. */
@@ -485,7 +512,7 @@ public final class Hud {
     }
 
     static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        float dens = Opt.OPACITY.range(0.10f, 0.70f); // прозрачное стекло: чем меньше, тем прозрачнее
+        float dens = Opt.OPACITY.range(0.10f, 0.70f) * fade; // прозрачное стекло: чем меньше, тем прозрачнее
         int acc = Ui.soft() & 0xFFFFFF;
         boolean full = !Module.LITE_FX.enabled;
         int dark = mix(0xFF0E0F18, 0xFF000000 | acc, 0.10f) & 0xFFFFFF;

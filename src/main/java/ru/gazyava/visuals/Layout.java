@@ -58,7 +58,13 @@ public enum Layout {
             g.fill(x - 2, y - 1, x - 1, y + h + 1, c);
             g.fill(x + w + 1, y - 1, x + w + 2, y + h + 1, c);
         }
-        return new int[] {x, y};
+        float e = Hud.intro(fy * 160f + fx * 60f);
+        Hud.fade = 0.25f + 0.75f * e;
+        if (e >= 1f) return new int[] {x, y};
+        // выезжает от края: верхние сверху, нижние снизу, боковые сбоку
+        int dx = Math.round((fx < 0.3f ? -1 : fx > 0.7f ? 1 : 0) * (1f - e) * 36f);
+        int dy = Math.round((fy < 0.5f ? -1 : 1) * (1f - e) * 22f);
+        return new int[] {x + dx, y + dy};
     }
 
     private static float clamp(float v) {

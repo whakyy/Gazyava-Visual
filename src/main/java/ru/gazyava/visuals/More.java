@@ -72,7 +72,7 @@ public final class More {
         int w = mc.font.width(c) + 16;
         int[] at = l.place(g, w, 18);
         Hud.panel(g, at[0], at[1], w, 18);
-        g.text(mc.font, c, at[0] + 8, at[1] + 4, color, true);
+        g.text(mc.font, c, at[0] + 8, at[1] + 4, Hud.fadeC(color), true);
     }
 
     static void hud(GuiGraphicsExtractor g, Minecraft mc, boolean edit) {
@@ -104,7 +104,7 @@ public final class More {
         float text = (float) Math.sin(Math.min(1f, age / 2200f) * Math.PI);
         int a = (int) (255 * Math.max(0f, Math.min(1f, text * 1.6f)));
         Component c = Hud.t("M I S E R Y   C L I E N T");
-        g.text(mc.font, c, (w - mc.font.width(c)) / 2, h / 2 - 4, (a << 24) | 0xEDEDF0, true);
+        g.text(mc.font, c, (w - mc.font.width(c)) / 2, h / 2 - 4, Hud.fadeC((a << 24) | 0xEDEDF0), true);
         int lw = (int) (mc.font.width(c) * Math.min(1f, age / 900f));
         g.fill((w - lw) / 2, h / 2 + 8, (w + lw) / 2, h / 2 + 9, Config.accent(a));
     }
