@@ -13,6 +13,8 @@ final class Guard {
 
     static final double RADIUS = 100;
     private static String locked;
+    private static Object level;
+    private static int grace;
 
     private static String server(Minecraft mc) {
         var s = mc.getCurrentServer();
@@ -26,8 +28,21 @@ final class Guard {
             locked = null;
             return;
         }
-        if (mc.level == null || mc.player == null) return;
-        if (locked != null && locked.equals(server(mc))) {
+        if (mc.level == null || mc.player == null) {
+            level = null;
+            return;
+        }
+        // при заходе ничего не делаем, пока мир не загрузился и не прошло ~3 секунды игры
+        if (mc.level != level) {
+            level = mc.level;
+            grace = 0;
+        }
+        if (grace < 60) {
+            if (Compat.screen(mc) == null) grace++;
+            return;
+        }
+        if (Module.GUARD.flagOn[1] && locked != null && locked.equals(server(mc))) {
+            Hud.notify("Автоливай: вход на этот сервер заблокирован (.guard unlock)");
             mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
             return;
         }
