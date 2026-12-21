@@ -395,7 +395,7 @@ public final class Fx {
         style(Module.ESP, null);
         int mode = Module.ESP.mode;
         int shown = 0, items = 0;
-        double maxDist = Opt.ARROW_RANGE.range(16f, 96f);
+        double maxDist = Opt.ARROW_RANGE.range(16f, 160f);
         if (Module.LITE_FX.enabled) maxDist = Math.min(maxDist, 24);
         for (Entity e : mc.level.getEntitiesOfClass(Entity.class, mc.player.getBoundingBox().inflate(maxDist * 1.6))) {
             if (e == mc.player || e.isInvisible() || !e.isAlive()) continue;

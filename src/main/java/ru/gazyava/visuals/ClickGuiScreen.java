@@ -192,11 +192,22 @@ public class ClickGuiScreen extends Screen {
             int x = colX(i, n), top = panelTop;
             if (x + CW < 0 || x > width) continue;
             // колонки выезжают сверху по очереди с лёгким отскоком
-            float e = Ui.easeBack(Math.max(0f, Math.min(1f, (now - openedAt - i * 45L) / 360f)));
+            float t0 = Math.max(0f, Math.min(1f, (now - openedAt - i * 45L) / 360f));
+            float e = Ui.easeBack(t0), c = 1f - (1f - t0) * (1f - t0) * (1f - t0);
             float pcx = x + CW / 2f, pcy = top + panelH / 2f;
+            float mx = 0f, my = 0f, sx = 1f, sy = 1f;
+            switch (Module.MENU_ANIM.enabled ? Module.MENU_ANIM.mode : 6) {
+                case 0 -> { my = -(1f - e) * 30f; sx = sy = 0.86f + 0.14f * e; }
+                case 1 -> sx = sy = 0.5f + 0.5f * e;
+                case 2 -> mx = -(1f - c) * 140f;
+                case 3 -> my = (1f - c) * 120f;
+                case 4 -> sy = 0.05f + 0.95f * c;
+                case 5 -> my = (float) (Math.sin(t0 * 9.0) * (1f - t0) * 14.0) - (1f - c) * 40f;
+                default -> { }
+            }
             g.pose().pushMatrix();
-            g.pose().translate(pcx, pcy - (1f - e) * 30f);
-            g.pose().scale(0.86f + 0.14f * e, 0.86f + 0.14f * e);
+            g.pose().translate(pcx + mx, pcy + my);
+            g.pose().scale(sx, sy);
             g.pose().translate(-pcx, -pcy);
             int ci = cats.indexOf(cat);
             scroll[ci] = Math.max(0, Math.min(maxScroll(cat), scroll[ci]));

@@ -9,7 +9,7 @@ public enum Layout {
     WATERMARK(0.5f, 0.01f), TARGET(0.68f, 0.62f), ARMOR(0.99f, 0.97f), POTIONS(0.99f, 0.4f),
     COMPASS(0.5f, 0.14f), TOTEMS(0.01f, 0.6f), COMBO(0.5f, 0.72f), FEED(0.01f, 0.25f),
     SESSION(0.01f, 0.5f), SERVER(0.99f, 0.3f), LASTHIT(0.5f, 0.8f),
-    ISLAND(0.5f, 0.07f), FTHELPER(0.01f, 0.4f), INFO(0.5f, 0.2f), SPAWNERS(0.99f, 0.55f);
+    ISLAND(0.5f, 0.07f), FTHELPER(0.01f, 0.4f), INFO(0.5f, 0.2f), SPAWNERS(0.99f, 0.55f), RADAR(0.01f, 0.72f);
 
     public float fx, fy;
     private final float defX, defY;
@@ -62,8 +62,12 @@ public enum Layout {
         Hud.fade = 0.25f + 0.75f * e;
         if (e >= 1f) return new int[] {x, y};
         // выезжает от края: верхние сверху, нижние снизу, боковые сбоку
+        int style = Module.HUD_ANIM.enabled ? Module.HUD_ANIM.mode : 0;
         int dx = Math.round((fx < 0.3f ? -1 : fx > 0.7f ? 1 : 0) * (1f - e) * 36f);
         int dy = Math.round((fy < 0.5f ? -1 : 1) * (1f - e) * 22f);
+        if (style == 1) { dx = 0; dy = -Math.round((1f - e) * 44f); }
+        else if (style == 2) { dx = 0; dy = Math.round((1f - e) * 44f); }
+        else if (style == 3) { dx = -Math.round((1f - e) * 70f); dy = 0; }
         return new int[] {x + dx, y + dy};
     }
 

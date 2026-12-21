@@ -89,6 +89,7 @@ public final class More {
             box(g, mc, Layout.SERVER, edit, ping + " мс   макс " + shownMax, color);
         }
         Spawners.hud(g, mc, edit);
+        Radar.hud(g, mc, edit);
         if (Module.LAST_HIT.enabled && (now - lastHitAt < 4000 || edit)) {
             box(g, mc, Layout.LASTHIT, edit, lastHitText.isEmpty() ? "−4.5  Игрок" : lastHitText, 0xFFFFC947);
         }

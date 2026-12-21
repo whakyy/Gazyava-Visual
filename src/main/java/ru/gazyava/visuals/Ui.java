@@ -10,7 +10,7 @@ import java.time.ZoneId;
 
 /** Общий вид всех экранов мода: анимированный фон, кнопки, карточки. */
 final class Ui {
-    static final String[] BACKGROUNDS = {"Огни", "Волны", "Сетка", "Звёзды", "Градиент"};
+    static final String[] BACKGROUNDS = {"Тишина", "Дождь", "Волны", "Сетка", "Звёзды", "Туман", "Круги"};
 
     private Ui() {}
 
@@ -46,23 +46,26 @@ final class Ui {
             return;
         }
         long t = System.currentTimeMillis();
-        int acc = Config.accent(255) & 0xFFFFFF;
-        g.fillGradient(0, 0, w, h, 0xFF0B0B10, 0xFF15121F);
-        g.fillGradient(0, 0, w, h / 2, (0x14 << 24) | acc, 0x00000000);
-        orbs(g, w, h, 1f);
+        double a = t / 6500.0;
+        float big = Math.max(w, h);
+        int white = 0xFFFFFF;
+        g.fillGradient(0, 0, w, h, 0xFF000000, 0xFF0D0D10);
         switch (Config.bg) {
-            case 0 -> {
-                for (int i = 0; i < 30; i++) {
-                    int size = 2 + i % 3;
-                    int x = Math.floorMod(i * 131 + (int) (t / (90 + i % 5 * 25)), w + 20) - 10;
-                    int y = h - Math.floorMod(i * 79 + (int) (t / (60 + i % 7 * 15)), h + 20) + 10;
-                    int a = 20 + (int) (30 * (1 + Math.sin(t / 900.0 + i)));
-                    Hud.round(g, x, y, size, size, (a << 24) | 0xFFFFFF);
+            case 0 -> { // тихие белые пятна света на чёрном
+                glow(g, (float) (w * (0.25 + 0.10 * Math.sin(a))), (float) (h * (0.30 + 0.12 * Math.cos(a * 0.8))), big * 0.55f, 0x2AFFFFFF);
+                glow(g, (float) (w * (0.78 + 0.08 * Math.cos(a * 0.7))), (float) (h * (0.75 + 0.10 * Math.sin(a * 1.1))), big * 0.45f, 0x20FFFFFF);
+            }
+            case 1 -> { // тонкий дождь
+                for (int i = 0; i < 70; i++) {
+                    int len = 6 + i % 9;
+                    int x = (i * 97 + i * i * 3) % Math.max(1, w);
+                    int y = Math.floorMod((int) (t / (4 + i % 5 * 2)) + i * 53, h + 40) - 20;
+                    g.fill(x, y, x + 1, y + len, ((18 + i % 5 * 12) << 24) | white);
                 }
             }
-            case 1 -> {
+            case 2 -> { // белые волны
                 for (int layer = 0; layer < 3; layer++) {
-                    int color = ((0x12 + layer * 6) << 24) | acc;
+                    int color = ((0x0C + layer * 6) << 24) | white;
                     for (int x = 0; x < w; x += 6) {
                         double s = Math.sin(x * (0.012 + layer * 0.006) + t / (1700.0 - layer * 300) + layer * 2);
                         int y = (int) (h * (0.62 + layer * 0.11) + s * (10 + layer * 4));
@@ -70,9 +73,9 @@ final class Ui {
                     }
                 }
             }
-            case 2 -> {
+            case 3 -> { // белая сетка в перспективе
                 int horizon = (int) (h * 0.55);
-                int line = (0x50 << 24) | acc;
+                int line = 0x44FFFFFF;
                 double shift = (t / 1400.0) % 1.0;
                 for (int k = 0; k < 12; k++) {
                     double f = (k + shift) / 12.0;
@@ -81,21 +84,39 @@ final class Ui {
                 }
                 for (int j = -10; j <= 10; j++)
                     Fx.segment(g, w / 2f + j * 6, horizon, w / 2f + j * w / 9f, h, alpha(line, 0.8f), 1f);
-                g.fillGradient(0, horizon - 2, w, horizon + 14, (0x30 << 24) | acc, 0x00000000);
+                g.fillGradient(0, horizon - 2, w, horizon + 14, 0x24FFFFFF, 0x00000000);
             }
-            case 3 -> {
+            case 4 -> {
                 for (int i = 0; i < 80; i++) {
                     int x = (i * 977) % w, y = (i * 613 + i * i * 7) % h;
-                    int a = 40 + (int) (90 * (1 + Math.sin(t / 700.0 + i * 1.7)) / 2);
-                    Hud.round(g, x, y, 1 + i % 2, 1 + i % 2, (a << 24) | 0xFFFFFF);
+                    int al = 40 + (int) (90 * (1 + Math.sin(t / 700.0 + i * 1.7)) / 2);
+                    Hud.round(g, x, y, 1 + i % 2, 1 + i % 2, (al << 24) | white);
                 }
                 double p = (t % 6000) / 6000.0;
                 if (p < 0.25) {
                     float sx = (float) (w * (0.2 + p * 3)), sy = (float) (h * (0.1 + p * 1.4));
-                    Fx.segment(g, sx, sy, sx - 26, sy - 11, (0xC0 << 24) | 0xFFFFFF, 1.2f);
+                    Fx.segment(g, sx, sy, sx - 26, sy - 11, 0xC0FFFFFF, 1.2f);
                 }
             }
-            default -> g.fillGradient(0, h / 2, w, h, 0x00000000, (0x30 << 24) | acc);
+            case 5 -> { // серый туман: большие мягкие облака
+                for (int i = 0; i < 5; i++) {
+                    double ph = a * (0.6 + i * 0.17) + i * 1.9;
+                    glow(g, (float) (w * (0.5 + 0.45 * Math.sin(ph))), (float) (h * (0.5 + 0.40 * Math.cos(ph * 0.83))), big * (0.35f + i * 0.05f), ((0x14 + i * 3) << 24) | white);
+                }
+            }
+            default -> { // расходящиеся круги
+                float cx = w / 2f, cy = h * 0.5f;
+                for (int k = 0; k < 5; k++) {
+                    double ph = ((t / 5200.0) + k / 5.0) % 1.0;
+                    double r = ph * big * 0.75;
+                    int col = alpha(0x66FFFFFF, (float) (1 - ph));
+                    for (int s = 0; s < 72; s++) {
+                        double a1 = s * Math.PI / 36, a2 = (s + 1) * Math.PI / 36;
+                        Fx.segment(g, (float) (cx + Math.cos(a1) * r), (float) (cy + Math.sin(a1) * r),
+                            (float) (cx + Math.cos(a2) * r), (float) (cy + Math.sin(a2) * r), col, 1f);
+                    }
+                }
+            }
         }
         g.fillGradient(0, h - 40, w, h, 0x00000000, 0x90000000);
     }

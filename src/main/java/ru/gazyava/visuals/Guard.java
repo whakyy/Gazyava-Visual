@@ -28,7 +28,6 @@ final class Guard {
         }
         if (mc.level == null || mc.player == null) return;
         if (locked != null && locked.equals(server(mc))) {
-            Tg.leaveReason = "вход на сервер заблокирован Автоливаем";
             mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
             return;
         }
@@ -48,7 +47,6 @@ final class Guard {
         locked = server(mc);
         Module.AUTO_FARM.enabled = false;
         String why = "рядом игрок " + name + " (" + Math.round(d) + " блоков)";
-        Tg.leaveReason = why;
         Hud.notify("Автоливай: " + why);
         mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
     }
