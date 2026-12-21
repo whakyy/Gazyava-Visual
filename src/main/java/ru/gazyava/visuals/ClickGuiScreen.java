@@ -200,14 +200,14 @@ public class ClickGuiScreen extends Screen {
             g.pose().translate(-pcx, -pcy);
             int ci = cats.indexOf(cat);
             scroll[ci] = Math.max(0, Math.min(maxScroll(cat), scroll[ci]));
-            Hud.round(g, x - 1, top - 1, CW + 2, panelH + 2, 0x1CFFFFFF);
-            Hud.round(g, x, top, CW, panelH, 0xE6100F16);
+            Hud.round(g, x - 1, top - 1, CW + 2, panelH + 2, 0x30FFFFFF);
+            Hud.round(g, x, top, CW, panelH, 0xF2000000);
             text(g, cat, x + 9, top + 8, Hud.TEXT);
             int on = 0;
             for (Module m : modules(cat)) if (m.enabled) on++;
             String count = String.valueOf(on);
-            text(g, count, x + CW - 9 - font.width(Hud.t(count)), top + 8, Config.accent(255));
-            g.fill(x + 8, top + HEAD - 2, x + CW - 8, top + HEAD - 1, 0x14FFFFFF);
+            text(g, count, x + CW - 9 - font.width(Hud.t(count)), top + 8, 0xFFFFFFFF);
+            g.fill(x + 8, top + HEAD - 2, x + CW - 8, top + HEAD - 1, 0x26FFFFFF);
             g.enableScissor(x, top + HEAD, x + CW, top + panelH - 4);
             int ry = top + HEAD - Math.round(scroll[ci]);
             for (Line l : list) {
@@ -252,36 +252,36 @@ public class ClickGuiScreen extends Screen {
             float k = Math.max(0f, Math.min(1f, m.spring));
             if (hover) Hud.round(g, x + 3, ry, CW - 6, ROWH - 1, 0x16FFFFFF);
             if (k > 0.02f) Hud.round(g, x + 3, ry, CW - 6, ROWH - 1, ((int) (0x26 * k) << 24) | 0xFFFFFF);
-            text(g, Ui.fit(font, m.title, CW - 52), x + 9, ry + 4, Hud.mix(0xFF9A9AA6, Hud.TEXT, k));
+            text(g, Ui.fit(font, m.title, CW - 52), x + 9, ry + 4, Hud.mix(0xFF8E8E93, Hud.TEXT, k));
             if (expandable(m) || m.modes.length > 0)
-                text(g, "···", x + CW - 42, ry + 4, open.contains(m) ? Config.accent(255) : hover ? Hud.TEXT : 0xFF6A6A78);
+                text(g, "···", x + CW - 42, ry + 4, open.contains(m) ? 0xFFFFFFFF : hover ? Hud.TEXT : 0xFF636366);
             int tx = x + CW - 24, ty = ry + 4;
-            Hud.round(g, tx, ty, 18, 9, Hud.mix(0x40FFFFFF, Config.accent(255), k));
-            Hud.round(g, tx + 1 + Math.round(9 * k), ty + 1, 7, 7, 0xFFF4F5FF);
+            Hud.round(g, tx, ty, 18, 9, Hud.mix(0x48787880, 0xFFFFFFFF, k));
+            Hud.round(g, tx + 1 + Math.round(9 * k), ty + 1, 7, 7, Hud.mix(0xFFFFFFFF, 0xFF000000, k));
             return;
         }
         if (hover) Hud.round(g, x + 8, ry, CW - 16, SUBH - 1, 0x12FFFFFF);
         int right = x + CW - 9;
         if (kind == MODE) {
-            text(g, "Вид", x + 16, ry + 3, 0xFF9A9AA6);
+            text(g, "Вид", x + 16, ry + 3, 0xFF8E8E93);
             String v = Ui.fit(font, m.modes[m.mode], 60);
             text(g, v, right - font.width(Hud.t(v)), ry + 3, Hud.TEXT);
         } else if (kind == COLOR) {
-            text(g, "Цвет", x + 16, ry + 3, 0xFF9A9AA6);
+            text(g, "Цвет", x + 16, ry + 3, 0xFF8E8E93);
             String v = m.color < 0 ? "Тема" : Config.THEMES[m.color];
             int w = font.width(Hud.t(v));
             text(g, v, right - w, ry + 3, Hud.TEXT);
             Hud.round(g, right - w - 10, ry + 4, 6, 6, 0xFF000000 | Config.rgb(m.color < 0 ? Config.theme : m.color));
         } else if (kind == SIZE || kind == HEIGHT) {
-            text(g, kind == SIZE ? sizeLabel(m) : "Высота", x + 16, ry + 3, 0xFF9A9AA6);
+            text(g, kind == SIZE ? sizeLabel(m) : "Высота", x + 16, ry + 3, 0xFF8E8E93);
             float v = kind == SIZE ? m.size : m.height;
             Hud.round(g, x + 58, ry + 6, SW, 3, 0x50FFFFFF);
-            Hud.round(g, x + 58 + Math.round((SW - 6) * v), ry + 4, 6, 7, Config.accent(255));
+            Hud.round(g, x + 58 + Math.round((SW - 6) * v), ry + 4, 6, 7, 0xFFFFFFFF);
         } else {
             boolean flag = m.flagOn[kind];
-            text(g, Ui.fit(font, m.flags[kind], CW - 44), x + 16, ry + 3, flag ? Hud.TEXT : 0xFF8A8A96);
-            Hud.round(g, right - 9, ry + 2, 9, 9, flag ? Config.accent(255) : 0x30FFFFFF);
-            if (flag) Hud.round(g, right - 7, ry + 4, 5, 5, 0xFFF4F5FF);
+            text(g, Ui.fit(font, m.flags[kind], CW - 44), x + 16, ry + 3, flag ? Hud.TEXT : 0xFF8E8E93);
+            Hud.round(g, right - 9, ry + 2, 9, 9, flag ? 0xFFFFFFFF : 0x30FFFFFF);
+            if (flag) Hud.round(g, right - 7, ry + 4, 5, 5, 0xFF000000);
         }
     }
 
