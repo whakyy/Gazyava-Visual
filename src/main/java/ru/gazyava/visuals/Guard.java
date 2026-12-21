@@ -28,6 +28,7 @@ final class Guard {
             locked = null;
             return;
         }
+        if (!Module.AUTO_FARM.enabled) return; // работает только пока включён Автосбор
         if (mc.level == null || mc.player == null) {
             level = null;
             return;
