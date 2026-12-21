@@ -144,12 +144,12 @@ public final class Melons {
 
         if (mining) {
             // бьём на ходу: не встаём, пока арбуз не вплотную; перекрестие должно быть именно на арбузе
+            float y0 = p.getYRot(), x0 = p.getXRot();
             lookAt(p, eye, aim);
             int axe = axeSlot(p);
             if (axe >= 0 && p.getInventory().getSelectedSlot() != axe) p.getInventory().setSelectedSlot(axe);
-            boolean onMelon = mc.hitResult instanceof BlockHitResult bh
-                && bh.getType() == HitResult.Type.BLOCK
-                && mc.level.getBlockState(bh.getBlockPos()).is(Blocks.MELON);
+            // бьём, только если перекрестие на арбузе и до, и после поворота: настоящий прицел устаревает на кадр
+            boolean onMelon = onlyMelon(mc, p, eye, reach + 0.5, y0, x0);
             press(mc, onMelon);
             double ahead = fwd(block.getX() + 0.5, block.getZ() + 0.5, p);
             double off = perp(p.getX(), p.getZ()) - (laneCoord + 0.5);
@@ -352,6 +352,25 @@ public final class Melons {
     }
 
     private static float yawVel, pitchVel;
+
+    /** Только игра у нас сейчас бьёт блок кнопкой: тогда любой блок, кроме арбуза (росток!), бить нельзя. */
+    static boolean forbids(net.minecraft.world.level.Level level, BlockPos pos) {
+        return pressing && active() && !level.getBlockState(pos).is(Blocks.MELON);
+    }
+
+    /** Луч из глаз по старому, новому и среднему повороту камеры: везде первым должен быть арбуз. */
+    private static boolean onlyMelon(Minecraft mc, Player p, Vec3 eye, double reach, float y0, float x0) {
+        float y1 = p.getYRot(), x1 = p.getXRot();
+        float dy = Mth.wrapDegrees(y1 - y0);
+        float[][] rot = {{y0, x0}, {y0 + dy / 2f, (x0 + x1) / 2f}, {y1, x1}};
+        for (float[] r : rot) {
+            double yaw = Math.toRadians(r[0]), pitch = Math.toRadians(r[1]);
+            Vec3 look = new Vec3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+            BlockHitResult hit = mc.level.clip(new ClipContext(eye, eye.add(look.scale(reach)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
+            if (hit.getType() != HitResult.Type.BLOCK || !mc.level.getBlockState(hit.getBlockPos()).is(Blocks.MELON)) return false;
+        }
+        return true;
+    }
 
     /** Камера как рукой: скорость разгоняется и гасится плавно (без рывков и перелёта); шум почти незаметный. */
     private static void turn(Player p, float yaw, float pitch, boolean jitter) {

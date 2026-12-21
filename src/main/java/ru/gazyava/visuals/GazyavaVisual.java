@@ -88,6 +88,10 @@ public class GazyavaVisual implements ClientModInitializer {
             else original.extractRenderState(graphics, delta);
         });
 
+        // Автосбор: топор быстрый, ростки (семечки) бить нельзя ни при каких условиях
+        net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) ->
+            level.isClientSide() && Melons.forbids(level, pos) ? InteractionResult.FAIL : InteractionResult.PASS);
+
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
             if (level.isClientSide()) Effects.hit(entity);
             return InteractionResult.PASS;
