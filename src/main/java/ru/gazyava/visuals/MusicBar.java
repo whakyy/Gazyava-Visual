@@ -39,16 +39,16 @@ final class MusicBar {
         }
         String time = Music.time(v.clock) + " / " + Music.time(v.length);
         int timeW = font.width(Hud.t(time));
-        g.text(font, Hud.t(time), x + w - 8 - timeW, y + 6, Hud.MUTED, false);
+        g.text(font, Hud.t(time), x + w - 8 - timeW, y + 6, Hud.MUTED, true);
         // длинное название едет бегущей строкой
         String name = artist.isEmpty() ? title : title + " — " + artist;
         int left = x + 28, room = w - 42 - timeW, nameW = font.width(Hud.t(name));
         g.enableScissor(left, y, left + room, y + 16);
-        if (nameW <= room) g.text(font, Hud.t(name), left, y + 6, Hud.TEXT, false);
+        if (nameW <= room) g.text(font, Hud.t(name), left, y + 6, Hud.TEXT, true);
         else {
             int shift = (int) (now / 35 % (nameW + 30));
-            g.text(font, Hud.t(name), left - shift, y + 6, Hud.TEXT, false);
-            g.text(font, Hud.t(name), left - shift + nameW + 30, y + 6, Hud.TEXT, false);
+            g.text(font, Hud.t(name), left - shift, y + 6, Hud.TEXT, true);
+            g.text(font, Hud.t(name), left - shift + nameW + 30, y + 6, Hud.TEXT, true);
         }
         g.disableScissor();
 
@@ -80,7 +80,7 @@ final class MusicBar {
         g.disableScissor();
         if (current >= 0 && current + 1 < lines.size()) {
             String next = Ui.fit(font, lines.get(current + 1).text(), w - 16);
-            g.text(font, Hud.t(next), x + (w - font.width(Hud.t(next))) / 2, y + 40, 0x80FFFFFF, false);
+            g.text(font, Hud.t(next), x + (w - font.width(Hud.t(next))) / 2, y + 40, 0x80FFFFFF, true);
         }
         g.fill(x + 8, y + h - 3, x + w - 8, y + h - 2, 0x30FFFFFF);
         if (v.length > 0) g.fill(x + 8, y + h - 3, x + 8 + (int) ((w - 16) * Math.min(1, v.clock / v.length)), y + h - 2, accent);
