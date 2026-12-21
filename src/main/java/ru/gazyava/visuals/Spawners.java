@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
 
 /** Спавнеры вокруг: поиск среди загруженных чанков (то, что прислал сервер), контуры, стрелки и плашка-трекер. */
 final class Spawners {
@@ -40,13 +41,15 @@ final class Spawners {
                     boolean spawner = state.is(Blocks.SPAWNER), trial = state.is(Blocks.TRIAL_SPAWNER);
                     if (!spawner && !trial) continue;
                     BlockPos p = be.getBlockPos();
-                    double d2 = p.getCenter().distanceToSqr(me);
+                    double d2 = center(p).distanceToSqr(me);
                     if (d2 <= r2) found.add(new Hit(p.immutable(), trial, Math.sqrt(d2)));
                 }
             }
         }
         found.sort((a, b) -> Double.compare(a.dist, b.dist));
     }
+
+    static Vec3 center(BlockPos p) { return new Vec3(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5); }
 
     static void clear() { found.clear(); lastScan = 0; }
 

@@ -455,7 +455,7 @@ public final class Fx {
                         line(new Vec3(xs[i], ys[0], zs[j]), new Vec3(xs[i], ys[1], zs[j]), color, 2.4f);
                     }
                 }
-                float[] p = project(c.getCenter().add(0, 0.9, 0));
+                float[] p = project(Spawners.center(c).add(0, 0.9, 0));
                 if (p != null) {
                     var text = net.minecraft.network.chat.Component.literal((h.trial() ? "испыт. " : "спавнер ") + Math.round(h.dist()) + "м");
                     g.pose().pushMatrix();
@@ -465,7 +465,7 @@ public final class Fx {
                     g.pose().popMatrix();
                 }
             }
-            if (arrows && n <= 6) arrow(mc, c.getCenter(), (Math.max(alpha, 190) << 24) | rgb, false, h.dist(), null);
+            if (arrows && n <= 6) arrow(mc, Spawners.center(c), (Math.max(alpha, 190) << 24) | rgb, false, h.dist(), null);
         }
     }
 
