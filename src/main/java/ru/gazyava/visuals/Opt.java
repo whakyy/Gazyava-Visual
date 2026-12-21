@@ -21,7 +21,8 @@ public enum Opt {
     COLUMN_MENU("Меню колонками (как в клиентах)", false, 1f),
     ARROW_SIZE("Стрелки: размер", true, 0.5f),
     ARROW_RADIUS("Стрелки: радиус от прицела", true, 0.5f),
-    ARROW_RANGE("Стрелки: дальность", true, 0.3f);
+    ARROW_RANGE("Стрелки: дальность", true, 0.3f),
+    SPAWNER_RADIUS("Спавнеры: радиус 64–256 блоков", true, 0.33f);
 
     public final String title;
     public final boolean slider;

@@ -77,12 +77,13 @@ public final class Fx {
         jumps.clear();
         hits.clear();
         trail.clear();
+        Spawners.clear();
     }
 
     static void render(GuiGraphicsExtractor graphics, Minecraft mc, float partial) {
         boolean body = !mc.options.getCameraType().isFirstPerson()
             && (Module.HALO.enabled || Module.AURA.enabled || Module.WINGS.enabled);
-        if (!body && !Module.TRAIL.enabled && !Module.TARGET_RING.enabled && !Module.ESP.enabled && !Module.TEAM.on(0)
+        if (!body && !Module.TRAIL.enabled && !Module.TARGET_RING.enabled && !Module.ESP.enabled && !Module.SPAWNER_ESP.enabled && !Module.TEAM.on(0)
             && !Module.BLOCK_GLOW.enabled && !Module.AMBIENT.enabled && !Module.ARROW_TRAIL.enabled && More.emotes.isEmpty()
             && !Module.NAMETAGS.enabled && !Module.TOTEM_POP.enabled && !Module.MARKS.enabled
             && jumps.isEmpty() && hits.isEmpty() && pending.isEmpty() && numbers.isEmpty() && bursts.isEmpty()) {
@@ -158,6 +159,7 @@ public final class Fx {
         if (Module.MARKS.enabled && !Social.marks.isEmpty()) drawMarks(mc);
         if (Module.NAMETAGS.enabled) drawNametags(mc, partial);
         if (Module.ESP.enabled) drawEsp(mc, partial);
+        if (Module.SPAWNER_ESP.enabled) drawSpawners(mc);
         if (Module.TEAM.on(0)) drawTeam(mc, partial);
         drawMore(mc, partial, now, p, top);
         if (!numbers.isEmpty()) drawNumbers(mc, now);
@@ -431,6 +433,40 @@ public final class Fx {
                 friend ? e.getName().getString() : null);
         }
         noStyle();
+    }
+
+    /** Спавнеры: контур блока сквозь стены, расстояние и стрелки к ближайшим. */
+    private static void drawSpawners(Minecraft mc) {
+        Spawners.scan(mc);
+        boolean boxes = Module.SPAWNER_ESP.flagOn[0], arrows = Module.SPAWNER_ESP.flagOn[1];
+        int n = 0;
+        for (Spawners.Hit h : Spawners.found) {
+            if (++n > (Module.LITE_FX.enabled ? 8 : 24)) break;
+            int rgb = h.trial() ? 0xFF9F2A : 0xB070FF;
+            int alpha = (int) (235 * Math.max(0.35, 1 - h.dist() / Spawners.radius()));
+            int color = (alpha << 24) | rgb;
+            var c = h.pos();
+            if (boxes) {
+                double[] xs = {c.getX(), c.getX() + 1}, ys = {c.getY(), c.getY() + 1}, zs = {c.getZ(), c.getZ() + 1};
+                for (int i = 0; i < 2; i++) {
+                    for (int j = 0; j < 2; j++) {
+                        line(new Vec3(xs[0], ys[i], zs[j]), new Vec3(xs[1], ys[i], zs[j]), color, 2.4f);
+                        line(new Vec3(xs[j], ys[i], zs[0]), new Vec3(xs[j], ys[i], zs[1]), color, 2.4f);
+                        line(new Vec3(xs[i], ys[0], zs[j]), new Vec3(xs[i], ys[1], zs[j]), color, 2.4f);
+                    }
+                }
+                float[] p = project(c.getCenter().add(0, 0.9, 0));
+                if (p != null) {
+                    var text = net.minecraft.network.chat.Component.literal((h.trial() ? "испыт. " : "спавнер ") + Math.round(h.dist()) + "м");
+                    g.pose().pushMatrix();
+                    g.pose().translate(p[0], p[1]);
+                    g.pose().scale(scale * 0.8f, scale * 0.8f);
+                    g.text(mc.font, text, -mc.font.width(text) / 2, -4, (Math.max(alpha, 140) << 24) | rgb, true);
+                    g.pose().popMatrix();
+                }
+            }
+            if (arrows && n <= 6) arrow(mc, c.getCenter(), (Math.max(alpha, 190) << 24) | rgb, false, h.dist(), null);
+        }
     }
 
     /** Стрелка вокруг прицела в сторону цели. Друзья: зелёные, крупнее, дальше от центра, с пульсом и именем. */

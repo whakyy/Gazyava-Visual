@@ -88,6 +88,7 @@ public final class More {
             int color = ping < 80 ? 0xFF7CE0A0 : ping < 160 ? 0xFFFFD060 : 0xFFFF6B6B;
             box(g, mc, Layout.SERVER, edit, ping + " мс   макс " + shownMax, color);
         }
+        Spawners.hud(g, mc, edit);
         if (Module.LAST_HIT.enabled && (now - lastHitAt < 4000 || edit)) {
             box(g, mc, Layout.LASTHIT, edit, lastHitText.isEmpty() ? "−4.5  Игрок" : lastHitText, 0xFFFFC947);
         }
