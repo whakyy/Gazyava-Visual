@@ -39,11 +39,11 @@ public enum Layout {
     /** Возвращает левый верхний угол элемента размером ew x eh. */
     int[] place(GuiGraphicsExtractor g, int ew, int eh) {
         Minecraft mc = Minecraft.getInstance();
-        int freeW = Math.max(1, g.guiWidth() - ew), freeH = Math.max(1, g.guiHeight() - eh);
+        int freeW = Math.max(1, Hud.vw(g) - ew), freeH = Math.max(1, Hud.vh(g) - eh);
         if (dragged == this) {
             if (editing()) {
-                fx = clamp((float) ((mc.mouseHandler.getScaledXPos(mc.getWindow()) - grabX) / freeW));
-                fy = clamp((float) ((mc.mouseHandler.getScaledYPos(mc.getWindow()) - grabY) / freeH));
+                fx = clamp((float) ((mc.mouseHandler.getScaledXPos(mc.getWindow()) / Hud.hudKInput - grabX) / freeW));
+                fy = clamp((float) ((mc.mouseHandler.getScaledYPos(mc.getWindow()) / Hud.hudKInput - grabY) / freeH));
             } else release();
         }
         x = Math.round(fx * freeW);
@@ -72,6 +72,8 @@ public enum Layout {
     }
 
     static boolean press(double mx, double my) {
+        mx /= Hud.hudKInput;
+        my /= Hud.hudKInput;
         for (Layout l : values()) {
             if (l.visible && mx >= l.x && mx < l.x + l.w && my >= l.y && my < l.y + l.h) {
                 dragged = l;

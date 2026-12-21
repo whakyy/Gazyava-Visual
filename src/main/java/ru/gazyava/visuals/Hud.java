@@ -27,6 +27,12 @@ public final class Hud {
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
 
     private static long introAt, lastRender;
+    /** Размер плашек HUD: hudK действует, пока рисуем плашки, hudKInput нужен мыши в правке HUD. */
+    static float hudK = 1f, hudKInput = 1f;
+
+    /** Размер экрана в «виртуальных» точках плашек: при уменьшенном HUD он больше. */
+    static int vw(GuiGraphicsExtractor g) { return Math.round(g.guiWidth() / hudK); }
+    static int vh(GuiGraphicsExtractor g) { return Math.round(g.guiHeight() / hudK); }
     /** Насколько проявлен элемент HUD сейчас (1 — полностью). */
     static float fade = 1f;
 
@@ -46,10 +52,12 @@ public final class Hud {
         long now = System.currentTimeMillis();
         if (now - lastRender > 600) introAt = now; // HUD появился заново: вход в мир, снова включили F1
         lastRender = now;
+        hudKInput = Opt.HUD_SIZE.range(0.5f, 1.25f);
         try {
             renderHud(g, delta);
         } finally {
             fade = 1f;
+            hudK = 1f;
         }
     }
 
@@ -72,6 +80,9 @@ public final class Hud {
         }
         Fx.render(g, mc, delta.getGameTimeDeltaPartialTick(false));
         More.under(g, mc);
+        g.pose().pushMatrix();
+        g.pose().scale(hudKInput, hudKInput);
+        hudK = hudKInput;
         toasts(g, mc);
         boolean edit = Layout.editing();
         if (Module.WATERMARK.enabled) watermark(g, mc);
@@ -221,6 +232,8 @@ public final class Hud {
                 g.text(mc.font, t(l.text()), at[0] + 6, at[1] + i * 13 + 2, fadeC(0xFF000000 | l.color()), true);
             }
         }
+        hudK = 1f;
+        g.pose().popMatrix();
         More.over(g, mc);
         long popAge = System.currentTimeMillis() - Extras.popStart;
         if (Module.TOTEM_POP.enabled && popAge < 900) {
@@ -306,7 +319,7 @@ public final class Hud {
         float in = Math.min(1f, Math.min(age, 2200 - age) / 250f);
         float ease = 1f - (1f - in) * (1f - in) * (1f - in);
         int tw = mc.font.width(t(toast)) + 30;
-        int x = g.guiWidth() - Math.round((tw + 6) * ease), y = g.guiHeight() - 58;
+        int x = vw(g) - Math.round((tw + 6) * ease), y = vh(g) - 58;
         if (!Module.LITE_FX.enabled) Ui.glow(g, x + tw / 2f, y + 10, tw * 0.7f, Ui.alpha(Ui.soft(), 0.22f * ease));
         panel(g, x, y, tw, 20);
         round(g, x + 8, y + 7, 6, 6, Config.accent(255));

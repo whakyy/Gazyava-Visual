@@ -7,6 +7,7 @@ public enum Opt {
     OPACITY("HUD: плотность плашек (меньше = прозрачнее)", true, 0.65f),
     HUD_BLUR("HUD: размытие краёв", true, 0.6f),
     HUD_INTRO("HUD: анимация появления", false, 1f),
+    HUD_SIZE("HUD: размер плашек", true, 0.4f),
     DEPTH("Объём эффектов", false, 1f),
     SHIMMER("Перелив цвета", false, 1f),
     HUE("Свой оттенок", true, 0.6f),
