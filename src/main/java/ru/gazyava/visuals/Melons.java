@@ -38,7 +38,10 @@ public final class Melons {
     private static ItemEntity drop;
     private static int scanWait, aimWait, stuckTicks, stuckCount, jumpTicks;
     private static Vec3 lastPos = Vec3.ZERO;
-    private static boolean pressing, holding, moving, laneSet;
+    private static boolean pressing, holding, moving, laneSet, cruise;
+    /** Маршрут: к какой точке идём сейчас, куда двигаемся по списку и сама точка. */
+    private static int legTo = -1, legDir = 1;
+    private static BlockPos legEnd;
     /** Направление полосы (один из шагов не ноль) и координата центра полосы поперёк. */
     private static int stepX, stepZ, laneCoord;
     /** Цели, до которых не добрались: пропускаем на минуту. */
@@ -50,7 +53,11 @@ public final class Melons {
             release(mc);
             block = null;
             drop = null;
-            if (!active()) laneSet = false;
+            if (!active()) {
+                laneSet = false;
+                cruise = false;
+                legTo = -1;
+            }
             return;
         }
         if (Movement.eating()) { // пока едим, не ходим и не бьём
@@ -60,6 +67,12 @@ public final class Melons {
         ((GameModeAccessor) mc.gameMode).gazyava$setDestroyDelay(0); // без паузы между блоками
         long now = System.currentTimeMillis();
         skip.values().removeIf(t -> now > t);
+        boolean route = Route.on();
+        if (route ? legTo < 0 || legTo >= Route.points.size() : legTo >= 0) {
+            laneSet = false;
+            legTo = -1;
+            cruise = false;
+        }
         if (!laneSet) startLane(p);
 
         if (block != null) {
@@ -76,28 +89,44 @@ public final class Melons {
         if (block == null && drop == null) {
             if (scanWait > 0) {
                 scanWait--;
-                release(mc);
-                return;
-            }
-            block = laneMelon(mc, p);
-            if (block == null) {
-                drop = nearestDrop(mc, p);
-                if (drop == null) {
-                    BlockPos far = nearestMelon(mc, p);
-                    if (far != null) {
-                        switchLane(p, far);
-                        block = laneMelon(mc, p);
-                    }
-                    if (block == null) {
-                        scanWait = 20;
-                        release(mc);
-                        return;
+                if (!cruise) {
+                    release(mc);
+                    return;
+                }
+            } else {
+                block = laneMelon(mc, p);
+                if (block == null) drop = nearestDrop(mc, p);
+                if (block == null && drop == null) {
+                    if (route) {
+                        // арбузов в полосе нет: идём к концу отрезка, у конца берём следующий
+                        if (arrived(p)) nextLeg();
+                        if (!cruise) {
+                            stuckTicks = 0;
+                            stuckCount = 0;
+                            lastPos = p.position();
+                        }
+                        cruise = true;
+                        scanWait = 4;
+                    } else {
+                        BlockPos far = nearestMelon(mc, p);
+                        if (far != null) {
+                            switchLane(p, far);
+                            block = laneMelon(mc, p);
+                        }
+                        if (block == null) {
+                            scanWait = 20;
+                            release(mc);
+                            return;
+                        }
                     }
                 }
+                if (block != null || drop != null) {
+                    cruise = false;
+                    stuckTicks = 0;
+                    stuckCount = 0;
+                    lastPos = p.position();
+                }
             }
-            stuckTicks = 0;
-            stuckCount = 0;
-            lastPos = p.position();
         }
 
         Vec3 eye = p.getEyePosition();
@@ -106,7 +135,7 @@ public final class Melons {
         boolean mining = false;
         if (drop != null) {
             aim = drop.position().add(0, 0.2, 0);
-        } else {
+        } else if (block != null) {
             aim = findAim(mc, p, eye, block, reach);
             mining = aim != null;
         }
@@ -149,7 +178,7 @@ public final class Melons {
         }
         turn(p, yaw, pitch, freeWalk);
         boolean aligned = Math.abs(Mth.wrapDegrees(yaw - p.getYRot())) < 8f;
-        double dist = eye.distanceTo(drop != null ? aim : Vec3.atCenterOf(block));
+        double dist = drop != null ? eye.distanceTo(aim) : block != null ? eye.distanceTo(Vec3.atCenterOf(block)) : 99;
         boolean sprint = dist > 6 && p.getFoodData().getFoodLevel() > 6;
         if (jumpTicks > 0) jumpTicks--;
         boolean jump = aligned && (p.horizontalCollision || jumpTicks > 0);
@@ -168,12 +197,66 @@ public final class Melons {
     // ---------- полоса ----------
 
     private static void startLane(Player p) {
+        if (Route.on()) {
+            startLeg(p);
+            return;
+        }
         Direction d = p.getDirection();
         stepX = d.getStepX();
         stepZ = d.getStepZ();
         if (stepX == 0 && stepZ == 0) stepZ = 1;
         laneCoord = stepX != 0 ? p.blockPosition().getZ() : p.blockPosition().getX();
         laneSet = true;
+    }
+
+    /** Маршрут: начинаем с ближайшей точки и идём к соседней. */
+    private static void startLeg(Player p) {
+        var pts = Route.points;
+        int near = 0;
+        double best = 1e18;
+        for (int i = 0; i < pts.size(); i++) {
+            double d = pts.get(i).distSqr(p.blockPosition());
+            if (d < best) {
+                best = d;
+                near = i;
+            }
+        }
+        legDir = near == pts.size() - 1 ? -1 : 1;
+        setLeg(near, near + legDir);
+    }
+
+    /** Отрезок from → to: полоса идёт вдоль той оси, где точки дальше всего друг от друга. */
+    private static void setLeg(int from, int to) {
+        var pts = Route.points;
+        BlockPos a = pts.get(from), b = pts.get(to);
+        legTo = to;
+        legEnd = b;
+        int dx = b.getX() - a.getX(), dz = b.getZ() - a.getZ();
+        if (Math.abs(dx) >= Math.abs(dz)) {
+            stepX = Integer.signum(dx);
+            stepZ = 0;
+            laneCoord = a.getZ();
+        } else {
+            stepX = 0;
+            stepZ = Integer.signum(dz);
+            laneCoord = a.getX();
+        }
+        if (stepX == 0 && stepZ == 0) stepX = 1;
+        laneSet = true;
+    }
+
+    /** Дошли до точки: следующая по списку, в конце списка разворот. */
+    private static void nextLeg() {
+        int from = legTo, to = legTo + legDir;
+        if (to < 0 || to >= Route.points.size()) {
+            legDir = -legDir;
+            to = from + legDir;
+        }
+        setLeg(from, to);
+    }
+
+    private static boolean arrived(Player p) {
+        return legEnd == null || fwd(legEnd.getX() + 0.5, legEnd.getZ() + 0.5, p) <= 1.0;
     }
 
     /** Новая полоса через арбуз far; направление выбираем в сторону арбузов вдоль той же оси. */
@@ -199,7 +282,9 @@ public final class Melons {
     private static BlockPos laneMelon(Minecraft mc, Player p) {
         BlockPos base = p.blockPosition(), best = null;
         double bestScore = 1e9;
-        for (int f = -1; f <= AHEAD; f++)
+        int lim = legTo >= 0 && legEnd != null
+            ? (int) Math.max(0, Math.min(AHEAD, Math.ceil(fwd(legEnd.getX() + 0.5, legEnd.getZ() + 0.5, p)) + 1)) : AHEAD;
+        for (int f = -1; f <= lim; f++)
             for (int k = -1; k <= 1; k++)
                 for (int dy = -3; dy <= 4; dy++) {
                     int x = stepX != 0 ? base.getX() + stepX * f : laneCoord + k;
@@ -288,6 +373,7 @@ public final class Melons {
     }
 
     private static void giveUp(long now) {
+        if (cruise && legTo >= 0 && Route.on()) nextLeg();
         if (block != null) skip.put(block, now + 60_000);
         block = null;
         drop = null;

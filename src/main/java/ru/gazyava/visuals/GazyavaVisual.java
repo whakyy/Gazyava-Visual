@@ -40,6 +40,8 @@ public class GazyavaVisual implements ClientModInitializer {
     public void onInitializeClient() {
         Module.SHARE.enabled = true; // включено, пока игрок сам не выключит
         Config.load();
+        Route.load();
+        Tg.load();
         Social.load();
         Music.load();
         Accounts.load();
@@ -72,6 +74,10 @@ public class GazyavaVisual implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(Swap::tick);
         ClientTickEvents.END_CLIENT_TICK.register(Farm::tick);
         ClientTickEvents.END_CLIENT_TICK.register(Melons::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(Guard::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(Tg::tick);
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> Tg.left(client));
+        net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_CHAT.register(message -> !Tg.command(message));
 
         HudElementRegistry.addLast(id("hud"), Hud::render);
         HudElementRegistry.addLast(id("youtube"), (graphics, delta) -> {
