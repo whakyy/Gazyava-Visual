@@ -19,13 +19,13 @@ public final class Movement {
 
     /** Идёт автоеда или автоинвиз: остальные автоматы на это время стоят. */
     public static boolean eating() {
-        return useSlot >= 0;
+        return useSlot >= 0 || Repair.busy();
     }
 
     public static void tick(Minecraft mc) {
         Player p = mc.player;
         if (p == null) return;
-        use(mc, p);
+        if (!Repair.busy()) use(mc, p);
         if (!Module.AUTO_SPRINT.enabled) return;
         if (mc.options.keyUp.isDown() && !p.isUsingItem() && !p.horizontalCollision && p.getFoodData().getFoodLevel() > 6)
             p.setSprinting(true);

@@ -69,6 +69,7 @@ public class GazyavaVisual implements ClientModInitializer {
         Swap.elytraKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.gazyavavisual.swap_elytra", Compat.keyType(), InputConstants.KEY_R, category));
 
+        ClientTickEvents.END_CLIENT_TICK.register(Repair::tick);
         ClientTickEvents.END_CLIENT_TICK.register(Movement::tick);
         ClientTickEvents.END_CLIENT_TICK.register(Swap::tick);
         ClientTickEvents.END_CLIENT_TICK.register(Farm::tick);
@@ -119,6 +120,7 @@ public class GazyavaVisual implements ClientModInitializer {
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_CHAT.register(
             (message, signed, sender, params, time) -> !Duel.handle(message.getString()));
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            Repair.message(message.getString());
             if (!overlay) Extras.message(message);
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
