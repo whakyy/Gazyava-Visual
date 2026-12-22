@@ -46,23 +46,42 @@ final class Tg {
 
     // ---------- отправка ----------
 
-    static void send(String text) {
+    static void send(String text) { send(text, null); }
+
+    /** ok: что показать после удачной отправки (или null). */
+    private static void send(String text, String ok) {
         if (!ready()) return;
         String t = token, c = chat;
         Thread th = new Thread(() -> {
             try {
                 call(t, "sendMessage", "chat_id=" + enc(c) + "&text=" + enc(text));
+                if (ok != null) toast(ok);
             } catch (IOException e) {
-                toast("Telegram: не отправилось (" + e.getMessage() + ")");
+                toast("Telegram: не отправилось (" + e.getMessage() + ")" + hint(e));
             }
         }, "misery-tg");
         th.setDaemon(true);
         th.start();
     }
 
+    private static String hint(IOException e) {
+        String m = String.valueOf(e.getMessage());
+        if (m.contains("401") || m.contains("404")) return ". Неверный токен";
+        if (m.contains("409")) return ". Этим ботом уже пользуется другая программа, введи .tg chat ТВОЙ_ID";
+        if (m.contains("400") || m.contains("403")) return ". Нажми /start у бота и проверь ID";
+        return "";
+    }
+
+    /** Ответ и всплывашкой, и строкой в игровом чате: всплывашку легко не заметить. */
+    private static void say(String s) {
+        Hud.notify(s);
+        var mc = Minecraft.getInstance();
+        if (mc.player != null) Compat.chat(mc, "[Misery] " + s);
+    }
+
     private static String enc(String s) { return URLEncoder.encode(s, StandardCharsets.UTF_8); }
 
-    private static void toast(String s) { Minecraft.getInstance().execute(() -> Hud.notify(s)); }
+    private static void toast(String s) { Minecraft.getInstance().execute(() -> say(s)); }
 
     private static String call(String tok, String method, String form) throws IOException {
         String url = "https://api.telegram.org/bot" + tok + "/" + method;
@@ -88,46 +107,52 @@ final class Tg {
     // ---------- настройка: .tg ----------
 
     static void command(String a) {
-        if (a.startsWith("token ")) {
-            token = a.substring(6).trim();
+        if (a.regionMatches(true, 0, "token ", 0, 6)) {
+            token = a.substring(6).replaceAll("\\s", "");
             chat = "";
             save();
-            Hud.notify("Токен сохранён. Напиши боту /start и введи .tg start");
-        } else if (a.equals("start")) {
-            if (token.isEmpty()) { Hud.notify("Сначала .tg token ТОКЕН"); return; }
+            say("Токен сохранён. Напиши боту /start и введи .tg start");
+        } else if (a.regionMatches(true, 0, "chat ", 0, 5)) {
+            if (token.isEmpty()) { say("Сначала .tg token ТОКЕН"); return; }
+            chat = a.substring(5).replaceAll("[^0-9-]", "");
+            save();
+            say("ID сохранён, отправляю проверку…");
+            send("✅ Misery Client подключён", "Бот подключён");
+        } else if (a.equalsIgnoreCase("start")) {
+            if (token.isEmpty()) { say("Сначала .tg token ТОКЕН"); return; }
             String t = token;
-            Hud.notify("Ищу твой чат с ботом…");
+            say("Ищу твой чат с ботом…");
             Thread th = new Thread(() -> {
                 try {
                     String r = call(t, "getUpdates", "limit=20");
                     Matcher mt = Pattern.compile("\"chat\"\\s*:\\s*\\{\\s*\"id\"\\s*:\\s*(-?\\d+)").matcher(r);
                     String id = null;
                     while (mt.find()) id = mt.group(1);
-                    if (id == null) { toast("Боту ещё никто не писал. Нажми /start у бота и повтори .tg start"); return; }
+                    if (id == null) { toast("Не вижу твоего сообщения боту. Нажми /start у бота и повтори, или введи .tg chat ТВОЙ_ID"); return; }
                     String found = id;
                     Minecraft.getInstance().execute(() -> {
                         chat = found;
                         save();
-                        Hud.notify("Чат найден");
+                        say("Чат найден");
                     });
                     send("✅ Misery Client подключён. Напишу, из-за кого сработал Автоливай.");
                 } catch (IOException e) {
-                    toast("Telegram: " + e.getMessage());
+                    toast("Telegram: " + e.getMessage() + hint(e));
                 }
             }, "misery-tg");
             th.setDaemon(true);
             th.start();
-        } else if (a.equals("test")) {
-            if (!ready()) { Hud.notify("Не настроено: .tg token ТОКЕН, потом .tg start"); return; }
-            send("Проверка связи из Misery Client");
-            Hud.notify("Тест отправлен");
-        } else if (a.equals("off")) {
+        } else if (a.equalsIgnoreCase("test")) {
+            if (!ready()) { say("Не настроено: .tg token ТОКЕН, потом .tg start"); return; }
+            say("Отправляю…");
+            send("Проверка связи из Misery Client", "Тест дошёл");
+        } else if (a.equalsIgnoreCase("off")) {
             token = "";
             chat = "";
             save();
-            Hud.notify("Telegram отвязан");
+            say("Telegram отвязан");
         } else {
-            Hud.notify(ready() ? "Telegram подключён (.tg test, .tg off)" : "Telegram: .tg token ТОКЕН, затем /start боту и .tg start");
+            say(ready() ? "Telegram подключён (.tg test, .tg off)" : "Telegram: .tg token ТОКЕН, затем /start боту и .tg start");
         }
     }
 }

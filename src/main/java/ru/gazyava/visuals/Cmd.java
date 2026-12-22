@@ -8,16 +8,17 @@ final class Cmd {
 
     /** true: сообщение наше, на сервер не отправляем. */
     static boolean command(String msg) {
-        String m = msg.trim();
-        if (m.startsWith(".tg")) {
+        String m = msg.trim().replaceFirst("^\\.\\s+", "."); // телефон любит вставлять пробел
+        String low = m.toLowerCase(java.util.Locale.ROOT); // и большие буквы
+        if (low.startsWith(".tg")) {
             Tg.command(m.substring(3).trim());
             return true;
         }
-        if (m.startsWith(".route")) {
+        if (low.startsWith(".route")) {
             route(m.substring(6).trim());
             return true;
         }
-        if (m.equals(".guard unlock")) {
+        if (low.equals(".guard unlock")) {
             Guard.unlock();
             Hud.notify("Автоливай: вход разрешён");
             return true;

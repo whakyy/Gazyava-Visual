@@ -26,6 +26,7 @@ public final class Compat {
             }
         }
     }
+    public static void chat(Minecraft mc, String s) { mc.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(s)); }
     public static Screen screen(Minecraft mc) { return mc.screen; }
     public static void setScreen(Minecraft mc, Screen s) { mc.setScreen(s); }
     public static Camera camera(Minecraft mc) { return mc.gameRenderer.getMainCamera(); }

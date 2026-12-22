@@ -13,6 +13,7 @@ public final class Compat {
         mc.gameMode.handleContainerInput(p.inventoryMenu.containerId, slot, button,
             swap ? net.minecraft.world.inventory.ContainerInput.SWAP : net.minecraft.world.inventory.ContainerInput.PICKUP, p);
     }
+    public static void chat(Minecraft mc, String s) { mc.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(s)); }
     public static Screen screen(Minecraft mc) { return mc.gui.screen(); }
     public static void setScreen(Minecraft mc, Screen s) { mc.gui.setScreen(s); }
     public static Camera camera(Minecraft mc) { return mc.gameRenderer.mainCamera(); }
