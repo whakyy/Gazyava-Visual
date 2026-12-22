@@ -21,7 +21,7 @@ public final class Repair {
     private static final int[] PERCENT = {20, 10, 35, 50};
 
     private static boolean busy, finishing;
-    private static int axeSlot, bottleSlot, prevSlot, wait, stall, lastDamage, cooldown;
+    private static int axeSlot, bottleSlot, prevSlot, wait, stall, lastDamage, cooldown, tries;
     /** Откуда из инвентаря взяты пузырьки (слот меню), -1 — они уже были на панели. */
     private static int borrowed = -1;
     private static float prevPitch;
@@ -69,6 +69,7 @@ public final class Repair {
             Hud.notify("Топор починен");
             pingUntil = 0;
             finishing = true;
+            wait = 10; // дать серверу обновить слоты
             return;
         }
         if (damage < lastDamage) stall = 0;
@@ -112,6 +113,7 @@ public final class Repair {
         busy = true;
         finishing = false;
         stall = 0;
+        tries = 0;
         lastDamage = Integer.MAX_VALUE;
         wait = 2;
     }
@@ -166,17 +168,43 @@ public final class Repair {
         finishing = true;
     }
 
-    /** Вернуть пузырьки, топор, выбранный слот и взгляд. */
+    /**
+     * Вернуть пузырьки, топор, выбранный слот и взгляд. Пока топор в левой руке, ремонт не считается
+     * законченным (автосбор стоит): сервер мог не принять клик, поэтому проверяем и повторяем.
+     */
     private static void finish(Minecraft mc, Player p) {
         if (borrowed >= 0) {
             unload(mc, p);
-            wait = 2;
+            wait = 5;
             return;
         }
-        if (axeSlot != OFFHAND) Compat.click(mc, p, 36 + axeSlot, OFFHAND, true);
-        p.getInventory().setSelectedSlot(prevSlot);
-        p.setXRot(prevPitch);
-        busy = false;
-        finishing = false;
+        if (!p.getOffhandItem().is(ItemTags.AXES) || (!Module.REPAIR.enabled && tries >= 4)) {
+            p.getInventory().setSelectedSlot(prevSlot);
+            p.setXRot(prevPitch);
+            busy = false;
+            finishing = false;
+            return;
+        }
+        int home = axeSlot;
+        if (home == OFFHAND) { // топор и был в левой: переносим на панель, чтобы было чем ломать
+            home = prevSlot;
+            for (int i = 0; i < 9; i++) {
+                if (p.getInventory().getItem(i).isEmpty()) {
+                    home = i;
+                    break;
+                }
+            }
+            axeSlot = home;
+            prevSlot = home;
+        }
+        if (tries % 2 == 0) {
+            Compat.click(mc, p, 36 + home, OFFHAND, true);
+        } else { // запасной способ: как мышкой
+            Compat.click(mc, p, 45, 0, false);
+            Compat.click(mc, p, 36 + home, 0, false);
+            Compat.click(mc, p, 45, 0, false);
+        }
+        if (++tries == 4) Hud.notify("Топор не перекладывается, переложи сам");
+        wait = tries < 4 ? 10 : 60;
     }
 }
