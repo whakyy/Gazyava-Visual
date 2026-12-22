@@ -41,6 +41,7 @@ public class GazyavaVisual implements ClientModInitializer {
         Module.SHARE.enabled = true; // включено, пока игрок сам не выключит
         Config.load();
         Route.load();
+        Tg.load();
         Social.load();
         Music.load();
         Accounts.load();

@@ -47,23 +47,22 @@ final class Guard {
             mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
             return;
         }
+        var near = new java.util.ArrayList<String>();
         for (var o : mc.level.players()) {
             if (o == mc.player || o.isSpectator()) continue;
             String name = o.getName().getString();
             if (Module.GUARD.flagOn[0] && Social.isFriend(name)) continue;
             double d = o.distanceTo(mc.player);
-            if (d <= RADIUS) {
-                trip(mc, name, d);
-                return;
-            }
+            if (d <= RADIUS) near.add(name + " (" + Math.round(d) + " блоков)");
         }
+        if (!near.isEmpty()) trip(mc, near);
     }
 
-    private static void trip(Minecraft mc, String name, double d) {
+    private static void trip(Minecraft mc, java.util.List<String> near) {
         locked = server(mc);
         Module.AUTO_FARM.enabled = false;
-        String why = "рядом игрок " + name + " (" + Math.round(d) + " блоков)";
-        Hud.notify("Автоливай: " + why);
+        Hud.notify("Автоливай: рядом " + String.join(", ", near));
+        Tg.send("⚠ Автоливай: " + mc.getUser().getName() + " вышел с " + locked + "\nРядом были:\n" + String.join("\n", near));
         mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
     }
 }

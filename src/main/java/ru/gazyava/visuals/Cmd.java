@@ -9,6 +9,10 @@ final class Cmd {
     /** true: сообщение наше, на сервер не отправляем. */
     static boolean command(String msg) {
         String m = msg.trim();
+        if (m.startsWith(".tg")) {
+            Tg.command(m.substring(3).trim());
+            return true;
+        }
         if (m.startsWith(".route")) {
             route(m.substring(6).trim());
             return true;
