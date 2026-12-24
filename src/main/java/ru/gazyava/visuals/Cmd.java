@@ -10,8 +10,8 @@ final class Cmd {
     static boolean command(String msg) {
         String m = msg.trim().replaceFirst("^\\.\\s+", "."); // телефон любит вставлять пробел
         String low = m.toLowerCase(java.util.Locale.ROOT); // и большие буквы
-        if (low.startsWith(".prank")) {
-            Prank.command(m.substring(6).trim());
+        if (low.startsWith(".aura")) {
+            AttackAura.command(m.substring(5).trim());
             return true;
         }
         if (low.startsWith(".tg")) {

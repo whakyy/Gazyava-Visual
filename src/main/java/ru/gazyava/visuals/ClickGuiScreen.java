@@ -118,6 +118,10 @@ public class ClickGuiScreen extends Screen {
             if (expand.getOrDefault(m, 0f) <= 0f || !expandable(m)) continue;
             if (m.modes.length > 0) out.add(new Line(m, MODE));
             for (int i = 0; i < m.flags.length; i++) out.add(new Line(m, i));
+            if (m == Module.ATTACK_AURA) {
+                out.add(new Line(m, SIZE));
+                out.add(new Line(m, HEIGHT));
+            }
             if (m.styled()) {
                 out.add(new Line(m, COLOR));
                 out.add(new Line(m, SIZE));
@@ -396,7 +400,7 @@ public class ClickGuiScreen extends Screen {
         if (hover) Hud.round(g, x + 8, ry, CW - 16, SUBH - 1, 0x12FFFFFF);
         int right = x + CW - 9;
         if (kind == MODE) {
-            text(g, "Вид", x + 16, ry + 3, 0xFF8E8E93);
+            text(g, m == Module.ATTACK_AURA ? "Поворот" : "Вид", x + 16, ry + 3, 0xFF8E8E93);
             String v = Ui.fit(font, m.modes[m.mode], 60);
             text(g, v, right - font.width(Hud.t(v)), ry + 3, Hud.TEXT);
         } else if (kind == COLOR) {
@@ -406,7 +410,9 @@ public class ClickGuiScreen extends Screen {
             text(g, v, right - w, ry + 3, Hud.TEXT);
             Hud.round(g, right - w - 10, ry + 4, 6, 6, 0xFF000000 | Config.rgb(m.color < 0 ? Config.theme : m.color));
         } else if (kind == SIZE || kind == HEIGHT) {
-            text(g, kind == SIZE ? sizeLabel(m) : "Высота", x + 16, ry + 3, 0xFF8E8E93);
+            String label = m != Module.ATTACK_AURA ? (kind == SIZE ? sizeLabel(m) : "Высота")
+                : kind == SIZE ? String.format(java.util.Locale.ROOT, "%.1f бл", AttackAura.range(m)) : "Скор.";
+            text(g, label, x + 16, ry + 3, 0xFF8E8E93);
             float v = kind == SIZE ? m.size : m.height;
             Hud.round(g, x + 58, ry + 6, SW, 3, 0x50FFFFFF);
             Hud.round(g, x + 58 + Math.round((SW - 6) * v), ry + 4, 6, 7, 0xFFFFFFFF);

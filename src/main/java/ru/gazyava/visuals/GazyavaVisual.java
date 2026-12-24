@@ -76,7 +76,7 @@ public class GazyavaVisual implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(Farm::tick);
         ClientTickEvents.END_CLIENT_TICK.register(Melons::tick);
         ClientTickEvents.END_CLIENT_TICK.register(Guard::tick);
-        ClientTickEvents.END_CLIENT_TICK.register(Prank::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(AttackAura::tick);
         net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_CHAT.register(message -> !Cmd.command(message));
 
         HudElementRegistry.addLast(id("hud"), Hud::render);

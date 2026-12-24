@@ -59,7 +59,7 @@ public final class Config {
                 o.value = Math.max(0f, Math.min(1f,
                     Float.parseFloat(p.getProperty("opt." + o.name(), String.valueOf(o.def)))));
             for (Module m : Module.values()) {
-                m.size = Float.parseFloat(p.getProperty(m.name() + ".size", "0.5"));
+                m.size = Float.parseFloat(p.getProperty(m.name() + ".size", String.valueOf(m.size)));
                 m.height = Float.parseFloat(p.getProperty(m.name() + ".height", "0.5"));
                 int c = Integer.parseInt(p.getProperty(m.name() + ".color", "-1"));
                 m.color = c >= -1 && c < THEMES.length ? c : -1;
