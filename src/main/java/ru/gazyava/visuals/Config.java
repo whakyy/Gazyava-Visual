@@ -124,7 +124,7 @@ public final class Config {
             p.setProperty(m.name() + ".flags", bits.toString());
         }
         for (Module m : Module.values()) {
-            if (!m.styled()) continue;
+            if (!m.styled() && m != Module.ATTACK_AURA) continue;
             p.setProperty(m.name() + ".size", String.valueOf(m.size));
             p.setProperty(m.name() + ".height", String.valueOf(m.height));
             p.setProperty(m.name() + ".color", String.valueOf(m.color));
