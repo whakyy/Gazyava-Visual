@@ -14,6 +14,7 @@ public final class Compat {
             swap ? net.minecraft.world.inventory.ClickType.SWAP : net.minecraft.world.inventory.ClickType.PICKUP, p);
     }
     public static void chat(Minecraft mc, String s) { mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(s), false); }
+    public static void swing(Minecraft mc, net.minecraft.world.entity.player.Player p) { p.swing(net.minecraft.world.InteractionHand.MAIN_HAND); }
     public static Screen screen(Minecraft mc) { return mc.screen; }
     public static void setScreen(Minecraft mc, Screen s) { mc.setScreen(s); }
     public static Camera camera(Minecraft mc) { return mc.gameRenderer.getMainCamera(); }

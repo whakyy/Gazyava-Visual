@@ -14,6 +14,11 @@ public final class Compat {
             swap ? net.minecraft.world.inventory.ContainerInput.SWAP : net.minecraft.world.inventory.ContainerInput.PICKUP, p);
     }
     public static void chat(Minecraft mc, String s) { mc.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(s)); }
+    public static void swing(Minecraft mc, net.minecraft.world.entity.player.Player p) {
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        p.swing(hand, p.getItemInHand(hand).getAttackAnimation(), false);
+        mc.player.connection.send(net.minecraft.network.protocol.game.ServerboundPunchPacket.INSTANCE);
+    }
     public static Screen screen(Minecraft mc) { return mc.gui.screen(); }
     public static void setScreen(Minecraft mc, Screen s) { mc.gui.setScreen(s); }
     public static Camera camera(Minecraft mc) { return mc.gameRenderer.mainCamera(); }

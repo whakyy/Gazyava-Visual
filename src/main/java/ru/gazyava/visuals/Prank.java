@@ -3,7 +3,6 @@ package ru.gazyava.visuals;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import java.io.IOException;
@@ -59,7 +58,7 @@ public final class Prank {
             p.setYRot((float) (Mth.atan2(dz, dx) * 180.0 / Math.PI) - 90f);
             p.setXRot(Mth.clamp((float) -(Mth.atan2(dy, Math.sqrt(dx * dx + dz * dz)) * 180.0 / Math.PI), -90f, 90f));
             mc.gameMode.attack(p, e);
-            p.swing(InteractionHand.MAIN_HAND);
+            Compat.swing(mc, p);
             return;
         }
     }
